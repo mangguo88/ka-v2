@@ -17,7 +17,8 @@ import 'package:karing/app/utils/file_utils.dart';
 import 'package:karing/app/utils/path_utils.dart';
 import 'package:karing/app/utils/proxy_conf_utils.dart';
 import 'package:karing/app/utils/ruleset_codes_utils.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
+import 'package:karing/app/utils/singbox_config_builder.dart'
+    hide SingboxOutboundOptions;
 import 'package:karing/app/utils/singbox_outbound.dart';
 import 'package:karing/app/utils/url_launcher_utils.dart' show UrlLauncherUtils;
 import 'package:karing/app/utils/windows_version_helper.dart';
