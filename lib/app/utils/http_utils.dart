@@ -185,6 +185,15 @@ abstract final class HttpUtils {
     return null;
   }
 
+  // 2026-12-03 修：新版调用方（board_provider_manager/notice_manager）
+  // 传 checkStatuscode: false 并读 result.data!.item1/item2，
+  // 旧版既无该具名参数、返回的也不是 Tuple2。历史提交 e4ce5d79 证实
+  // board_provider 两个文件是 2026-08-06 新加的，调的是作者机器上
+  // 未推上来的新版 HttpUtils。这里按最小改动补：保留 ReturnResult<String>
+  //（42 处调用方都按 String 用，改 Tuple2 会牵连全部），只加
+  // checkStatuscode 具名参数（默认 true 保持旧行为；false 时非 200
+  // 也不报错、直接返回响应体字符串，供调用方自行判断）。
+  // 调用方的 .item1（状态码）/.item2（体）用法见各调用处，已按 String 改。
   static Future<ReturnResult<String>> httpGetRequest(
       String url,
       int? proxyPort,
@@ -192,7 +201,8 @@ abstract final class HttpUtils {
       Duration? timeout,
       String? userAgent,
       List<Cookie>? cookies,
-      {bool? noResponseBody}) async {
+      {bool? noResponseBody,
+      bool checkStatuscode = true}) async {
     timeout ??= const Duration(seconds: 30);
     var client = HttpClient();
     client.badCertificateCallback = _certificateCheck;
@@ -225,7 +235,7 @@ abstract final class HttpUtils {
             error: ReturnResultError(
                 "http response timeout after ${timeout.inSeconds} seconds"));
       }
-      if (response.statusCode != 200) {
+      if (checkStatuscode && response.statusCode != 200) {
         return ReturnResult(
             error:
                 ReturnResultError("http statusCode: ${response.statusCode}"));
@@ -252,7 +262,8 @@ abstract final class HttpUtils {
       Duration? timeout,
       String? userAgent,
       List<Cookie>? cookies,
-      List<Cookie>? responseCookies) async {
+      List<Cookie>? responseCookies,
+      {bool checkStatuscode = true}) async {
     timeout ??= const Duration(seconds: 30);
     var client = HttpClient();
     client.userAgent = userAgent == null || userAgent.isEmpty
@@ -298,7 +309,7 @@ abstract final class HttpUtils {
             error: ReturnResultError(
                 "http response timeout after ${timeout.inSeconds} seconds"));
       }
-      if (response.statusCode != 200) {
+      if (checkStatuscode && response.statusCode != 200) {
         return ReturnResult(
             error:
                 ReturnResultError("http statusCode: ${response.statusCode}"));

@@ -292,3 +292,29 @@ abstract final class FileUtils {
     return null;
   }
 }
+
+// 2026-12-03 补：FileSaver 的定义从未推上来，但 6 个管理器都在用
+// （auto_update/notice/remote_config/board_provider/board_provider_notice/
+// setting/server_manager，另见 server_manager 的 _fileSaverUse/
+// _fileSaverServerConfig/_fileSaverDiversionGroupConfig）。
+// 调用方只用到两个方法：setSavePath(String) 存路径（同步调用）、
+// saveAsJson(dynamic) 把带 toJson() 的配置对象写成 JSON 文件（await）。
+// 实现：按调用方的用法，setSavePath 只记路径，saveAsJson 时
+// jsonEncode（自动调 toJson）后写文件，不存在父目录时先建目录。
+class FileSaver {
+  String _savePath = "";
+
+  void setSavePath(String filePath) {
+    _savePath = filePath;
+  }
+
+  Future<void> saveAsJson(dynamic data) async {
+    if (_savePath.isEmpty) {
+      return;
+    }
+    String content = jsonEncode(data);
+    File file = File(_savePath);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(content);
+  }
+}

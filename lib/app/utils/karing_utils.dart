@@ -13,6 +13,7 @@ import 'package:karing/app/utils/app_utils.dart';
 import 'package:karing/app/utils/http_utils.dart';
 import 'package:karing/app/utils/install_referrer_utils.dart';
 import 'package:karing/app/utils/log.dart';
+import 'package:karing/app/utils/notice_utils.dart';
 import 'package:karing/app/utils/url_launcher_utils.dart';
 
 class KaringAutoupdateItem {
@@ -176,7 +177,17 @@ abstract final class KaringUtils {
     return ReturnResult(data: rc);
   }
 
-  static Future<ReturnResult<KaringNoticeItem>> getNotice(String url) async {
+  // 2026-12-03 修：调用方 notice_manager.dart:203 传 2 个参数
+  // getNotice(url, checkByProxy) 且要 ReturnResult<RawNoticeItem>，
+  // 旧版只有 1 个参数、返回 ReturnResult<KaringNoticeItem>。
+  // 历史提交 1f52c28e 证实新版调用形式就是 (url, checkByProxy)，
+  // 只是定义一直没推上来。checkByProxy 为 true 时走代理端口
+  // （getPortsByPrefer(true) 优先转发端口，与 auto_update_manager
+  // checkByProxy 时只用 mixedForwardPort 的做法一致）；返回时把
+  // KaringNoticeItem 的 5 个公共字段转成 RawNoticeItem，过滤逻辑
+  // （平台/渠道/地区/版本/过期）与旧版一字未动。
+  static Future<ReturnResult<RawNoticeItem>> getNotice(
+      String url, bool checkByProxy) async {
     if (url.isEmpty) {
       return ReturnResult(error: ReturnResultError("url is empty"));
     }
@@ -185,7 +196,7 @@ abstract final class KaringUtils {
     String regionCode = settingConfig.regionCode.toLowerCase();
 
     late ReturnResult<String> response;
-    List<int?> ports = await VPNService.getPortsByPrefer(false);
+    List<int?> ports = await VPNService.getPortsByPrefer(checkByProxy);
 
     for (var port in ports) {
       response = await HttpUtils.httpGetRequest(
@@ -221,10 +232,10 @@ abstract final class KaringUtils {
                     if (item.expireTime.isNotEmpty) {
                       DateTime? date = DateTime.tryParse(item.expireTime);
                       if (date != null && date.isBefore(DateTime.now())) {
-                        return ReturnResult(data: item);
+                        return ReturnResult(data: _toRawNoticeItem(item));
                       }
                     } else {
-                      return ReturnResult(data: item);
+                      return ReturnResult(data: _toRawNoticeItem(item));
                     }
                   }
                 }
@@ -237,5 +248,15 @@ abstract final class KaringUtils {
       Log.i('KaringUtils getNotice exception ${err.toString()}');
     }
     return ReturnResult(error: ReturnResultError("not found"));
+  }
+
+  static RawNoticeItem _toRawNoticeItem(KaringNoticeItem item) {
+    RawNoticeItem ret = RawNoticeItem();
+    ret.updateTime = item.updateTime;
+    ret.expireTime = item.expireTime;
+    ret.title = item.title;
+    ret.content = item.content;
+    ret.url = item.url;
+    return ret;
   }
 }

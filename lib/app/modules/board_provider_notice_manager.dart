@@ -245,7 +245,10 @@ class BoardProviderNoticeLoadAndCheck {
       }
       RawNoticeItem? gnotice;
       try {
-        gnotice = await NoticeUtils.parseNotice(result.data!.item2);
+        // 2026-12-03 修：httpPostRequest 返回的是 ReturnResult<String>，
+        // result.data 就是响应体字符串本身，String 没有 .item2；
+        // parseNotice 本来就接受 dynamic body，直接传字符串即可。
+        gnotice = await NoticeUtils.parseNotice(result.data!);
       } catch (err, _) {
         Log.i('KaringUtils parseNotice exception ${err.toString()}');
         _duration = const Duration(hours: 1);

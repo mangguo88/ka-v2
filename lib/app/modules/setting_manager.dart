@@ -408,6 +408,25 @@ class SettingConfigItemUIScreen {
   }
 }
 
+// 2026-12-03 补：SingboxLogLevel 的定义从未推上来，调用方
+// setting_manager.dart:416/435-437 与 about_screen.dart:363-377 用到
+// .error/.disable/.name 与 .names()。按 sing-box 日志级别
+// （trace/debug/info/warn/error/fatal/panic）加调用方用到的 disable，
+// 用 Dart 枚举实现，.name 是枚举自带，.names() 是静态辅助。
+// 级别全集未能考证，disable 之外的取值按 sing-box 官方级别补。
+enum SingboxLogLevel {
+  trace,
+  debug,
+  info,
+  warn,
+  error,
+  fatal,
+  panic,
+  disable;
+
+  static List<String> names() => values.map((e) => e.name).toList();
+}
+
 //Dev
 class SettingConfigItemDev {
   static int pprofPortDefault = 3060;
@@ -1252,6 +1271,34 @@ class SettingConfigItemMux {
     return config;
   }
 }
+
+// 2026-12-03 补：ProxyBypassDoaminsDefault（注意原名就是 Doamins 这个拼写，
+// 调用方用的就是这个名字）的定义从未推上来，setting_manager.dart:1283/1382
+// 调 .toList() 当系统代理绕过域名的默认值。原值未能考证，这里按常规
+// 系统代理绕过列表补：本机名、回环、私网段与 <local>，待核对。
+const List<String> ProxyBypassDoaminsDefault = [
+  "localhost",
+  "127.*",
+  "10.*",
+  "172.16.*",
+  "172.17.*",
+  "172.18.*",
+  "172.19.*",
+  "172.20.*",
+  "172.21.*",
+  "172.22.*",
+  "172.23.*",
+  "172.24.*",
+  "172.25.*",
+  "172.26.*",
+  "172.27.*",
+  "172.28.*",
+  "172.29.*",
+  "172.30.*",
+  "172.31.*",
+  "192.168.*",
+  "<local>",
+];
 
 class SettingConfigItemProxy {
   static const String hostLocal = '127.0.0.1';

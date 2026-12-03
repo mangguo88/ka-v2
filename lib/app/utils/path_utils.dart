@@ -290,6 +290,20 @@ class PathUtils {
     return path.join(filePath, cacheDBFileName());
   }
 
+  // 2026-12-03 补：group_helper.dart:1080 调 statisticsDBFilePath()、
+  // file_content_viewer_screen.dart:94 调 statisticsDBFileName()，旧版
+  // path_utils.dart 里两个方法都不存在。按同文件 cache.db 的套路补：
+  // 文件名 statistics.db、路径为 profileDir 下的同名文件。
+  // 注意：文件名在仓库历史和调用方里均无记录，未能考证，原值待核对。
+  static String statisticsDBFileName() {
+    return "statistics.db";
+  }
+
+  static Future<String> statisticsDBFilePath() async {
+    String filePath = await profileDir();
+    return path.join(filePath, statisticsDBFileName());
+  }
+
   static String diversionGroupFileName() {
     return "karing_routing_group.json";
   }

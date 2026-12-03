@@ -35,17 +35,32 @@ enum SubscriptionLinkType {
   final String name;
 }
 
+// 2026-12-03 补：RemoteContent 的定义从未推上来。调用证据：
+// add_profile_by_link_or_content_screen.dart:72 建一个空的 RemoteContent()
+// 传给 ServerManager.addRemoteConfig，经 server_manager.dart 转给
+// AutoConfUtils.tryConvert；屏幕随后读 _remoteContent.text（非空时才显示
+// “查看原文”按钮、传给 FileViewScreen）。屏幕里没有任何地方给 .text 赋值，
+// 所以它是出参容器：tryConvert 下载/读到订阅原文后回填 .text。
+// 字段只补调用方用到的 text。
+class RemoteContent {
+  String text = "";
+}
+
 abstract final class AutoConfUtils {
   static final Set<String> _exceptionSets = {};
   static final Set<String> _unSupportSets = {};
   static int kMaxContentLength = 2 * 1024;
+  // 2026-12-03 修：第 7 个参数 remoteContent：调用方 server_manager.dart:1644
+  // 传了 7 个参数，旧版 tryConvert 只接 6 个。remoteContent 为空时行为不变；
+  // 非空时把下载/读到的订阅原文回填进 remoteContent.text，供添加订阅页显示。
   static Future<ReturnResultError?> tryConvert(
       String urlOrContent,
       bool isLocalPath,
       bool update,
       ServerConfigGroupItem proxyItem,
       List<ServerDiversionGroupRuleSetItem> rulesetItems,
-      ServerDiversionGroupItem? diversionGroupItem) async {
+      ServerDiversionGroupItem? diversionGroupItem,
+      RemoteContent? remoteContent) async {
     if (_exceptionSets.length > 50) {
       _exceptionSets.clear();
     }
@@ -57,14 +72,16 @@ abstract final class AutoConfUtils {
       TransExceptionAndUnsupport eu = TransExceptionAndUnsupport();
       if (isLocalPath) {
         error = await tryConvertLocal(
-            urlOrContent, proxyItem, rulesetItems, diversionGroupItem, eu);
+            urlOrContent, proxyItem, rulesetItems, diversionGroupItem, eu,
+            remoteContent: remoteContent);
       } else {
         String url = urlOrContent.trim();
         if (url.isEmpty) {
           return ReturnResultError("url or content empty");
         }
         error = await tryConvertRemote(
-            url, proxyItem, rulesetItems, diversionGroupItem, eu);
+            url, proxyItem, rulesetItems, diversionGroupItem, eu,
+            remoteContent: remoteContent);
       }
 
       Set<String> serverSets = {};
@@ -152,7 +169,8 @@ abstract final class AutoConfUtils {
       ServerConfigGroupItem proxyItem,
       List<ServerDiversionGroupRuleSetItem> rulesetItems,
       ServerDiversionGroupItem? diversionGroupItem,
-      TransExceptionAndUnsupport eu) async {
+      TransExceptionAndUnsupport eu,
+      {RemoteContent? remoteContent}) async {
     String content = "";
     String sub = "sub";
     String clash = "clash";
@@ -339,6 +357,9 @@ abstract final class AutoConfUtils {
       }
       content = url;
     }
+    if (remoteContent != null && content.isNotEmpty) {
+      remoteContent.text = content;
+    }
     return await _tryconvertFromContent(
         content.trim(), proxyItem, rulesetItems, diversionGroupItem, eu);
   }
@@ -348,7 +369,8 @@ abstract final class AutoConfUtils {
       ServerConfigGroupItem proxyItem,
       List<ServerDiversionGroupRuleSetItem> rulesetItems,
       ServerDiversionGroupItem? diversionGroupItem,
-      TransExceptionAndUnsupport eu) async {
+      TransExceptionAndUnsupport eu,
+      {RemoteContent? remoteContent}) async {
     proxyItem.urlOrPath = filePath;
     var file = File(filePath);
     String content = "";
@@ -356,6 +378,9 @@ abstract final class AutoConfUtils {
       content = await file.readAsString();
     } catch (err) {
       return ReturnResultError("load failed: ${err.toString()}");
+    }
+    if (remoteContent != null && content.isNotEmpty) {
+      remoteContent.text = content;
     }
 
     return await _tryconvertFromContent(

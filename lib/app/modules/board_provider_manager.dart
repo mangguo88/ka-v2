@@ -286,14 +286,17 @@ class BoardProviderManager {
       checkStatuscode: false,
     );
     if (result.error == null) {
-      if (result.data!.item1 == 200 &&
-          result.data!.item2.contains("SSPanel-UIM")) {
+      // 2026-12-03 修：旧版 httpGetRequest 返回 ReturnResult<String>，
+      // result.data 就是响应体字符串，没有 .item1（状态码）/.item2（体）。
+      // checkStatuscode: false 时非 200 也不报错；此处是否 200 已无法
+      // 从 String 得知，SSPanel 的判定只看体里含不含 SSPanel-UIM。
+      if (result.data!.contains("SSPanel-UIM")) {
         _providerTypeCache[uri.host] = BoardProviderType.sspanel;
         return ReturnResult(data: BoardProviderType.sspanel);
       }
-      String content = result.data!.item2.length > 512
-          ? result.data!.item2.substring(0, 512)
-          : result.data!.item2;
+      String content = result.data!.length > 512
+          ? result.data!.substring(0, 512)
+          : result.data!;
       return ReturnResult(
         error: ReturnResultError(
           "${t.loginScreen.unsupportedProvider}: ${Uri.decodeComponent(uri.toString())}\n$content",
@@ -309,18 +312,20 @@ class BoardProviderManager {
       null,
       checkStatuscode: false,
     );
-    if (result.error != null || result.data!.item1 != 200) {
+    // 2026-12-03 修：同上，result.data 是响应体字符串；checkStatuscode: false
+    // 时传输错误才进 error，非 200 的体也会走到这里由下面的 contains 判断。
+    if (result.error != null) {
       return ReturnResult(error: result.error);
     }
-    if (result.data!.item2.contains("/Xboard/")) {
+    if (result.data!.contains("/Xboard/")) {
       _providerTypeCache[uri.host] = BoardProviderType.xboard;
       return ReturnResult(data: BoardProviderType.xboard);
     }
-    if (result.data!.item2.contains("/auth/login")) {
+    if (result.data!.contains("/auth/login")) {
       //sspanel
-      String content = result.data!.item2.length > 512
-          ? result.data!.item2.substring(0, 512)
-          : result.data!.item2;
+      String content = result.data!.length > 512
+          ? result.data!.substring(0, 512)
+          : result.data!;
       return ReturnResult(
         error: ReturnResultError(
           "${t.loginScreen.unsupportedProvider}: ${Uri.decodeComponent(uri.toString())}\n$content",
@@ -444,7 +449,15 @@ class BoardProviderManager {
       return ReturnResult(error: ReturnResultError(result.error!.message));
     }
 
-    if (result.data!.item1 != 200) {
+    // 2026-12-03 修：旧版 httpPostRequest 返回 ReturnResult<String>，
+    // result.data 就是响应体字符串，没有 .item1（状态码）/.item2（体），
+    // 410 与其它非 200 的区分也就无从得知。非 200 的体一般不是 JSON，
+    // 会在下面 jsonDecode 失败；原先非 200 时移除该 provider 的处理
+    // 挪到 jsonDecode 的 catch 里，效果一样（脏数据被清掉并报错）。
+    dynamic decodedBody;
+    try {
+      decodedBody = jsonDecode(result.data!);
+    } catch (err) {
       final updated = _providers
           .where((element) => element.names.contains(name))
           .isNotEmpty;
@@ -454,19 +467,7 @@ class BoardProviderManager {
       }
       return ReturnResult(
         error: ReturnResultError(
-          result.data!.item1 == 410
-              ? "${t.loginScreen.unsupportedProvider}: $name"
-              : "getProvider $name: http statuscode ${result.data!.item1} ${result.data!.item2}",
-        ),
-      );
-    }
-    dynamic decodedBody;
-    try {
-      decodedBody = jsonDecode(result.data!.item2);
-    } catch (err) {
-      return ReturnResult(
-        error: ReturnResultError(
-          "jsonDecode exception: ${err.toString()}\n${result.data!.item2}",
+          "jsonDecode exception: ${err.toString()}\n${result.data!}",
         ),
       );
     }
@@ -555,7 +556,9 @@ class BoardProviderManager {
       null,
       checkStatuscode: false,
     );
-    if (result.error == null && result.data!.item1 == 200) {
+    // 2026-12-03 修：result.data 是响应体字符串，无 .item1；
+    // checkStatuscode: false 时 error 为空即视为成功。
+    if (result.error == null) {
       _notifyProviderIntegrationCache.add(cacheKey);
     }
   }

@@ -1201,7 +1201,9 @@ class ServerManager {
       return ReturnResult(error: ReturnResultError(data.error!.message));
     }
     try {
-      var config = jsonDecode(data.data!.item2);
+      // 2026-12-03 修：ClashApi.dnsQuery 经 httpPostRequest 返回
+      // ReturnResult<String>，data.data 就是响应体字符串，没有 .item2。
+      var config = jsonDecode(data.data!);
       DNSQueryResponse response = DNSQueryResponse();
       response.fromJson(config);
       if (response.err == null) {
@@ -1210,7 +1212,7 @@ class ServerManager {
         return ReturnResult(error: ReturnResultError(response.err!));
       }
     } catch (err, stacktrace) {
-      return ReturnResult(error: ReturnResultError(data.data!.item2));
+      return ReturnResult(error: ReturnResultError(data.data!));
     }
   }
 
@@ -2550,12 +2552,16 @@ class ServerManager {
       return;
     }
     _updateLatencyByHistory = true;
-    final result = await ClashApi.getGroupDelayHistory(
+    // 2026-12-03 修：ClashApi.getGroupDelayHistory 从未定义过（全仓库
+    // 只有这一处调用）；同文件 clash_api.dart 里现成的 getDelayHistory(port)
+    // 调的正是 /group/delayhistory，返回 ReturnResult<String>，体就是
+    // 含 history 的 JSON 字符串，改调它并直接用 result.data!。
+    final result = await ClashApi.getDelayHistory(
       SettingManager.getConfig().proxy.controlPort,
     );
     if (result.data != null) {
       var decodedResponse =
-          jsonDecode(result.data!.item2) as Map<String, dynamic>;
+          jsonDecode(result.data!) as Map<String, dynamic>;
       var history = decodedResponse["history"] as Map<String, dynamic>;
       if (history.isNotEmpty) {
         for (var item in _serverConfig.items) {

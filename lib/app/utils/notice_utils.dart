@@ -1,6 +1,7 @@
 // 原文件未公开，按调用方接口补的最小实现；不改变原有行为之外的功能。
 // 调用方核对：lib/app/modules/board_provider_notice_manager.dart:248
-// 调 NoticeUtils.parseNotice(result.data!.item2)，返回值取
+// 调 NoticeUtils.parseNotice(result.data!)（2026-12-03 修：原 .item2
+// 是错的，httpPostRequest 返回 ReturnResult<String>），返回值取
 // expireTime/updateTime/title/content/url；
 // lib/app/modules/notice_manager.dart:15 只 import，未引用本文件任何符号。
 // RawNoticeItem 在本仓库其他位置无定义，由本文件定义，字段与

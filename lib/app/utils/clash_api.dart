@@ -65,10 +65,21 @@ class DNSQueryRequest {
   DNSServer resolver = DNSServer();
   DNSServer query = DNSServer();
   String domain = "";
+  // 2026-12-03 补：新版调用方 server_manager.dart testDNSConnectLatency
+  // 给 req 设 servers/tag/strategy，旧版只有 resolver/query/domain 会导致
+  // analyze 报错。servers 是 sing-box DNS 服务器配置列表（含 batch 引用，
+  // SingboxDNSServerBatchOptions 继承 SingboxDNSServerOptions）；tag 是本次
+  // 测试的 batch tag；strategy 是 IP 优选策略名。旧字段保留，旧调用方不受影响。
+  List<SingboxDNSServerOptions> servers = [];
+  String tag = "";
+  String strategy = "";
   Map<String, dynamic> toJson() => {
         "resolver": resolver.toJson(),
         "query": query.toJson(),
         "domain": domain,
+        "servers": servers.map((e) => e.toJson()).toList(),
+        "tag": tag,
+        "strategy": strategy,
       };
 }
 
