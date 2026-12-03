@@ -72,6 +72,7 @@ import 'package:karing/screens/richtext_viewer.screen.dart';
 import 'package:karing/screens/scheme_handler.dart';
 import 'package:karing/screens/server_select_screen.dart';
 import 'package:karing/screens/settings_screen.dart';
+import 'package:karing/screens/theme_define.dart';
 import 'package:karing/screens/themes.dart';
 import 'package:karing/screens/tv_mode_screen.dart';
 import 'package:karing/screens/user_agreement_screen.dart';
@@ -127,6 +128,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     with WidgetsBindingObserver, ProtocolListener, AfterLayoutMixin {
   final _superGridKey = GlobalKey<SuperGridState>();
   String? _invalidBackgroundImageUrl;
+
+  // karing-v2：右侧栏显示开关（宽屏默认打开），关闭后顶栏按钮可重新打开。
+  bool _showRightPanel = true;
+  int _rightTabIndex = 0;
 
   static const String userAgreementAgreedIdKey = 'userAgreementAgreedKey';
 
@@ -2105,6 +2110,31 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     setState(() {});
   }
 
+  /// karing-v2：节点表格双击行设为当前节点。
+  /// 复用 onTapServerSelect 拿到结果后的同一段逻辑，不新增选节点逻辑。
+  Future<void> _onTableSelectServer(ProxyConfig server) async {
+    if (!_currentServer.isSame(server) || ServerManager.getDirty()) {
+      _currentServer = server;
+      _currentServerForUrltest.clear();
+      VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
+      ServerManager.addRecent(server);
+      var use = ServerManager.getUse();
+      if (use.selectDefault != server.tag &&
+          server.latency.isNotEmpty &&
+          int.tryParse(server.latency) != null &&
+          server.type != kOutboundTypeUrltest) {
+        use.selectDefault = server.tag;
+      }
+      await setServerAndReload("ServerTableCard");
+    } else {
+      _currentServer = server;
+    }
+    VPNService.setCurrent(_currentServer);
+    ServerManager.setDirty(false);
+    ServerManager.setUpdateDirty(false);
+    setState(() {});
+  }
+
   Future<ReturnResultError?> checkAndReload(
     String from, {
     bool disableShowAlertDialog = false,
@@ -2525,6 +2555,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       _widgetOptions.profileSubTraffic!.notifier.value = groupid;
     }
 
+    // karing-v2：节点表格数据（当前分组），只读现有 ServerManager 数据。
+    final tableGroups = ServerManager.getConfig().items;
+    List<ProxyConfig> tableServers = [];
+    for (final item in tableGroups) {
+      if (item.groupid == groupid) {
+        tableServers = item.servers;
+        break;
+      }
+    }
+
     final columns = max(4 * (((windowSize.width - 50) / 320).ceil()), 8);
     final spacing = 10.ap;
     List<GridItem> widgets = HomeWidgets.getWidgets(_widgetOptions);
@@ -2689,6 +2729,24 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           ),
                         ),
                       ),
+                      // karing-v2：右侧栏关闭后，用这个按钮重新打开。
+                      if (!_showRightPanel && !_edit) ...[
+                        Tooltip(
+                          message: "右侧栏",
+                          child: InkWell(
+                            onTap: () {
+                              setState(() {
+                                _showRightPanel = true;
+                              });
+                            },
+                            child: const SizedBox(
+                              width: 50,
+                              height: 30,
+                              child: Icon(Icons.info_outline, size: 26),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -2699,13 +2757,34 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       Positioned(
                         left: 0,
                         top: 0,
-                        right: 0,
+                        // karing-v2：右侧栏打开时给它留 320 宽度。
+                        right:
+                            (_showRightPanel &&
+                                    !_edit &&
+                                    windowSize.width >= 900)
+                                ? 320
+                                : 0,
                         bottom: (_edit ? 0 : 60),
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                           controller: _scrollController,
                           child: Column(
                             children: [
+                              // karing-v2：v2rayN 风格节点表格（宽屏、非编辑模式）。
+                              // 不加主题栏、不加任何教学提示横条。
+                              if (!_edit && windowSize.width >= 700) ...[
+                                ServerTableCard(
+                                  servers: tableServers,
+                                  groups: tableGroups,
+                                  currentGroupId: groupid,
+                                  currentTag: _currentServer.tag,
+                                  onOpenServerSelect: () async {
+                                    await onTapServerSelect();
+                                  },
+                                  onSelectServer: _onTableSelectServer,
+                                ),
+                                const SizedBox(height: 10),
+                              ],
                               _edit
                                   ? SuperGrid(
                                       key: _superGridKey,
@@ -2728,6 +2807,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           ),
                         ),
                       ),
+                      // karing-v2：右侧栏（宽屏、非编辑模式），右上角 × 可关闭。
+                      if (_showRightPanel &&
+                          !_edit &&
+                          windowSize.width >= 900)
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          bottom: 60,
+                          width: 320,
+                          child: _buildRightPanel(),
+                        ),
                       Positioned(
                         left: 0,
                         right: 0,
@@ -2820,6 +2910,124 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ),
         ),
       ),
+    );
+  }
+
+  /// karing-v2：右侧栏。
+  /// 三个标签必须一行显示不换行（Expanded + 单行省略 + 12 号字），
+  /// 右上角 × 关闭，内容只读现有通知器和当前节点数据，不新增逻辑。
+  Widget _buildRightPanel() {
+    final theme = Theme.of(context);
+    const tabs = ["信息", "当前代理", "当前连接"];
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border(left: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              for (int i = 0; i < tabs.length; i++)
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        _rightTabIndex = i;
+                      });
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: _rightTabIndex == i
+                                ? ThemeDefine.kColorGreenBright
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        tabs[i],
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ),
+                ),
+              IconButton(
+                icon: const Icon(Icons.close, size: 20),
+                tooltip: "关闭",
+                onPressed: () {
+                  setState(() {
+                    _showRightPanel = false;
+                  });
+                },
+              ),
+            ],
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(12),
+              children: _buildRightPanelBody(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildRightPanelBody() {
+    if (_rightTabIndex == 1) {
+      return [
+        Text("当前节点：${_currentServer.tag}"),
+        const SizedBox(height: 8),
+        Text(
+          "延迟：${_currentServer.latency.isEmpty ? "—" : "${_currentServer.latency} ms"}",
+        ),
+        const SizedBox(height: 12),
+        ServerSelectCard(
+          server: _currentServer,
+          serverUrltest: _currentServerForUrltest,
+          onTap: () async {
+            await onTapServerSelect();
+          },
+        ),
+      ];
+    }
+    if (_rightTabIndex == 2) {
+      return [
+        _notifierText(_widgetOptions.connectionsInfo),
+        _notifierText(_widgetOptions.outletIpByCurrentSelectedInfo),
+      ];
+    }
+    return [
+      _notifierText(_widgetOptions.runtimeInfo),
+      _notifierText(_widgetOptions.memoryInfo),
+      _notifierText(_widgetOptions.connectionsInfo),
+    ];
+  }
+
+  Widget _notifierText(HomeWidgetCard1Options? options) {
+    if (options == null) {
+      return const SizedBox.shrink();
+    }
+    return ValueListenableBuilder<String>(
+      valueListenable: options.notifier,
+      builder: (context, value, _) {
+        if (value.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(value),
+        );
+      },
     );
   }
 

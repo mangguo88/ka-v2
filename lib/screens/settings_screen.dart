@@ -612,9 +612,12 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       Tuple2(IPStrategy.preferIPv6.name, tcontext.meta.prefer),
       Tuple2(IPStrategy.ipv6Only.name, tcontext.meta.only),
     ];
+    // karing-v2：配色只在设置页选择（深色青为默认配色）。
     List<Tuple2<String, String>> tupleThemeStrings = [
+      Tuple2(ThemeDefine.kThemeDarkTeal, "深色青"),
+      Tuple2(ThemeDefine.kThemeDarkGreen, "深色绿"),
       Tuple2(ThemeDefine.kThemeLight, tcontext.theme.light),
-      Tuple2(ThemeDefine.kThemeDark, tcontext.theme.dark),
+      Tuple2(ThemeDefine.kThemeDarkBlue, "深蓝"),
       Tuple2(ThemeDefine.kThemeSystem, tcontext.theme.auto),
     ];
 

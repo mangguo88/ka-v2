@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_interpolation_to_compose_strings, use_build_context_synchronously, empty_catches, unused_catch_stack
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -2015,6 +2016,511 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// karing-v2：v2rayN 风格节点表格（仅显示方式改动，不改代理/路由/订阅逻辑）。
+///
+/// 列：类型 / 别名 / 地址 / 端口 / 传输协议 / 分组 / 延迟。
+/// - 每列之间有竖分隔线，拖动表头分隔线改列宽，松开即保存到设置里。
+/// - 分组胶囊、节点行可拖动排序，只改界面上的显示顺序，不改订阅/数据模型。
+/// - “测试全部延迟”接 ServerManager.testOutboundLatencyForGroup，
+///   每行延迟旁的单测按钮接 testOutboundLatencyForServer，
+///   延迟 -1 仍按失败标红，不编造延迟值。
+/// - 不画任何教学提示横条；主题选择不在这里，在设置页。
+class ServerTableCard extends StatefulWidget {
+  const ServerTableCard({
+    super.key,
+    required this.servers,
+    required this.groups,
+    required this.currentGroupId,
+    required this.currentTag,
+    required this.onOpenServerSelect,
+    required this.onSelectServer,
+  });
+
+  final List<ProxyConfig> servers;
+  final List<ServerConfigGroupItem> groups;
+  final String currentGroupId;
+  final String currentTag;
+  final Future<void> Function() onOpenServerSelect;
+  final Future<void> Function(ProxyConfig server) onSelectServer;
+
+  static String id() {
+    return "server_table";
+  }
+
+  static bool supportedCurrentPlatfrom() {
+    return true;
+  }
+
+  static int crossAxisCellCount() {
+    return 8;
+  }
+
+  @override
+  State<ServerTableCard> createState() => _ServerTableCardState();
+}
+
+class _ServerTableCardState extends State<ServerTableCard> {
+  static const List<(String, String, double)> _columns = [
+    ("type", "类型", 64),
+    ("alias", "别名", 150),
+    ("address", "地址", 210),
+    ("port", "端口", 64),
+    ("transport", "传输协议", 90),
+    ("group", "分组", 110),
+    ("latency", "延迟", 120),
+  ];
+
+  final Map<String, double> _widths = {};
+  List<String> _groupOrder = [];
+  List<ProxyConfig> _orderedServers = [];
+  String _testingTag = "";
+  String _selectedTag = "";
+  bool _testingAll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final column in _columns) {
+      _widths[column.$1] = column.$3;
+    }
+    try {
+      final saved = SettingManager.getConfig().ui.serverTableColumnWidths;
+      if (saved.isNotEmpty) {
+        final decoded = jsonDecode(saved);
+        if (decoded is Map) {
+          decoded.forEach((key, value) {
+            if (key is String && value is num && _widths.containsKey(key)) {
+              _widths[key] = value.toDouble().clamp(48.0, 420.0);
+            }
+          });
+        }
+      }
+    } catch (_) {}
+    _groupOrder = widget.groups.map((e) => e.groupid).toList();
+    _orderedServers = List.of(widget.servers);
+    _selectedTag = widget.currentTag;
+    ServerManager.onEventTestLatency(hashCode, (groupid, tag, start, finish) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (finish && _testingTag == tag) {
+          _testingTag = "";
+        }
+        _testingAll = ServerManager.isTestLatency(widget.currentGroupId);
+      });
+    });
+  }
+
+  @override
+  void didUpdateWidget(ServerTableCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldTags = oldWidget.servers.map((e) => e.tag).toSet();
+    final newTags = widget.servers.map((e) => e.tag).toSet();
+    if (oldTags.length != newTags.length ||
+        !oldTags.containsAll(newTags)) {
+      _orderedServers = List.of(widget.servers);
+    }
+    final oldGroups = oldWidget.groups.map((e) => e.groupid).toSet();
+    final newGroups = widget.groups.map((e) => e.groupid).toSet();
+    if (oldGroups.length != newGroups.length ||
+        !oldGroups.containsAll(newGroups)) {
+      _groupOrder = widget.groups.map((e) => e.groupid).toList();
+    }
+    if (_selectedTag.isEmpty) {
+      _selectedTag = widget.currentTag;
+    }
+  }
+
+  void _saveWidths() {
+    try {
+      SettingManager.getConfig().ui.serverTableColumnWidths = jsonEncode(
+        _widths.map((key, value) => MapEntry(key, value.round())),
+      );
+      SettingManager.setDirty(true);
+    } catch (_) {}
+  }
+
+  String _groupRemark(String groupid) {
+    for (final group in widget.groups) {
+      if (group.groupid == groupid) {
+        return group.remark;
+      }
+    }
+    return groupid;
+  }
+
+  /// 传输协议：ProxyConfig 没有单独的 transport 字段，从原始配置里取，
+  /// 取不到就显示“—”，不编造。
+  String _transportOf(ProxyConfig server) {
+    try {
+      final raw = server.raw;
+      if (raw is Map) {
+        final transport = raw["transport"];
+        if (transport is Map && transport["type"] is String) {
+          return transport["type"] as String;
+        }
+        if (transport is String && transport.isNotEmpty) {
+          return transport;
+        }
+      }
+    } catch (_) {}
+    return "—";
+  }
+
+  Future<void> _testOne(ProxyConfig server) async {
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (!ok || !mounted) {
+      return;
+    }
+    setState(() {
+      _testingTag = server.tag;
+    });
+    final err = await ServerManager.testOutboundLatencyForServer(
+      server.tag,
+      server.groupid,
+    );
+    if (!mounted) {
+      return;
+    }
+    _testingTag = "";
+    setState(() {});
+    if (err != null) {
+      DialogUtils.showAlertDialog(
+        context,
+        err.message,
+        showCopy: true,
+        showFAQ: true,
+        withVersion: true,
+      );
+    }
+  }
+
+  Future<void> _testAll() async {
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (!ok || !mounted) {
+      return;
+    }
+    setState(() {
+      _testingAll = true;
+    });
+    for (final group in ServerManager.getConfig().items) {
+      ServerManager.testOutboundLatencyForGroup(group.groupid);
+    }
+  }
+
+  Widget _headerCell(String key, String label, {bool isLast = false}) {
+    final theme = Theme.of(context);
+    final width = _widths[key] ?? 100;
+    return SizedBox(
+      width: width,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: ThemeConfig.kFontWeightTitle,
+                color: theme.colorScheme.onSurface.withAlpha(200),
+              ),
+            ),
+          ),
+          if (!isLast) ...[
+            MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              child: GestureDetector(
+                onHorizontalDragUpdate: (details) {
+                  setState(() {
+                    _widths[key] = (_widths[key]! + details.delta.dx).clamp(
+                      48.0,
+                      420.0,
+                    );
+                  });
+                },
+                onHorizontalDragEnd: (_) => _saveWidths(),
+                child: Container(
+                  width: 10,
+                  height: 28,
+                  color: Colors.transparent,
+                  alignment: Alignment.center,
+                  child: Container(
+                    width: 1,
+                    height: 18,
+                    color: theme.dividerColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cell(String key, Widget child, {bool isLast = false}) {
+    final theme = Theme.of(context);
+    return Container(
+      width: _widths[key],
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: isLast
+          ? null
+          : BoxDecoration(
+              border: Border(
+                right: BorderSide(color: theme.dividerColor),
+              ),
+            ),
+      child: child,
+    );
+  }
+
+  Widget _cellText(String text, {Color? color}) {
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 13, color: color),
+    );
+  }
+
+  Widget _latencyCell(ProxyConfig server) {
+    final latency = server.latency;
+    final value = int.tryParse(latency);
+    final Color color;
+    final String text;
+    if (latency.isEmpty) {
+      color = Colors.grey;
+      text = "—";
+    } else if (value == null || value < 0) {
+      color = Colors.red;
+      text = "-1";
+    } else {
+      color = ThemeDefine.kColorGreenBright;
+      text = "$latency ms";
+    }
+    final isTesting = _testingTag == server.tag;
+    return Row(
+      children: [
+        Expanded(child: _cellText(text, color: color)),
+        SizedBox(
+          width: 28,
+          height: 28,
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            tooltip: "测延迟",
+            iconSize: 16,
+            icon: isTesting
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.bolt, color: Colors.amber),
+            onPressed: isTesting ? null : () => _testOne(server),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _row(ProxyConfig server) {
+    final theme = Theme.of(context);
+    final selected = server.tag == widget.currentTag;
+    return Material(
+      color: selected
+          ? ThemeDefine.kColorGreenBright.withAlpha(36)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedTag = server.tag;
+          });
+          widget.onOpenServerSelect();
+        },
+        onDoubleTap: () => widget.onSelectServer(server),
+        child: Container(
+          height: 40,
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: theme.dividerColor),
+            ),
+          ),
+          child: Row(
+            children: [
+              _cell('type', _cellText(server.getShowType())),
+              _cell('alias', _cellText(server.tag)),
+              _cell('address', _cellText(server.server)),
+              _cell('port', _cellText(server.serverport.toString())),
+              _cell('transport', _cellText(_transportOf(server))),
+              _cell('group', _cellText(_groupRemark(server.groupid))),
+              _cell('latency', _latencyCell(server), isLast: true),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _groupPill(String groupid) {
+    final theme = Theme.of(context);
+    final selected = groupid == widget.currentGroupId;
+    return Container(
+      key: ValueKey(groupid),
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: selected
+            ? ThemeDefine.kColorGreenBright
+            : theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.drag_indicator, size: 14),
+          const SizedBox(width: 4),
+          Text(
+            _groupRemark(groupid),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              color: selected ? Colors.white : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.dividerColor),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                "节点",
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: ThemeConfig.kFontWeightTitle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                "共 ${_orderedServers.length} 个",
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+              const Spacer(),
+              if (_testingAll) ...[
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+              ],
+              ElevatedButton.icon(
+                icon: const Icon(Icons.bolt, size: 16),
+                label: const Text("测试全部延迟"),
+                onPressed: _testingAll ? null : _testAll,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 34,
+            child: ReorderableListView(
+              scrollDirection: Axis.horizontal,
+              buildDefaultDragHandles: false,
+              onReorder: (oldIndex, newIndex) {
+                setState(() {
+                  if (newIndex > oldIndex) {
+                    newIndex -= 1;
+                  }
+                  final id = _groupOrder.removeAt(oldIndex);
+                  _groupOrder.insert(newIndex, id);
+                });
+              },
+              children: [
+                for (final groupid in _groupOrder)
+                  ReorderableDelayedDragStartListener(
+                    key: ValueKey("group-$groupid"),
+                    index: _groupOrder.indexOf(groupid),
+                    child: _groupPill(groupid),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: theme.dividerColor),
+              ),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(width: 24),
+                for (int i = 0; i < _columns.length; i++)
+                  _headerCell(
+                    _columns[i].$1,
+                    _columns[i].$2,
+                    isLast: i == _columns.length - 1,
+                  ),
+              ],
+            ),
+          ),
+          ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: _orderedServers.length,
+            onReorder: (oldIndex, newIndex) {
+              setState(() {
+                if (newIndex > oldIndex) {
+                  newIndex -= 1;
+                }
+                final server = _orderedServers.removeAt(oldIndex);
+                _orderedServers.insert(newIndex, server);
+              });
+            },
+            itemBuilder: (context, index) {
+              final server = _orderedServers[index];
+              return Container(
+                key: ValueKey(server.tag),
+                child: Row(
+                  children: [
+                    ReorderableDelayedDragStartListener(
+                      index: index,
+                      child: const Icon(
+                        Icons.drag_indicator,
+                        size: 16,
+                      ),
+                    ),
+                    Expanded(child: _row(server)),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }

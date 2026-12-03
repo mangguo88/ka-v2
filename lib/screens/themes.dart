@@ -15,6 +15,9 @@ class Themes with ChangeNotifier {
       case ThemeDefine.kThemeSystem:
       case ThemeDefine.kThemeLight:
       case ThemeDefine.kThemeDark:
+      case ThemeDefine.kThemeDarkTeal:
+      case ThemeDefine.kThemeDarkGreen:
+      case ThemeDefine.kThemeDarkBlue:
         _theme = theme;
       default:
         return;
@@ -37,6 +40,12 @@ class Themes with ChangeNotifier {
         return ThemeDataLight.theme(context);
       case ThemeDefine.kThemeDark:
         return ThemeDataDark.theme(context);
+      case ThemeDefine.kThemeDarkTeal:
+        return ThemeDataDark.themeTeal(context);
+      case ThemeDefine.kThemeDarkGreen:
+        return ThemeDataDark.themeGreen(context);
+      case ThemeDefine.kThemeDarkBlue:
+        return ThemeDataDark.themeBlue(context);
     }
     //ThemeDefine.kThemeSystem:
     return brightness == Brightness.dark
@@ -50,7 +59,11 @@ class Themes with ChangeNotifier {
       case ThemeDefine.kThemeLight:
         return ThemeDataLight.mainBgColor;
       case ThemeDefine.kThemeDark:
+      case ThemeDefine.kThemeDarkTeal:
+      case ThemeDefine.kThemeDarkGreen:
         return ThemeDataDark.mainBgColor;
+      case ThemeDefine.kThemeDarkBlue:
+        return const Color(0xFF0B1220);
     }
     // ThemeDefine.kThemeSystem:
     return brightness == Brightness.dark
@@ -64,6 +77,9 @@ class Themes with ChangeNotifier {
       case ThemeDefine.kThemeLight:
         return ThemeDataDark.mainBgColor;
       case ThemeDefine.kThemeDark:
+      case ThemeDefine.kThemeDarkTeal:
+      case ThemeDefine.kThemeDarkGreen:
+      case ThemeDefine.kThemeDarkBlue:
         return ThemeDataLight.mainBgColor;
     }
     // ThemeDefine.kThemeSystem:
@@ -79,6 +95,9 @@ class Themes with ChangeNotifier {
       case ThemeDefine.kThemeLight:
         return ThemeMode.light;
       case ThemeDefine.kThemeDark:
+      case ThemeDefine.kThemeDarkTeal:
+      case ThemeDefine.kThemeDarkGreen:
+      case ThemeDefine.kThemeDarkBlue:
         return ThemeMode.dark;
     }
     return ThemeMode.light;
@@ -95,6 +114,12 @@ class Themes with ChangeNotifier {
         return ThemeDataLight.theme(context);
       case ThemeDefine.kThemeDark:
         return ThemeDataDark.theme(context);
+      case ThemeDefine.kThemeDarkTeal:
+        return ThemeDataDark.themeTeal(context);
+      case ThemeDefine.kThemeDarkGreen:
+        return ThemeDataDark.themeGreen(context);
+      case ThemeDefine.kThemeDarkBlue:
+        return ThemeDataDark.themeBlue(context);
     }
     return ThemeDataLight.theme(context);
   }
@@ -110,6 +135,9 @@ class Themes with ChangeNotifier {
         case ThemeDefine.kThemeLight:
           return Brightness.light;
         case ThemeDefine.kThemeDark:
+        case ThemeDefine.kThemeDarkTeal:
+        case ThemeDefine.kThemeDarkGreen:
+        case ThemeDefine.kThemeDarkBlue:
           return Brightness.dark;
       }
     }
@@ -127,6 +155,9 @@ class Themes with ChangeNotifier {
         case ThemeDefine.kThemeLight:
           return Brightness.dark;
         case ThemeDefine.kThemeDark:
+        case ThemeDefine.kThemeDarkTeal:
+        case ThemeDefine.kThemeDarkGreen:
+        case ThemeDefine.kThemeDarkBlue:
           return Brightness.light;
       }
     }

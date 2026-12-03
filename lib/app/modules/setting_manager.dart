@@ -154,8 +154,12 @@ class SettingConfigItemUI {
   String diversionRuleDetectDomain = "google.com";
   bool tvMode = false; // Initialize with a default value
 
+  // karing-v2：首页节点表格各列宽度（JSON 字符串），拖动表头分隔线后保存。
+  String serverTableColumnWidths = "";
+
   Map<String, dynamic> toJson() => {
     'theme': theme,
+    'server_table_column_widths': serverTableColumnWidths,
     'auto_orientation': autoOrientation,
     'hide_dock_icon': hideDockIcon,
     'exclude_from_recent': excludeFromRecent,
@@ -173,6 +177,7 @@ class SettingConfigItemUI {
       return;
     }
     theme = map["theme"] ?? "";
+    serverTableColumnWidths = map["server_table_column_widths"] ?? "";
     autoOrientation = map["auto_orientation"] ?? false; // Default value
     hideDockIcon = map["hide_dock_icon"] ?? false;
     excludeFromRecent = map["exclude_from_recent"] ?? false;
@@ -201,6 +206,11 @@ class SettingConfigItemUI {
         break;
       case "system":
         theme = "system";
+        break;
+      // karing-v2 新增配色：原样保留，不被重置为 light。
+      case "dark_teal":
+      case "dark_green":
+      case "dark_blue":
         break;
       default:
         theme = "light";
