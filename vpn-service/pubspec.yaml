@@ -7,3 +7,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
+flutter:
+  plugin:
+    implements: vpn_service
+    platforms:
+      android:
+        package: io.nebula.vpn_service
+        pluginClass: VpnServicePlugin
