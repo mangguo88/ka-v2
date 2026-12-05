@@ -22,7 +22,7 @@ abstract final class AppUtils {
   }
 
   static String getBuildinVersion() {
-    return "1.1.3.703";
+    return "1.2.27.3004";
   }
 
   static String getId() {
