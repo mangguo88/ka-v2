@@ -9,19 +9,22 @@ abstract class AssetsUtils {
     return await file.exists();
   }
 
-  static String userAgreementPath() {
-    return 'assets/txts/user_agreement_en.txt';
+  static String userAgreementPath({bool isChinese = false}) {
+    return isChinese
+        ? 'assets/txts/user_agreement_cn.txt'
+        : 'assets/txts/user_agreement_en.txt';
   }
 
   static String privacyPolicyPath() {
     return 'assets/txts/privacy_policy_en.txt';
   }
 
-  static Future<String> loadUserAgreement() async {
+  static Future<String> loadUserAgreement(bool isChinese) async {
+    final path = userAgreementPath(isChinese: isChinese);
     try {
-      return await rootBundle.loadString(userAgreementPath(), cache: false);
+      return await rootBundle.loadString(path, cache: false);
     } catch (err) {
-      return "loading user_agreement_en.txt failed: $err";
+      return "loading $path failed: $err";
     }
   }
 }

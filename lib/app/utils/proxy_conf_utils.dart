@@ -257,10 +257,12 @@ class TransExceptionAndUnsupport {
 
 class ProxyUrltest {
   String remark = "";
+  String preProxy = "";
   List<String> tags = [];
   List<String> regexs = [];
   Map<String, dynamic> toJson() => {
         'remark': remark,
+        'preProxy': preProxy,
         'tags': tags,
         'regexs': regexs,
       };
@@ -270,6 +272,7 @@ class ProxyUrltest {
       return;
     }
     remark = map["remark"] ?? "";
+    preProxy = map["preProxy"] ?? "";
     tags = ConvertUtils.getListStringFromDynamic(map["tags"], false, [])!;
     regexs = ConvertUtils.getListStringFromDynamic(map["regexs"], false, [])!;
 
@@ -285,6 +288,7 @@ class ProxyUrltest {
   ProxyUrltest clone() {
     ProxyUrltest item = ProxyUrltest();
     item.remark = remark;
+    item.preProxy = preProxy;
     item.tags = tags.toList();
     item.regexs = regexs.toList();
     return item;
@@ -694,8 +698,10 @@ class DiversionRulesGroup {
   List<String> ipCidr = []; // IP-CIDR
   int? ipVersion;
   List<int> port = [];
+  List<String> portRange = [];
   List<String> protocol = [];
   List<String> networkType = [];
+  List<String> network = [];
   List<String> wifiSsid = [];
   List<String> wifiBssid = [];
   List<String> ruleSet = [];
@@ -810,8 +816,10 @@ class DiversionRulesGroup {
     item.ipCidr = ipCidr;
     item.ipVersion = ipVersion;
     item.port = port;
+    item.portRange = portRange;
     item.protocol = protocol;
     item.networkType = networkType;
+    item.network = network;
     item.wifiSsid = wifiSsid;
     item.wifiBssid = wifiBssid;
     item.ruleSet = ruleSet;
@@ -862,11 +870,17 @@ class DiversionRulesGroup {
     if (port.isNotEmpty) {
       ret['port'] = port;
     }
+    if (portRange.isNotEmpty) {
+      ret['port_range'] = portRange;
+    }
     if (protocol.isNotEmpty) {
       ret['protocol'] = protocol;
     }
     if (networkType.isNotEmpty) {
       ret['network_type'] = networkType;
+    }
+    if (network.isNotEmpty) {
+      ret['network'] = network;
     }
     if (wifiSsid.isNotEmpty) {
       ret['wifi_ssid'] = wifiSsid;
@@ -933,10 +947,14 @@ class DiversionRulesGroup {
     ipCidr = ConvertUtils.getListStringFromDynamic(map["ip_cidr"], false, [])!;
     ipVersion = map["ip_version"];
     port = ConvertUtils.getListIntFromDynamic(map["port"], true, [])!;
+    portRange =
+        ConvertUtils.getListStringFromDynamic(map["port_range"], false, [])!;
     protocol =
         ConvertUtils.getListStringFromDynamic(map["protocol"], false, [])!;
     networkType =
         ConvertUtils.getListStringFromDynamic(map["network_type"], false, [])!;
+    network =
+        ConvertUtils.getListStringFromDynamic(map["network"], false, [])!;
     wifiSsid =
         ConvertUtils.getListStringFromDynamic(map["wifi_ssid"], false, [])!;
     wifiBssid =
