@@ -441,7 +441,7 @@ class _HomeTVOSScreenState extends LasyRenderingState<HomeTVOSScreen>
         builder: (context) => RichtextViewScreen(
           title: fileName,
           file: fileName,
-          content: result.data!.item2,
+          content: result.data!,
           showAction: true,
         ),
       ),
@@ -453,8 +453,8 @@ class _HomeTVOSScreenState extends LasyRenderingState<HomeTVOSScreen>
     String savePath = path.join(await PathUtils.cacheDir(), 'tvos_sync.json');
     await FileUtils.deletePath(savePath);
     VPNServiceSetServerOptions options = VPNServiceSetServerOptions();
-    options.disabledServerError = tcontext.HomeScreen.disabledServer;
-    options.invalidServerError = tcontext.HomeScreen.invalidServer;
+    options.disabledServerError = tcontext.HomeScreen.disabledServer(p: VPNService.getCurrent().tag);
+    options.invalidServerError = tcontext.HomeScreen.invalidServer(p: VPNService.getCurrent().tag);
     options.expiredServerError = tcontext.HomeScreen.expiredServer;
     ReturnResultError? resultError;
     try {
@@ -468,10 +468,10 @@ class _HomeTVOSScreenState extends LasyRenderingState<HomeTVOSScreen>
       );
     } catch (err, stacktrace) {
       resultError = ReturnResultError(
-        "${err.toString()}\n\n${StackTraceUtils.trim(stacktrace)}",
+        "${err.toString()}\n\n${StackTraceUtils.trim(stacktrace, null)}",
       );
       Log.w(
-        "setServer exception: ${err.toString()}\n\n${StackTraceUtils.trim(stacktrace)}",
+        "setServer exception: ${err.toString()}\n\n${StackTraceUtils.trim(stacktrace, null)}",
       );
     }
     if (resultError != null) {
@@ -520,8 +520,8 @@ class _HomeTVOSScreenState extends LasyRenderingState<HomeTVOSScreen>
           withVersion: true,
         );
       } else {
-        if (result.data!.item2.isNotEmpty) {
-          DialogUtils.showAlertDialog(context, result.data!.item2);
+        if (result.data!.isNotEmpty) {
+          DialogUtils.showAlertDialog(context, result.data!);
         } else {
           DialogUtils.showAlertDialog(context, tcontext.appleTVSyncDone);
         }
@@ -574,8 +574,8 @@ class _HomeTVOSScreenState extends LasyRenderingState<HomeTVOSScreen>
           withVersion: true,
         );
       } else {
-        if (result.data!.item2.isNotEmpty) {
-          DialogUtils.showAlertDialog(context, result.data!.item2);
+        if (result.data!.isNotEmpty) {
+          DialogUtils.showAlertDialog(context, result.data!);
         } else {
           DialogUtils.showAlertDialog(
             context,

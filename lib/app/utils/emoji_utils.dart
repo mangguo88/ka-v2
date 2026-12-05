@@ -6,6 +6,10 @@ abstract final class EmojiUtils {
   static const String _charColon = '/'; //这里只能用/, 用其他符号会导致解析出问题
   static final RegExp _regexName = RegExp(r'/([\w-+]+)/');
 
+  static String countryCodeToEmoji(String countryCode) {
+    return "";
+  }
+
   static String removeEmoji(String text) {
     if (text.isEmpty) return text;
 

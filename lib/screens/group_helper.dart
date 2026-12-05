@@ -1837,8 +1837,6 @@ class GroupHelper {
         allOutboundsTags,
         null,
         null,
-        null,
-        null,
       );
       Set<String> invalidOutbounds = {};
       String chainProxy = "";
@@ -2847,7 +2845,6 @@ class GroupHelper {
       filePath,
       null,
       null,
-      false,
       const Duration(seconds: 10),
     );
 
@@ -2956,7 +2953,7 @@ class GroupHelper {
     List<String> hosts = ips.split(",");
     int targetPort = int.parse(port);
     String? targetHost;
-    ReturnResult<Tuple2<int, String>>? result;
+    ReturnResult<String>? result;
 
     for (String host in hosts) {
       if (host.isNotEmpty) {
@@ -3026,7 +3023,6 @@ class GroupHelper {
         zipPath,
         proxyPort,
         null,
-        false,
         null,
       );
       if (result.error != null) {
@@ -3225,7 +3221,7 @@ class GroupHelper {
     List<String> hosts = ips.split(",");
 
     String? targetHost;
-    ReturnResult<Tuple2<int, String>>? result;
+    ReturnResult<String>? result;
 
     for (String host in hosts) {
       if (host.isNotEmpty) {

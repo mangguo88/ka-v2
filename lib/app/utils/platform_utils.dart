@@ -17,4 +17,14 @@ class PlatformUtils {
     }
     return false;
   }
+
+  static String get android => "android";
+
+  static String get windows => "windows";
+
+  static String get macos => "macos";
+
+  static String get linux => "linux";
+
+  static String get ios => "ios";
 }

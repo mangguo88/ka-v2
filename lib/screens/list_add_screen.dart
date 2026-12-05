@@ -12,6 +12,10 @@ class ListAddScreen extends LasyRenderingStatefulWidget {
     return RouteSettings(name: "ListAddScreen:$viewTag");
   }
 
+  static RouteSettings routSettings(String name) {
+    return RouteSettings(name: name);
+  }
+
   final String title;
   List<String> data;
   final Set<String> invalidData;

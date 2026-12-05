@@ -16,6 +16,8 @@ class AppLifecycleStateNofity {
     _onStatePaused.clear();
   }
 
+  static Future<void> updateState() async {}
+
   static void onStateResumed(int? hashcode, void Function()? callback) {
     if (hashcode == null) {
       if (callback != null) {

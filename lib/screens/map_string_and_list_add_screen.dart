@@ -14,6 +14,10 @@ class MapStringAndListAddScreen extends LasyRenderingStatefulWidget {
     return const RouteSettings(name: "MapStringAndListAddScreen");
   }
 
+  static RouteSettings routSettings([String? name]) {
+    return RouteSettings(name: name);
+  }
+
   final String title;
   List<Tuple2<String, List<String>>> data = [];
   final String dialogTitle1;

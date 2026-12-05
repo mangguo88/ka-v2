@@ -43,6 +43,23 @@ abstract final class HttpUtils {
     return list.join(";");
   }
 
+  static String getUserAgentsByUaString(List<String> userAgents) {
+    return userAgents.join(";");
+  }
+
+  static String getUserAgentsByUaStringShort(List<String> userAgents) {
+    return getUserAgentsStringShort(userAgents.join(";"));
+  }
+
+  static List<String> getUserAgentsByUa(
+      List<String> userAgents, bool append) {
+    return userAgents;
+  }
+
+  static String getUserAgentAppend() {
+    return "";
+  }
+
   static Future<String> getUserAgent({String? compatible}) async {
     String version = AppUtils.getBuildinVersion();
     String compa = compatible == null || compatible.isEmpty

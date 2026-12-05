@@ -281,7 +281,6 @@ class AutoUpdateManager {
           uri,
           downloadPath,
           null,
-          false,
           port,
         );
         if (result.error == null) {

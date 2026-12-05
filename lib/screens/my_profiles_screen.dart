@@ -1798,26 +1798,13 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
       }
     }
     config.ntp = SingboxConfigBuilder.ntp();
-    final dns = SingboxConfigBuilder.dns(
-      tunMode,
-      SingboxExportType.karing,
-      null,
-      null,
-    );
-    if (dns.error != null) {
-      DialogUtils.showAlertDialog(
-        context,
-        dns.error!.message,
-        showCopy: true,
-        showFAQ: true,
-        withVersion: true,
-      );
-      return;
-    }
-    config.dns = dns.data!;
+    config.dns = SingboxConfigBuilder.dns(tunMode, SingboxExportType.karing, null);
     config.inbounds = SingboxConfigBuilder.inbounds(
       false,
+      tunMode,
+      [],
       SingboxExportType.karing,
+      null,
     );
     for (var inbound in config.inbounds) {
       if (inbound is SingboxInboundTunOptions) {
@@ -1827,30 +1814,17 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
         break;
       }
     }
-    final result = SingboxConfigBuilder.outbounds(
-      "",
+    config.outbounds = SingboxConfigBuilder.outbounds(
+      false,
       selectOutboundTags,
       {},
-      selectOutbound,
+      null,
       allOutBounds,
-      null,
-      {},
+      selectOutbound,
+      <String>{},
       [],
-      null,
-      null,
       SingboxExportType.karing,
     );
-    if (result.error != null) {
-      DialogUtils.showAlertDialog(
-        context,
-        result.error!.message,
-        showCopy: true,
-        showFAQ: true,
-        withVersion: true,
-      );
-      return;
-    }
-    config.outbounds = result.data!;
     config.endpoints = SingboxConfigBuilder.endpoints(config.outbounds);
 
     var sitecodesHashCode = await RulesetCodesUtils.siteCodesHashCode();
@@ -1861,19 +1835,16 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
       "",
       "",
       "",
-      "",
       sitecodesHashCode,
       ipcodesHashCode,
       aclcodesHashCode,
       tunMode,
       allOutBounds,
-      {},
-      null,
-      diversionGroups,
+      <String>{},
+      selectOutbound,
+      diversionGroups.map((e) => Tuple2(e.item1, e.item2)).toList(),
       config.inbounds,
       config.dns,
-      null,
-      null,
       null,
       item.groupid,
       SingboxExportType.karing,

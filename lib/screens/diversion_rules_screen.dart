@@ -46,8 +46,6 @@ class DiversionRulesScreenState
       _allOutboundsTags,
       null,
       null,
-      null,
-      null,
     );
   }
 

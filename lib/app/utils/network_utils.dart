@@ -4,11 +4,17 @@ import 'dart:io';
 
 import 'package:karing/app/runtime/return_result.dart';
 import 'package:punycode_converter/punycode_converter.dart' as punycode;
+import 'package:tuple/tuple.dart';
 
 class NetInterfacesInfo {
   InternetAddressType type = InternetAddressType.IPv4;
   String name = "";
   String address = "";
+}
+
+class OutletIpInfo {
+  String ip = "";
+  String countryCode = "";
 }
 
 class NetworkUtils {
@@ -123,6 +129,11 @@ class NetworkUtils {
     } catch (err, stacktrace) {
       return ReturnResult(error: ReturnResultError(err.toString()));
     }
+  }
+
+  static Future<Tuple2<OutletIpInfo?, String?>> getOutletIp(
+      int? proxyPort) async {
+    return const Tuple2(null, null);
   }
 
   static Future<List<NetInterfacesInfo>> getInterfaces(

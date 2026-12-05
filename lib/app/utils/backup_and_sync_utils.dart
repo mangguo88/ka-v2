@@ -11,6 +11,8 @@ import 'package:tuple/tuple.dart';
 class BackupAndSyncUtils {
   static String getZipExtension() => 'zip';
 
+  static String get zipExtension => getZipExtension();
+
   static String getZipFileName() {
     final appName = AppUtils.getName();
     final appVersion = AppUtils.getBuildinVersion();

@@ -27,7 +27,7 @@ abstract final class LocalNotifications {
     _localNotifications = FlutterLocalNotificationsPlugin();
     try {
       _init = await _localNotifications!.initialize(
-        initializationSettings,
+        settings: initializationSettings,
       );
     } catch (err, stacktrace) {
       SentryUtils.captureException(
@@ -122,8 +122,13 @@ abstract final class LocalNotifications {
       );
       NotificationDetails notificationDetails =
           NotificationDetails(android: androidNotificationDetails);
-      _localNotifications!
-          .show(id, title, content, notificationDetails, payload: payload);
+      _localNotifications!.show(
+        id: id,
+        title: title,
+        body: content,
+        notificationDetails: notificationDetails,
+        payload: payload,
+      );
     } catch (err, stacktrace) {}
   }
 
@@ -132,7 +137,7 @@ abstract final class LocalNotifications {
       return;
     }
     try {
-      _localNotifications!.cancel(id);
+      _localNotifications!.cancel(id: id);
     } catch (err, stacktrace) {}
   }
 }

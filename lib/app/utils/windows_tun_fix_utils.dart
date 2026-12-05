@@ -31,4 +31,8 @@ abstract final class WindowsTunFixUtils {
 
     return null;
   }
+
+  static Future<ReturnResultError?> removeDriver() async {
+    return null;
+  }
 }

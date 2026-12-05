@@ -13,7 +13,7 @@ class SystemUtils {
   /// 返回空字符串。
   static Future<String> getRouteTable() async {
     try {
-      late final ProcessResult result;
+      late ProcessResult result;
       if (Platform.isWindows) {
         result = await Process.run('route', ['print']);
       } else if (Platform.isMacOS) {

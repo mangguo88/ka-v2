@@ -317,6 +317,24 @@ class PathUtils {
     return "karing_subscribe.json";
   }
 
+  static String providersConfigFileName() {
+    return "karing_providers.json";
+  }
+
+  static Future<String> providersConfigFilePath() async {
+    String filePath = await profileDir();
+    return path.join(filePath, providersConfigFileName());
+  }
+
+  static String providerNoticeFileName() {
+    return "karing_provider_notice.json";
+  }
+
+  static Future<String> providerNoticeFilePath() async {
+    String filePath = await profileDir();
+    return path.join(filePath, providerNoticeFileName());
+  }
+
   static Future<String> subscribeFilePath() async {
     String filePath = await profileDir();
     return path.join(filePath, subscribeFileName());

@@ -881,7 +881,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     if (result.error != null) {
       return;
     }
-    String ip = result.data!.item2.trim();
+    String ip = result.data!.trim();
     if (NetworkUtils.isIpv4(ip) || NetworkUtils.isIpv6(ip)) {
       if (setting.dns.clientSubnet != ip) {
         setting.dns.clientSubnet = ip;
@@ -1485,8 +1485,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final tcontext = Translations.of(context);
     String savePath = await PathUtils.serviceCoreConfigFilePath();
     VPNServiceSetServerOptions options = VPNServiceSetServerOptions();
-    options.disabledServerError = tcontext.HomeScreen.disabledServer;
-    options.invalidServerError = tcontext.HomeScreen.invalidServer;
+    options.disabledServerError = tcontext.HomeScreen.disabledServer(p: _currentServer.tag);
+    options.invalidServerError = tcontext.HomeScreen.invalidServer(p: _currentServer.tag);
     options.expiredServerError = tcontext.HomeScreen.expiredServer;
     ReturnResultError? resultError;
     if (_currentServer.groupid.isEmpty) {
@@ -1503,10 +1503,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       );
     } catch (err, stacktrace) {
       resultError = ReturnResultError(
-        "${err.toString()}\n\n${StackTraceUtils.trim(stacktrace)}",
+        "${err.toString()}\n\n${StackTraceUtils.trim(stacktrace, null)}",
       );
       Log.w(
-        "setServer exception: ${err.toString()}\n\n${StackTraceUtils.trim(stacktrace)}",
+        "setServer exception: ${err.toString()}\n\n${StackTraceUtils.trim(stacktrace, null)}",
       );
     }
 

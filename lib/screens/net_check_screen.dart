@@ -370,7 +370,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
       settingConfig.proxy.controlPort,
       VPNService.getCurrentRealTag(),
       settingConfig.urlTestTimeout,
-      targetUrl: SettingManager.getConfig().urlTest,
+      url: SettingManager.getConfig().urlTest,
     );
     if (!mounted) {
       return false;
@@ -391,7 +391,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
       }
       if (resultDns.error == null) {
         Map<String, dynamic> data = decodeDataFromDnsQueryWithDefaultRouter(
-          resultDns.data!.item2,
+          resultDns.data!,
         );
         String tag = data["tag"] ?? "";
         int? latency = data["latency"];
@@ -567,7 +567,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
       final tcontext = Translations.of(context);
 
       Map<String, dynamic> data = decodeDataFromDnsQueryWithDefaultRouter(
-        result.data!.item2,
+        result.data!,
       );
       String tag = data["tag"] ?? "";
       int? latency = data["latency"];
@@ -688,7 +688,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
           setting.ipStrategy.name,
         );
         if (resultDns.error == null) {
-          var config = jsonDecode(resultDns.data!.item2);
+          var config = jsonDecode(resultDns.data!);
           List addr = config["addr"] ?? [];
           //var dns = config["tag"];
           if (addr.isNotEmpty) {
@@ -709,7 +709,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
       String rulechain = "";
 
       if (outboundResult.error == null) {
-        Map<String, dynamic> data = jsonDecode(outboundResult.data!.item2);
+        Map<String, dynamic> data = jsonDecode(outboundResult.data!);
         rule = data["rule"] ?? "";
         if (data["chain"] != null) {
           List<String> chain = [];
@@ -720,7 +720,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
         }
       }
 
-      late ReturnResult<Tuple2<int, String>> result;
+      late ReturnResult<String> result;
       if (_domainAndPort.item2 == null) {
         result = await HttpUtils.httpGetRequest(
           "https://${_domainAndPort.item1}",

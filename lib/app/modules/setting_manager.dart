@@ -434,12 +434,14 @@ class SettingConfigItemDev {
 
   String logLevel = SingboxLogLevel.error.name;
   int pprofPort = 0;
+  bool enableDebugLog = false;
   bool allowRemoteAccessPprof = false;
   bool allowRemoteAccessHtmlBoard = false;
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {
       'log_level': logLevel,
       'pprof_port': pprofPort,
+      'enable_debug_log': enableDebugLog,
       'allow_remote_access_pprof': allowRemoteAccessPprof,
       'allow_remote_access_htmlboard': allowRemoteAccessHtmlBoard,
     };
@@ -456,6 +458,7 @@ class SettingConfigItemDev {
       logLevel = SingboxLogLevel.error.name;
     }
     pprofPort = map["pprof_port"] ?? 0;
+    enableDebugLog = map["enable_debug_log"] ?? false;
     allowRemoteAccessPprof = map["allow_remote_access_pprof"] ?? false;
     allowRemoteAccessHtmlBoard = map["allow_remote_access_htmlboard"] ?? false;
   }
@@ -1321,6 +1324,10 @@ class SettingConfigItemProxy {
   int mixedRulePort = kMixedPortDefault;
   int mixedDirectPort = kMixedDirectPortDefault;
   int mixedForwardPort = kMixedForwardPortDefault;
+  int get mixedForwordPort => mixedForwardPort;
+  set mixedForwordPort(int value) {
+    mixedForwardPort = value;
+  }
   int mixedRuleNetSharePort = kMixedNetSharePortDefault;
   int mixedForwardNetSharePort = kMixedForwardNetSharePortDefault;
   int controlPort = controlPortDefault;
@@ -1627,6 +1634,7 @@ class SettingConfigItemAutoSelect {
   bool filter = false;
   int limitedNum = 2000;
   Duration? selectedHealthCheckInterval;
+  Duration timerInterval = Duration.zero;
   bool reTestIfNetworkUpdate = false;
   bool updateCurrentServerAfterManualUrltest = true;
   bool autoSelectServerIgnorePerProxyServer = false;
@@ -1639,6 +1647,7 @@ class SettingConfigItemAutoSelect {
       'filter': filter,
       'limited_num': limitedNum,
       'selected_health_check_interval': selectedHealthCheckInterval?.inSeconds,
+      'timer_interval': timerInterval.inSeconds,
       'retest_if_network_udpate': reTestIfNetworkUpdate,
       'update_current_server_after_manual_urltest':
           updateCurrentServerAfterManualUrltest,
@@ -1692,6 +1701,9 @@ class SettingConfigItemAutoSelect {
       }
     }
     reTestIfNetworkUpdate = map["retest_if_network_udpate"] ?? false;
+    if (map["timer_interval"] != null) {
+      timerInterval = Duration(seconds: map["timer_interval"]);
+    }
     updateCurrentServerAfterManualUrltest =
         map["update_current_server_after_manual_urltest"] ?? true;
     autoSelectServerIgnorePerProxyServer =
@@ -1715,6 +1727,59 @@ enum IPStrategy {
 
   const IPStrategy({required this.name});
   final String name;
+}
+
+class SettingConfigItemSniff {
+  bool enable = false;
+  bool overrideDestination = false;
+
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> ret = {
+      'enable': enable,
+      'override_destination': overrideDestination,
+    };
+    return ret;
+  }
+
+  void fromJson(Map<String, dynamic>? map) {
+    if (map == null) {
+      return;
+    }
+
+    enable = map["enable"] ?? false;
+    overrideDestination = map["override_destination"] ?? false;
+  }
+
+  static SettingConfigItemSniff fromJsonStatic(Map<String, dynamic>? map) {
+    SettingConfigItemSniff config = SettingConfigItemSniff();
+    config.fromJson(map);
+    return config;
+  }
+}
+
+class SettingConfigItemAds {
+  bool bannerEnable = false;
+
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> ret = {
+      'banner_enable': bannerEnable,
+    };
+    return ret;
+  }
+
+  void fromJson(Map<String, dynamic>? map) {
+    if (map == null) {
+      return;
+    }
+
+    bannerEnable = map["banner_enable"] ?? false;
+  }
+
+  static SettingConfigItemAds fromJsonStatic(Map<String, dynamic>? map) {
+    SettingConfigItemAds config = SettingConfigItemAds();
+    config.fromJson(map);
+    return config;
+  }
 }
 
 class SettingConfig {
@@ -1782,6 +1847,8 @@ class SettingConfig {
   SettingConfigItemWebDev webdav = SettingConfigItemWebDev();
   SettingConfigItemAutobackup autoBackup = SettingConfigItemAutobackup();
   SettingConfigItemStatistics statistics = SettingConfigItemStatistics();
+  SettingConfigItemSniff sniff = SettingConfigItemSniff();
+  SettingConfigItemAds ads = SettingConfigItemAds();
 
   bool autoConnectAfterLaunch = true;
   bool autoConnectAtBoot = false; //android
@@ -1789,10 +1856,13 @@ class SettingConfig {
   IPStrategy ipStrategy = IPStrategy.ipv4Only;
   bool proxyAll = false;
   List<String> chainProxy = [];
+  List<String> frontProxy = [];
   bool front = true;
   bool privateDirect = true;
   bool quitWhenSwitchSystemUser = false;
   bool alwayOn = false;
+  Duration? timeConnect;
+  Duration? timeDisconnect;
   Duration? disconnectAfterSleep;
   bool disableAppImproveData = false;
 
@@ -1833,16 +1903,21 @@ class SettingConfig {
     'webdav': webdav,
     'auto_backup': autoBackup,
     'statistics': statistics,
+    'sniff': sniff,
+    'ads': ads,
     'auto_connect_after_launch': autoConnectAfterLaunch,
     'auto_connect_at_boot': autoConnectAtBoot,
     'allowed_sender_packages': allowedSenderPackages,
     'ip_strategy': ipStrategy.name,
     'proxy_all': proxyAll,
     'chain_proxy': chainProxy,
+    'front_proxy': frontProxy,
     'front': front,
     'private_direct': privateDirect,
     'quit_when_switch_systemUser': quitWhenSwitchSystemUser,
     'alway_on': alwayOn,
+    'time_connect': timeConnect?.inSeconds,
+    'time_disconnect': timeDisconnect?.inSeconds,
     'disconnect_after_sleep_seconds': disconnectAfterSleep?.inSeconds,
     'disable_app_improve_data': disableAppImproveData,
     'user_agents': userAgents,
@@ -1908,6 +1983,8 @@ class SettingConfig {
     webdav = SettingConfigItemWebDev.fromJsonStatic(map["webdav"]);
     autoBackup = SettingConfigItemAutobackup.fromJsonStatic(map["auto_backup"]);
     statistics = SettingConfigItemStatistics.fromJsonStatic(map["statistics"]);
+    sniff = SettingConfigItemSniff.fromJsonStatic(map["sniff"]);
+    ads = SettingConfigItemAds.fromJsonStatic(map["ads"]);
 
     autoConnectAfterLaunch = map["auto_connect_after_launch"] ?? true;
     autoConnectAtBoot = map["auto_connect_at_boot"] ?? true;
@@ -1949,6 +2026,11 @@ class SettingConfig {
         [],
       )!;
     }
+    frontProxy = ConvertUtils.getListStringFromDynamic(
+      map["front_proxy"],
+      true,
+      [],
+    )!;
     front = map["front"] ?? true;
 
     privateDirect = map["private_direct"] ?? true;
@@ -1965,6 +2047,13 @@ class SettingConfig {
       if (disconnectAfterSleep!.inHours > 12) {
         disconnectAfterSleep = const Duration(hours: 12);
       }
+    }
+
+    if (map["time_connect"] != null) {
+      timeConnect = Duration(seconds: map["time_connect"]);
+    }
+    if (map["time_disconnect"] != null) {
+      timeDisconnect = Duration(seconds: map["time_disconnect"]);
     }
 
     disableAppImproveData =

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:intl/intl.dart';
+import 'package:karing/app/modules/board_provider_manager.dart';
 import 'package:karing/app/runtime/return_result.dart';
 import 'package:karing/app/utils/auto_conf_utils.dart';
 import 'package:karing/app/utils/convert_utils.dart';
@@ -317,9 +318,11 @@ enum ProxyStrategy {
 class ProxyFilter {
   ProxyFilterMethod method = ProxyFilterMethod.all;
   String keywordOrRegx = "";
+  bool matchAttribute = false;
   Map<String, dynamic> toJson() => {
         'method': method.name,
         'keywordOrRegx': keywordOrRegx,
+        'matchAttribute': matchAttribute,
       };
   void fromJson(Map<String, dynamic>? map) {
     if (map == null) {
@@ -336,6 +339,7 @@ class ProxyFilter {
       method = ProxyFilterMethod.all;
     }
     keywordOrRegx = map["keywordOrRegx"] ?? "";
+    matchAttribute = map["matchAttribute"] ?? false;
   }
 
   static ProxyFilter fromJsonStatic(Map<String, dynamic>? map) {
@@ -358,6 +362,15 @@ class ServerConfigGroupItem {
   String remark = ""; //备注或者文件名
   String urlOrPath = ""; //remote or local 可用
   String userAgentCompatible = ""; //user-agent
+  bool userAgentAppend = false;
+  List<String> userAgentCompatibles = [];
+  bool xhwid = false;
+  String decryptPasswordAES = "";
+  String decryptPasswordAGE = "";
+  List<String> outboundDns = [];
+  bool preferOutboundDns = false;
+  bool removeRealityX25519MLKEM768 = true;
+  String? announce;
   ProxyFilter proxyFilter = ProxyFilter();
   List<String> proxyFilterRemove = [];
   bool keepDiversionRules = false;
@@ -388,8 +401,18 @@ class ServerConfigGroupItem {
     item.remark = remark;
     item.urlOrPath = urlOrPath;
     item.userAgentCompatible = userAgentCompatible;
+    item.userAgentAppend = userAgentAppend;
+    item.userAgentCompatibles = userAgentCompatibles.toList();
+    item.xhwid = xhwid;
+    item.decryptPasswordAES = decryptPasswordAES;
+    item.decryptPasswordAGE = decryptPasswordAGE;
+    item.outboundDns = outboundDns.toList();
+    item.preferOutboundDns = preferOutboundDns;
+    item.removeRealityX25519MLKEM768 = removeRealityX25519MLKEM768;
+    item.announce = announce;
     item.proxyFilter.method = proxyFilter.method;
     item.proxyFilter.keywordOrRegx = proxyFilter.keywordOrRegx;
+    item.proxyFilter.matchAttribute = proxyFilter.matchAttribute;
     item.proxyFilterRemove = proxyFilterRemove.toList();
     item.keepDiversionRules = keepDiversionRules;
     item.enableDiversionRules = enableDiversionRules;
@@ -467,6 +490,15 @@ class ServerConfigGroupItem {
         'remark': remark,
         'urlOrPath': urlOrPath,
         'userAgentCompatible': userAgentCompatible,
+        'userAgentAppend': userAgentAppend,
+        'userAgentCompatibles': userAgentCompatibles,
+        'xhwid': xhwid,
+        'decryptPasswordAES': decryptPasswordAES,
+        'decryptPasswordAGE': decryptPasswordAGE,
+        'outboundDns': outboundDns,
+        'preferOutboundDns': preferOutboundDns,
+        'removeRealityX25519MLKEM768': removeRealityX25519MLKEM768,
+        'announce': announce,
         'proxyFilter': proxyFilter,
         'proxyFilterRemove': proxyFilterRemove,
         'keepDiversionRules': keepDiversionRules,
@@ -508,6 +540,18 @@ class ServerConfigGroupItem {
     remark = map["remark"] ?? "";
     urlOrPath = map["urlOrPath"] ?? "";
     userAgentCompatible = map["userAgentCompatible"] ?? "";
+    userAgentAppend = map["userAgentAppend"] ?? false;
+    userAgentCompatibles = ConvertUtils.getListStringFromDynamic(
+        map["userAgentCompatibles"], false, [])!;
+    xhwid = map["xhwid"] ?? false;
+    decryptPasswordAES = map["decryptPasswordAES"] ?? "";
+    decryptPasswordAGE = map["decryptPasswordAGE"] ?? "";
+    outboundDns = ConvertUtils.getListStringFromDynamic(
+        map["outboundDns"], false, [])!;
+    preferOutboundDns = map["preferOutboundDns"] ?? false;
+    removeRealityX25519MLKEM768 =
+        map["removeRealityX25519MLKEM768"] ?? true;
+    announce = map["announce"];
     proxyFilter = ProxyFilter.fromJsonStatic(map["proxyFilter"]);
     proxyFilterRemove = ConvertUtils.getListStringFromDynamic(
         map["proxyFilterRemove"], false, [])!;
@@ -639,6 +683,12 @@ class ServerConfigGroupItem {
       return isp;
     }
 
+    return null;
+  }
+
+  void updateTestLatencyList() {}
+
+  BoardProviderConfig? getBindProvider() {
     return null;
   }
 }

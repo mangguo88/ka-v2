@@ -7,11 +7,13 @@ class RemoteConfigChannel {
   String platform = "";
   String channel = "";
   String url = "";
+  String rateUrl = "";
 
   Map<String, dynamic> toJson() => {
     'platform': platform,
     'channel': channel,
     "url": url,
+    "rateUrl": rateUrl,
   };
   void fromJson(Map<String, dynamic>? map) {
     if (map == null) {
@@ -20,6 +22,7 @@ class RemoteConfigChannel {
     platform = map["platform"] ?? "";
     channel = map["channel"] ?? "";
     url = map["url"] ?? "";
+    rateUrl = map["rateUrl"] ?? "";
   }
 
   static RemoteConfigChannel fromJsonStatic(Map<String, dynamic>? map) {
@@ -119,6 +122,11 @@ class RemoteConfig {
   String analyticsMinVersion = "";
   bool ispBindNeedConnect = true;
   String ispPanelJs = "";
+  bool adManualEnable = false;
+
+  String ispPrepare(String ispId) {
+    return "";
+  }
   List<String> faqAnchor = [];
   List<RemoteConfigGetProfile> getProfile = [];
   List<RemoteConfigChannel> channels = [];

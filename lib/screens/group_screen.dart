@@ -16,6 +16,10 @@ class GroupScreen extends LasyRenderingStatefulWidget {
     return RouteSettings(name: "GroupScreen:$viewTag");
   }
 
+  static RouteSettings routSettings(String name) {
+    return RouteSettings(name: name);
+  }
+
   final String title;
   final Future<List<GroupItem>> Function(
     BuildContext context,

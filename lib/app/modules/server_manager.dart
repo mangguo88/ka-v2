@@ -53,7 +53,7 @@ class ServerConfig {
         }
       }
 
-      config.items.add(i.clone(includeServers: includeServers));
+      config.items.add(i.clone());
     }
     return config;
   }
@@ -1466,7 +1466,7 @@ class ServerManager {
         settings.proxy.controlPort,
         tag,
         settings.urlTestTimeout,
-        targetUrl: settings.urlTest,
+        url: settings.urlTest,
       );
       if (result.error == null) {
         if (settings.latencyCheckResoveIP) {
@@ -2463,8 +2463,6 @@ class ServerManager {
       result = await HttpUtils.httpHeadRequest(
         Uri.parse(item.urlOrPath),
         port,
-        userAgent,
-        item.xhwid,
         const Duration(seconds: 5),
       );
       if (result.error == null) {
@@ -2675,6 +2673,22 @@ class ServerManager {
     return "custom";
   }
 
+  static ServerConfigGroupItem getCustomGroup() {
+    return getOrCreateCustomGroup();
+  }
+
+  static String getGeoSiteGroupId() {
+    return "";
+  }
+
+  static String getGeoIpGroupId() {
+    return "";
+  }
+
+  static String getAclGroupId() {
+    return "";
+  }
+
   static String getCustomTailscaleGroupId() {
     return "custom-tailscale";
   }
@@ -2820,8 +2834,8 @@ class ServerManager {
     List<String> zipFileList = [];
     try {
       for (var file in fileList) {
-        var filePath = path.join(dir, file.fileName);
-        if (file.required) {
+        var filePath = path.join(dir, file.item1);
+        if (file.item2) {
           var f = File(filePath);
           bool exist = await f.exists();
           if (!exist) {

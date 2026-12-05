@@ -5,6 +5,7 @@ import 'package:karing/app/runtime/return_result.dart';
 import 'package:karing/app/utils/did.dart';
 import 'package:karing/app/utils/http_utils.dart';
 import 'package:karing/app/utils/singbox_config_builder.dart';
+import 'package:tuple/tuple.dart';
 
 class CurrentServerForSelectorHistory {
   int delay = 0;
@@ -370,6 +371,24 @@ abstract final class ClashApi {
     } catch (err) {
       return ReturnResult(error: ReturnResultError(err.toString()));
     }
+  }
+
+  static Future<ReturnResult<HttpRequestResponse>> getHttpRequestByProxy(
+      int port, String tag, String url) async {
+    return getHttpRequest(port, tag, url);
+  }
+
+  static Future<
+    ReturnResult<Tuple2<Map<String, DateTime>, Map<String, String>>>
+  >
+  getRemoteRulesetsStates(int port) async {
+    return ReturnResult(
+      data: const Tuple2(<String, DateTime>{}, <String, String>{}),
+    );
+  }
+
+  static Future<ReturnResult<String>> resetNetwork(int port) async {
+    return ReturnResult(error: ReturnResultError("not implemented"));
   }
 
   static Future<ReturnResult<CurrentServerForUrltest>>

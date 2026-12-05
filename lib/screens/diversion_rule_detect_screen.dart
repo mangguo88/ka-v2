@@ -376,7 +376,7 @@ class _DiversionRuleDetectScreenState
         setting.ipStrategy.name,
       );
       if (resultDns.error == null) {
-        var config = jsonDecode(resultDns.data!.item2);
+        var config = jsonDecode(resultDns.data!);
         if (config != null) {
           List addr = config["addr"] ?? [];
           //var dns = config["tag"];
@@ -395,7 +395,7 @@ class _DiversionRuleDetectScreenState
 
     if (outboundResult.error == null) {
       try {
-        Map<String, dynamic> data = jsonDecode(outboundResult.data!.item2);
+        Map<String, dynamic> data = jsonDecode(outboundResult.data!);
         String err = data["err"] ?? "";
         if (err.isEmpty) {
           String rule = data["rule"] ?? "";

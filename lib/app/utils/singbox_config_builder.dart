@@ -6,6 +6,7 @@ import 'package:karing/app/modules/remote_config_manager.dart';
 import 'package:karing/app/modules/remote_isp_config_manager.dart';
 import 'package:karing/app/modules/server_manager.dart';
 import 'package:karing/app/modules/setting_manager.dart';
+import 'package:karing/app/runtime/return_result.dart';
 import 'package:karing/app/utils/app_utils.dart';
 import 'package:karing/app/utils/deep_copy_utils.dart';
 import 'package:karing/app/utils/log.dart';
@@ -235,6 +236,9 @@ class SingboxDNSOptions extends SingboxDNSClientOptions {
   bool? reverse_mapping;
   SingboxDNSFakeIPOptions? fakeip;
   Map<String, List<String>>? static_ips; //hiddify
+  //运行时结果(不进 toJson):供 my_profiles_screen 的 dns().error/.data 调用
+  ReturnResultError? error;
+  SingboxDNSOptions? data;
 
   @override
   Map<String, dynamic> toJson() {
@@ -461,6 +465,8 @@ class SingboxInboundTunOptions extends SingboxInboundListenOptions {
   //i4Address这地址如果和wg协议里的ip同网段,会造成android下bind失败
   static String i4Address = privatev4Address[0];
   static String i6Address = privatev6Address[0];
+  static String ipv4Address = "";
+  static String ipv6Address = "";
   String type = "tun";
   static String tag = "tun_in";
   String interface_name = "Karing TUN Network Adapter";
@@ -673,6 +679,7 @@ class SingboxConfig {
   SingboxDNSOptions dns = SingboxDNSOptions();
   List<dynamic> inbounds = [];
   List<dynamic> outbounds = [];
+  List<dynamic> endpoints = [];
   SingboxRoute route = SingboxRoute();
 
   Map<String, dynamic> toJson() => {
@@ -682,6 +689,7 @@ class SingboxConfig {
         'dns': dns,
         'inbounds': inbounds,
         'outbounds': outbounds,
+        'endpoints': endpoints,
         'route': route
       };
 }
@@ -744,6 +752,10 @@ class SingboxConfigBuilder {
         server_port: setting.ntp.port,
         interval: "12h",
         detour: kOutboundTagDirect);
+  }
+
+  static List<dynamic> endpoints(List<dynamic> outbounds) {
+    return [];
   }
 
   static SingboxDNSOptions dns(

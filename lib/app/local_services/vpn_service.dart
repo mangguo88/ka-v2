@@ -118,6 +118,30 @@ class VPNService {
     return _current;
   }
 
+  static CurrentServerForUrltest _currentServerForUrltest =
+      CurrentServerForUrltest();
+
+  static void setCurrentServerForUrltest(
+      CurrentServerForUrltest server) {
+    _currentServerForUrltest = server;
+  }
+
+  static String getCurrentRealTag() {
+    return "";
+  }
+
+  static bool currentIsDirect() {
+    return false;
+  }
+
+  static Future<bool> getSystemProxyEnable() async {
+    return false;
+  }
+
+  static Future<void> initABI() async {}
+
+  static Future<void> prepareFiles() async {}
+
   static ReturnResultError? convertErr(VpnServiceResultError? err) {
     if (err == null) {
       return null;
@@ -733,7 +757,7 @@ class VPNService {
         }
         if (!hasUrltest) {
           return ReturnResultError(
-              "[${currentServer.tag}] ${options.invalidServerError}",
+              options.invalidServerError,
               report: false);
         }
       }
@@ -764,20 +788,23 @@ class VPNService {
       bool disabled = ServerManager.getUse().disable.contains(disableKey);
       if (disabled) {
         return ReturnResultError(
-            "[${currentServer.tag}] ${options.disabledServerError}",
+            options.disabledServerError,
             report: false);
       }
       if (!allOutboundsTags.contains(currentServer.tag)) {
         return ReturnResultError(
-            "[${currentServer.tag}] ${options.invalidServerError}",
+            options.invalidServerError,
             report: false);
       }
 
       selectOutbound = SingboxConfigBuilder.buildOutbound(currentServer);
     }
 
+    var diversionGroupsResult = ServerManager.getDiversionGroups();
     List<Tuple2<DiversionRulesGroup, ProxyConfig>> diversionGroups =
-        ServerManager.getDiversionGroups();
+        (diversionGroupsResult.data ?? [])
+            .map((e) => Tuple2(e.item1, e.item2))
+            .toList();
 
     var result = await VPNService.setOutbound(
         selectOutbound,

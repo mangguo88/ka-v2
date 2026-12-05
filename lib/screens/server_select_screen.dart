@@ -563,8 +563,6 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
             allOutboundsTags,
             allOutbounds,
             null,
-            null,
-            null,
           );
           for (var proxy in allOutbounds.item1) {
             _allOutboundTagMap[proxy.tag] = proxy;
@@ -573,7 +571,7 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
             allOutboundsTags,
             uniTag: false,
             includeEmpty: true,
-          ).map((item) => item.item1).toList();
+          ).toList();
         }
 
         ListViewMultiPartsItem item = ListViewMultiPartsItem();

@@ -2,6 +2,7 @@
 // ignore_for_file: unused_catch_stack
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 /// 无障碍开关工具。
 ///
