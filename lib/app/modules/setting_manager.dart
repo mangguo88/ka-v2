@@ -1450,9 +1450,7 @@ class SettingConfigItemProxy {
   }
 
   static bool getAutoSetSystemProxyDefault() {
-    if (Platform.isWindows || Platform.isLinux) {
-      return true;
-    }
+    // karing-v2：默认不自动开启系统代理（aa 要求），需要时用户自己在设置里开。
     return false;
   }
 
