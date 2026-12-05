@@ -119,27 +119,41 @@ install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
 
 message("CMAKE_CURRENT_SOURCE_DIR:${CMAKE_CURRENT_SOURCE_DIR}")
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/debug/"
-  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" 
-  CONFIGURATIONS Debug
-  COMPONENT Runtime)
+# The bind/ dirs hold native binaries (sing-box core, VC++ runtime, ICU) that
+# the author builds/copies locally; they are gitignored and do not exist in a
+# clean checkout. Skip each install rule when its dir is absent instead of
+# failing the whole install step (MSB3073).
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/debug/")
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/debug/"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    CONFIGURATIONS Debug
+    COMPONENT Runtime)
+endif()
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/mscrt/x64/"
-  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" 
-  CONFIGURATIONS Profile;Release
-  COMPONENT Runtime)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/mscrt/x64/")
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/mscrt/x64/"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    CONFIGURATIONS Profile;Release
+    COMPONENT Runtime)
+endif()
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/ucrt/x64/"
-  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" 
-  CONFIGURATIONS Profile;Release
-  COMPONENT Runtime)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/ucrt/x64/")
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/ucrt/x64/"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    CONFIGURATIONS Profile;Release
+    COMPONENT Runtime)
+endif()
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/icu/x64/"
-  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" 
-  CONFIGURATIONS Debug;Profile;Release
-  COMPONENT Runtime)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/icu/x64/")
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/icu/x64/"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    CONFIGURATIONS Debug;Profile;Release
+    COMPONENT Runtime)
+endif()
 
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/core/"
-  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}" 
-  CONFIGURATIONS Profile;Release
-  COMPONENT Runtime)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/core/")
+  install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../bind/windows/core/"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    CONFIGURATIONS Profile;Release
+    COMPONENT Runtime)
+endif()
