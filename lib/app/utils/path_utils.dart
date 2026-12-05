@@ -106,6 +106,10 @@ class PathUtils {
         String profileDir = profileDirForPortableMode();
         var file = Directory(profileDir);
         bool exist = await file.exists();
+        if (!exist) {
+          await file.create(recursive: true);
+          exist = true;
+        }
         if (exist) {
           var testDir = Directory(path.join(profileDir, "__test_dir__"));
           await testDir.create(recursive: true);
