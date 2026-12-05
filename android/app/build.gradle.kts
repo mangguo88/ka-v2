@@ -120,7 +120,14 @@ configurations.configureEach {
 
 val sentryKeystore =
         rootProject.file("../../private_for_build/karing/karing/android/sign/sentry.properties")
-val sentryProp = Properties().apply { sentryKeystore.inputStream().use(this::load) }
+// sentry.properties holds the author's private Sentry token and is not in the
+// repo; only read it when present, otherwise leave the properties empty
+// (no upload happens for debug builds anyway).
+val sentryProp = Properties().apply {
+    if (sentryKeystore.exists()) {
+        sentryKeystore.inputStream().use(this::load)
+    }
+}
 ///
 // import io.sentry.android.gradle.extensions.InstrumentationFeature
 
