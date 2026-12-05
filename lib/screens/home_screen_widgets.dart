@@ -2039,6 +2039,7 @@ class ServerTableCard extends StatefulWidget {
     required this.currentTag,
     required this.onOpenServerSelect,
     required this.onSelectServer,
+    required this.onSelectGroup,
   });
 
   final List<ProxyConfig> servers;
@@ -2047,6 +2048,7 @@ class ServerTableCard extends StatefulWidget {
   final String currentTag;
   final Future<void> Function() onOpenServerSelect;
   final Future<void> Function(ProxyConfig server) onSelectServer;
+  final void Function(String groupid) onSelectGroup;
 
   static String id() {
     return "server_table";
@@ -2371,7 +2373,11 @@ class _ServerTableCardState extends State<ServerTableCard> {
   Widget _groupPill(String groupid) {
     final theme = Theme.of(context);
     final selected = groupid == widget.currentGroupId;
-    return Container(
+    // karing-v2：点分组胶囊直接切换表格显示的分组（只改显示，不改当前节点/订阅）。
+    return InkWell(
+      onTap: () => widget.onSelectGroup(groupid),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
       key: ValueKey(groupid),
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2397,6 +2403,7 @@ class _ServerTableCardState extends State<ServerTableCard> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

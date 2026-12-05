@@ -239,6 +239,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   ProxyConfig _currentServer = ProxyConfig();
 
+  // karing-v2：表格当前显示的分组。空表示跟随当前节点所在分组；
+  // 点分组胶囊后固定显示该分组，只改表格显示，不改当前节点/订阅。
+  String _tableGroupId = "";
+
   bool _onInitAllFinished = false;
   String _initUrl = "";
   bool _edit = false;
@@ -2087,6 +2091,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       ),
     );
     if (result != null) {
+      // karing-v2：换了当前节点后表格跟随新节点所在分组。
+      _tableGroupId = "";
       if (!_currentServer.isSame(result) || ServerManager.getDirty()) {
         _currentServer = result;
         _currentServerForUrltest.clear();
@@ -2115,6 +2121,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   Future<void> _onTableSelectServer(ProxyConfig server) async {
     if (!_currentServer.isSame(server) || ServerManager.getDirty()) {
       _currentServer = server;
+      // karing-v2：换了当前节点后表格跟随新节点所在分组。
+      _tableGroupId = "";
       _currentServerForUrltest.clear();
       VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
       ServerManager.addRecent(server);
@@ -2555,11 +2563,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       _widgetOptions.profileSubTraffic!.notifier.value = groupid;
     }
 
-    // karing-v2：节点表格数据（当前分组），只读现有 ServerManager 数据。
+    // karing-v2：节点表格数据（当前显示的分组），只读现有 ServerManager 数据。
+    // _tableGroupId 为空时跟随当前节点所在分组；点分组胶囊后固定显示该分组。
+    final tableGroupId = _tableGroupId.isEmpty ? groupid : _tableGroupId;
     final tableGroups = ServerManager.getConfig().items;
     List<ProxyConfig> tableServers = [];
     for (final item in tableGroups) {
-      if (item.groupid == groupid) {
+      if (item.groupid == tableGroupId) {
         tableServers = item.servers;
         break;
       }
@@ -2776,12 +2786,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                 ServerTableCard(
                                   servers: tableServers,
                                   groups: tableGroups,
-                                  currentGroupId: groupid,
+                                  currentGroupId: tableGroupId,
                                   currentTag: _currentServer.tag,
                                   onOpenServerSelect: () async {
                                     await onTapServerSelect();
                                   },
                                   onSelectServer: _onTableSelectServer,
+                                  onSelectGroup: (gid) {
+                                    setState(() {
+                                      _tableGroupId = gid;
+                                    });
+                                  },
                                 ),
                                 const SizedBox(height: 10),
                               ],
