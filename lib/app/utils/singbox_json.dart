@@ -4775,12 +4775,12 @@ class SingboxJsonOutboundTorOptions extends SingboxJsonServerOptions {
     extra_args =
         ConvertUtils.getListStringFromDynamic(map["extra_args"], false, null);
 
-    var _torrc = map["torrc"];
-    if (_torrc != null && _torrc!.isNotEmpty) {
-      torrc = {};
-      _torrc.forEach((key, value) {
+    var torrc = map["torrc"];
+    if (torrc != null && torrc!.isNotEmpty) {
+      this.torrc = {};
+      torrc.forEach((key, value) {
         if (value is String) {
-          torrc![key] = value;
+          this.torrc![key] = value;
         }
       });
     }

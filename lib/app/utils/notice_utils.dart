@@ -74,7 +74,7 @@ abstract final class NoticeUtils {
           return null;
         }
         var decoded = jsonDecode(body);
-        return parseNotice(decoded);
+        return await parseNotice(decoded);
       }
       return null;
     } catch (_) {

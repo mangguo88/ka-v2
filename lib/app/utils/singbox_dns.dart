@@ -3,7 +3,7 @@
 // 用于把 DNS 服务器地址列表解析成 sing-box DNS 服务器配置，再经
 // ClashApi.dnsQuery 发给本地 Clash API 做延迟测试。
 // 注意：解析出的 tag 命名规则、batch 服务器的 wire 格式原作者未公开，
-// 这里用确定性的最小实现（见 SingboxDNSTryParseList 注释）。
+// 这里用确定性的最小实现（见 singboxDnsTryParseList 注释）。
 
 import 'package:karing/app/runtime/return_result.dart';
 import 'package:karing/app/utils/singbox_config_builder.dart';
@@ -62,7 +62,6 @@ class SingboxDNSServerBatchOptions extends SingboxDNSServerOptions {
     return ret;
   }
 
-  @override
   void fromJson(Map<String, dynamic>? map) {
     if (map == null) {
       return;
@@ -97,7 +96,7 @@ class SingboxDNSServerBatchOptions extends SingboxDNSServerOptions {
 /// dns-latency-<序号>（同一批内唯一，供调用方收集 detourTags 用）；
 /// 遇到空地址返回错误。原 tag 命名规则未知，调用方只用 tag 做内部引用，
 /// 不依赖具体取值。
-ReturnResult<List<SingboxDNSServerOptions>> SingboxDNSTryParseList(
+ReturnResult<List<SingboxDNSServerOptions>> singboxDnsTryParseList(
   List<String> urls,
   String? detour,
   SingboxDNSDomainResolver? resolver,

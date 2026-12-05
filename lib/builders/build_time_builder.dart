@@ -1,3 +1,4 @@
+// ignore: depend_on_referenced_packages
 import 'package:build/build.dart';
 
 /// Builder that generates build time constants

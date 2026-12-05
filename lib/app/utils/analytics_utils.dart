@@ -206,7 +206,7 @@ abstract final class AnalyticsUtils {
           .set(HttpHeaders.contentLengthHeader, bytes.length.toString());
       request.add(bytes);
 
-      HttpClientResponse response = await request.close();
+      await request.close();
       /*X509Certificate? certificate = response.certificate;
       if (certificate != null) {
         String host = RemoteConfigManager.getConfig().host;

@@ -391,7 +391,7 @@ abstract final class CloudflareWarpApi {
       "Authorization": "Bearer $token",
     };
 
-    ReturnResult<String> result = await HttpUtils.httpDeleteRequest(
+    await HttpUtils.httpDeleteRequest(
         "$_apiUrl/$_apiVersion/reg/$deviceId",
         _proxyPort,
         headers,

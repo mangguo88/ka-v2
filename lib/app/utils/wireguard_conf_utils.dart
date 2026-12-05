@@ -46,20 +46,20 @@ abstract final class WireguardConfUtils {
     var tagGen = TagGen(tags: tagSets);
 
     Map<String, Map<String, String>> result = ConfParser.parse(content);
-    var _interface = result["Interface"];
-    var _peer = result["Peer"];
-    if (_interface == null || _peer == null) {
+    var interface = result["Interface"];
+    var peer = result["Peer"];
+    if (interface == null || peer == null) {
       return ReturnResult(
         handled: false,
         error: ReturnResultError("wg: unknown format"),
       );
     }
-    String privateKey = _interface["PrivateKey"] ?? "";
-    String address = _interface["Address"] ?? "";
-    int? mtu = int.tryParse(_interface["MTU"] ?? "");
-    String server = _peer["Endpoint"] ?? "";
-    String publicKey = _peer["PublicKey"] ?? "";
-    String presharedKey = _peer["PresharedKey"] ?? "";
+    String privateKey = interface["PrivateKey"] ?? "";
+    String address = interface["Address"] ?? "";
+    int? mtu = int.tryParse(interface["MTU"] ?? "");
+    String server = peer["Endpoint"] ?? "";
+    String publicKey = peer["PublicKey"] ?? "";
+    String presharedKey = peer["PresharedKey"] ?? "";
     if (privateKey.isEmpty ||
         address.isEmpty ||
         server.isEmpty ||

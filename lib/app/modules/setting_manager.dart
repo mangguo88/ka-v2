@@ -22,7 +22,6 @@ import 'package:karing/app/utils/singbox_config_builder.dart';
 import 'package:karing/app/utils/singbox_outbound.dart';
 import 'package:karing/i18n/strings.g.dart';
 import 'package:karing/screens/widgets/text_field.dart';
-import 'package:vpn_service/proxy_manager.dart';
 
 Map<String, dynamic> removeNotMap(Map<String, dynamic> object) {
   object.removeWhere((key, value) {
@@ -568,7 +567,7 @@ class SettingConfigItemTUN {
   bool appendHttpProxy =
       getAppendHttp(); //android, ios: some apps skip tun route
   //bool allowBypassHttpProxy = true;
-  //List<String> allowBypassHttpProxyDomains = ProxyBypassDoaminsDefault.toList();
+  //List<String> allowBypassHttpProxyDomains = proxyBypassDoaminsDefault.toList();
   bool hijackDns = true;
   String loopbackAddress = "";
   bool routeExclude = true;
@@ -665,7 +664,7 @@ class SettingConfigItemTUN {
     //allowBypassHttpProxyDomains = ConvertUtils.getListStringFromDynamic(
     //  map["allow_bypass_httpproxy_domains"],
     //  true,
-    //  ProxyBypassDoaminsDefault.toList(),
+    //  proxyBypassDoaminsDefault.toList(),
     //)!;
     hijackDns = map["hijack_dns"] ?? true;
     loopbackAddress = map["loopback_address"] ?? "";
@@ -1275,11 +1274,11 @@ class SettingConfigItemMux {
   }
 }
 
-// 2026-12-03 补：ProxyBypassDoaminsDefault（注意原名就是 Doamins 这个拼写，
+// 2026-12-03 补：proxyBypassDoaminsDefault（注意原名就是 Doamins 这个拼写，
 // 调用方用的就是这个名字）的定义从未推上来，setting_manager.dart:1283/1382
 // 调 .toList() 当系统代理绕过域名的默认值。原值未能考证，这里按常规
 // 系统代理绕过列表补：本机名、回环、私网段与 <local>，待核对。
-const List<String> ProxyBypassDoaminsDefault = [
+const List<String> proxyBypassDoaminsDefault = [
   "localhost",
   "127.*",
   "10.*",
@@ -1334,7 +1333,7 @@ class SettingConfigItemProxy {
   int clusterPort = clusterPortDefault;
   bool autoSetSystemProxy = getAutoSetSystemProxyDefault();
   bool bypassSystemProxy = true;
-  List<String> systemProxyBypassDomain = ProxyBypassDoaminsDefault.toList();
+  List<String> systemProxyBypassDomain = proxyBypassDoaminsDefault.toList();
   bool disconnectWhenQuit = getDisconnectWhenQuitDefault();
   bool autoAddToFirewall = true;
   String socksLocalUsername = "";
@@ -1433,7 +1432,7 @@ class SettingConfigItemProxy {
     systemProxyBypassDomain = ConvertUtils.getListStringFromDynamic(
       map["system_proxy_bypass_domain"],
       true,
-      ProxyBypassDoaminsDefault.toList(),
+      proxyBypassDoaminsDefault.toList(),
     )!;
     disconnectWhenQuit =
         map["disconnect_when_quit"] ?? getDisconnectWhenQuitDefault();

@@ -105,7 +105,7 @@ class DNSQueryResponse {
 }
 
 class HttpRequestResponse {
-  int status_code = 0;
+  int statusCode = 0;
   Map<String, List<String>> header = {};
   String body = "";
 
@@ -113,7 +113,7 @@ class HttpRequestResponse {
     if (map == null) {
       return;
     }
-    status_code = map["status_code"] ?? 0;
+    statusCode = map["status_code"] ?? 0;
     header = map["header"] ?? {};
     body = map["body"] ?? {};
   }
@@ -319,21 +319,21 @@ abstract final class ClashApi {
     try {
       var decodedResponse = jsonDecode(result.data!);
       HttpRequestResponse resp = HttpRequestResponse();
-      resp.status_code = decodedResponse["status_code"] ?? 0;
-      Map<String, dynamic> _header = decodedResponse["header"];
-      _header.forEach((key, value) {
+      resp.statusCode = decodedResponse["status_code"] ?? 0;
+      Map<String, dynamic> header = decodedResponse["header"];
+      header.forEach((key, value) {
         List<String> list = [];
         for (var v in value) {
           list.add(v as String);
         }
         resp.header[key] = list;
       });
-      String _body = decodedResponse["body"] ?? "";
-      if (_body.isNotEmpty) {
+      String body = decodedResponse["body"] ?? "";
+      if (body.isNotEmpty) {
         try {
-          resp.body = utf8.decode(base64.decode(_body));
+          resp.body = utf8.decode(base64.decode(body));
         } catch (err) {
-          resp.body = _body;
+          resp.body = body;
         }
       }
 

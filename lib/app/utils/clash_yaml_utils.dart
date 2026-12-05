@@ -144,7 +144,6 @@ abstract final class ClashYamlUtils {
     dynamic proxies;
     dynamic proxiesGroup;
     dynamic proxiesProviders;
-    dynamic ruleProviders;
     dynamic rules;
 
     try {
@@ -169,7 +168,6 @@ abstract final class ClashYamlUtils {
       proxies = doc[kProxyName];
       proxiesGroup = doc[kProxyGroupName];
       proxiesProviders = doc[kProxyProvidersName];
-      ruleProviders = doc[kRuleProvidersName];
       rules = doc[kRulesName];
       if (website != null) {
         proxyItem.site = website.toString();

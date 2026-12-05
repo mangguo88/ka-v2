@@ -29,7 +29,6 @@ import 'package:tuple/tuple.dart';
 import 'package:vpn_service/proxy_manager.dart';
 import 'package:vpn_service/state.dart';
 import 'package:vpn_service/vpn_service.dart';
-import 'package:vpn_service/vpn_service_platform_interface.dart';
 
 class VPNServiceSetServerOptions {
   String disabledServerError = "";
@@ -50,7 +49,7 @@ class VPNService {
               FlutterVpnServiceState state, Map<String, String> params)>
       onEventStateChanged = [];
 
-  static init() async {
+  static Future<void> init() async {
     PackageInfo packageInfo = await PackageInfo.fromPlatform();
     if (Platform.isWindows) {
       _runAsAdmin = await FlutterVpnService.isRunAsAdmin();
@@ -118,13 +117,8 @@ class VPNService {
     return _current;
   }
 
-  static CurrentServerForUrltest _currentServerForUrltest =
-      CurrentServerForUrltest();
-
   static void setCurrentServerForUrltest(
-      CurrentServerForUrltest server) {
-    _currentServerForUrltest = server;
-  }
+      CurrentServerForUrltest server) {}
 
   static String getCurrentRealTag() {
     return "";

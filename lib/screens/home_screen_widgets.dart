@@ -2449,11 +2449,8 @@ class _ServerTableCardState extends State<ServerTableCard> {
             child: ReorderableListView(
               scrollDirection: Axis.horizontal,
               buildDefaultDragHandles: false,
-              onReorder: (oldIndex, newIndex) {
+              onReorderItem: (oldIndex, newIndex) {
                 setState(() {
-                  if (newIndex > oldIndex) {
-                    newIndex -= 1;
-                  }
                   final id = _groupOrder.removeAt(oldIndex);
                   _groupOrder.insert(newIndex, id);
                 });
@@ -2492,11 +2489,8 @@ class _ServerTableCardState extends State<ServerTableCard> {
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: false,
             itemCount: _orderedServers.length,
-            onReorder: (oldIndex, newIndex) {
+            onReorderItem: (oldIndex, newIndex) {
               setState(() {
-                if (newIndex > oldIndex) {
-                  newIndex -= 1;
-                }
                 final server = _orderedServers.removeAt(oldIndex);
                 _orderedServers.insert(newIndex, server);
               });

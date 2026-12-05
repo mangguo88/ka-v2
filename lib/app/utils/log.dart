@@ -11,7 +11,6 @@ class DevelopmentFilter extends LogFilter {
 class FileLogOutput extends LogOutput {
   File? _file;
   RandomAccessFile? _raf;
-  final bool _inProduction = bool.fromEnvironment("dart.vm.product");
   bool _noSpace = false;
 
   final List<OutputEvent> _cacheEvents = [];

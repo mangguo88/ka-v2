@@ -8,7 +8,7 @@ class SystemUtils {
   /// 取系统路由表文本。
   ///
   /// 调用方（net_check_screen.dart）把它放进 `ReturnResult<String>` 展示，
-  /// 因此返回 Future<String>。各平台用系统自带命令取；命令不存在或执行
+  /// 因此返回 `Future<String>`。各平台用系统自带命令取；命令不存在或执行
   /// 失败时返回错误说明（不编造路由内容），iOS/Android 等无此命令的平台
   /// 返回空字符串。
   static Future<String> getRouteTable() async {

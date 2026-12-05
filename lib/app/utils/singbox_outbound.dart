@@ -10,7 +10,6 @@
 // 但不使用该名字，不受影响。
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:karing/app/utils/singbox_json.dart';
 import 'package:karing/screens/group_item_creator.dart';
 import 'package:karing/screens/group_item_options.dart';
@@ -124,40 +123,40 @@ class SingboxOutboundSnellOptions extends SingboxJsonServerOptions {
 }
 
 class SingboxOutboundTailscaleOptions extends SingboxJsonServerOptions {
-  String? auth_key;
+  String? authKey;
   String? hostname;
-  String? state_directory;
-  bool? accept_routes;
-  bool? system_interface;
+  String? stateDirectory;
+  bool? acceptRoutes;
+  bool? systemInterface;
 
   SingboxOutboundTailscaleOptions({
     super.server,
-    super.server_port,
-    this.auth_key,
+    super.server_port, // ignore: non_constant_identifier_names
+    this.authKey,
     this.hostname,
-    this.state_directory,
-    this.accept_routes,
-    this.system_interface,
+    this.stateDirectory,
+    this.acceptRoutes,
+    this.systemInterface,
   });
 
   @override
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {};
     ret.addAll(super.toJson());
-    if (auth_key != null && auth_key!.isNotEmpty) {
-      ret['auth_key'] = auth_key;
+    if (authKey != null && authKey!.isNotEmpty) {
+      ret['auth_key'] = authKey;
     }
     if (hostname != null && hostname!.isNotEmpty) {
       ret['hostname'] = hostname;
     }
-    if (state_directory != null && state_directory!.isNotEmpty) {
-      ret['state_directory'] = state_directory;
+    if (stateDirectory != null && stateDirectory!.isNotEmpty) {
+      ret['state_directory'] = stateDirectory;
     }
-    if (accept_routes != null) {
-      ret['accept_routes'] = accept_routes;
+    if (acceptRoutes != null) {
+      ret['accept_routes'] = acceptRoutes;
     }
-    if (system_interface != null) {
-      ret['system_interface'] = system_interface;
+    if (systemInterface != null) {
+      ret['system_interface'] = systemInterface;
     }
     return ret;
   }
@@ -168,11 +167,11 @@ class SingboxOutboundTailscaleOptions extends SingboxJsonServerOptions {
       return;
     }
     super.fromJson(map);
-    auth_key = map["auth_key"];
+    authKey = map["auth_key"];
     hostname = map["hostname"];
-    state_directory = map["state_directory"];
-    accept_routes = map["accept_routes"];
-    system_interface = map["system_interface"];
+    stateDirectory = map["state_directory"];
+    acceptRoutes = map["accept_routes"];
+    systemInterface = map["system_interface"];
   }
 
   static SingboxOutboundTailscaleOptions? fromJsonStatic(
@@ -267,7 +266,7 @@ class SingboxOutboundOptions extends SingboxJsonOptions {
     super.tag = "",
     super.type = "",
     super.server = "",
-    super.server_port = 0,
+    super.server_port = 0, // ignore: non_constant_identifier_names
   });
 
   @override

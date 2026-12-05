@@ -1,6 +1,5 @@
 // ignore_for_file: constant_identifier_names, empty_catches
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:intl/intl.dart';
@@ -328,15 +327,15 @@ class ProxyFilter {
     if (map == null) {
       return;
     }
-    String _method = map["method"] ?? "";
-    if (_method == ProxyFilterMethod.all.name) {
-      method = ProxyFilterMethod.all;
-    } else if (_method == ProxyFilterMethod.include.name) {
-      method = ProxyFilterMethod.include;
-    } else if (_method == ProxyFilterMethod.exclude.name) {
-      method = ProxyFilterMethod.exclude;
+    String method = map["method"] ?? "";
+    if (method == ProxyFilterMethod.all.name) {
+      this.method = ProxyFilterMethod.all;
+    } else if (method == ProxyFilterMethod.include.name) {
+      this.method = ProxyFilterMethod.include;
+    } else if (method == ProxyFilterMethod.exclude.name) {
+      this.method = ProxyFilterMethod.exclude;
     } else {
-      method = ProxyFilterMethod.all;
+      this.method = ProxyFilterMethod.all;
     }
     keywordOrRegx = map["keywordOrRegx"] ?? "";
     matchAttribute = map["matchAttribute"] ?? false;

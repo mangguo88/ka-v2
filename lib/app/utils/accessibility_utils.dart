@@ -27,6 +27,6 @@ class AccessibilityUtils {
     }
     final TextDirection direction =
         Directionality.maybeOf(context) ?? TextDirection.ltr;
-    SemanticsService.announce(message, direction);
+    SemanticsService.sendAnnouncement(View.of(context), message, direction);
   }
 }

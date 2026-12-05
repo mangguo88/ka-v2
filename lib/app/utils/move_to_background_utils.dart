@@ -9,7 +9,7 @@ import 'package:move_to_background/move_to_background.dart';
 ///
 /// 插件 API 已按 pubspec 锁定的 KaringX fork
 /// （ref 9720fa00946af134caf04b05702230d4329f857f）核对：
-/// `MoveToBackground.moveTaskToBack()`，Future<void>，通道名
+/// `MoveToBackground.moveTaskToBack()`，`Future<void>`，通道名
 /// 'move_to_background'。该插件只实现 Android/iOS，其它平台直接跳过。
 class MoveToBackgroundUtils {
   /// 切到后台。调用方常传 duration: Duration(milliseconds: 300)，

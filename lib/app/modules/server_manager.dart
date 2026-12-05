@@ -1145,7 +1145,7 @@ class ServerManager {
     allUrls.addAll(dnsUrl);
     String tag = "dns_latency_test_tag";
     String tagResolver = "dns_latency_test_resolver_tag";
-    final servers = SingboxDNSTryParseList(
+    final servers = singboxDnsTryParseList(
       allUrls.toList(),
       null,
       SingboxDNSDomainResolver(
@@ -1160,7 +1160,7 @@ class ServerManager {
     DNSQueryRequest req = DNSQueryRequest();
     req.servers = servers.data!;
     if (detour != kOutboundTagDirect) {
-      final serversDetour = SingboxDNSTryParseList(
+      final serversDetour = singboxDnsTryParseList(
         dnsUrl,
         detour,
         SingboxDNSDomainResolver(
@@ -2164,11 +2164,11 @@ class ServerManager {
     getOrCreateCustomGroup();
 
     final options = SingboxOutboundTailscaleOptions(
-      auth_key: "",
+      authKey: "",
       hostname: "tailscaleDevice-${Platform.operatingSystem}",
-      state_directory: "tailscale",
-      accept_routes: false,
-      system_interface: false,
+      stateDirectory: "tailscale",
+      acceptRoutes: false,
+      systemInterface: false,
     );
     var server = ProxyConfig();
     server.groupid = ServerManager.getCustomTailscaleGroupId();
@@ -2450,13 +2450,6 @@ class ServerManager {
         }
       }
     });
-    String userAgent = item.userAgentAppend
-        ? await HttpUtils.getUserAgent(
-            compatible: HttpUtils.getUserAgentsByUaString(
-              item.userAgentCompatibles,
-            ),
-          )
-        : item.userAgentCompatibles.join(";");
     late ReturnResult<Tuple2<int, HttpHeaders>> result;
     List<int?> ports = await VPNService.getPortsBySetting(item.proxyStrategy);
     for (var port in ports) {

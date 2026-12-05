@@ -20,7 +20,7 @@ abstract final class AppUrlUtilsPrivate {
   }
 
   /// 调用方：lib/app/modules/remote_config_manager.dart（_loadConfig/_check）。
-  /// 返回值赋给 RemoteConfig.lifelineMap（Map<String, List<String>>）。
+  /// 返回值赋给 RemoteConfig.lifelineMap（`Map<String, List<String>>`）。
   /// 原解析逻辑未公开，保守返回空 Map。
   static Future<Map<String, List<String>>> parseLifeline(
     String name,

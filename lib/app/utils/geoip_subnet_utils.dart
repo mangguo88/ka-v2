@@ -32,10 +32,10 @@ class GeoIPClientSubnet {
 }
 
 class GeoIPRulesetItem {
-  List<String> ip_cidr = [];
+  List<String> ipCidr = [];
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {
-      'ip_cidr': ip_cidr,
+      'ip_cidr': ipCidr,
     };
     return ret;
   }
@@ -45,9 +45,9 @@ class GeoIPRulesetItem {
       return;
     }
 
-    var _ip_cidr = map["ip_cidr"] ?? [];
-    for (var ipcidr in _ip_cidr) {
-      ip_cidr.add(ipcidr as String);
+    var ipCidr = map["ip_cidr"] ?? [];
+    for (var ipcidr in ipCidr) {
+      this.ipCidr.add(ipcidr as String);
     }
   }
 
@@ -72,10 +72,10 @@ class GeoIPRuleset {
     if (map == null) {
       return;
     }
-    var _rules = map["rules"] ?? [];
-    for (var rule in _rules) {
+    var rules = map["rules"] ?? [];
+    for (var rule in rules) {
       GeoIPRulesetItem item = GeoIPRulesetItem.fromJsonStatic(rule);
-      rules.add(item);
+      this.rules.add(item);
     }
   }
 
@@ -87,7 +87,7 @@ class GeoIPRuleset {
 }
 
 class GeoipSubnetUtils {
-  static Map<String, String> _subnets = {};
+  static final Map<String, String> _subnets = {};
   static Future<Map<String, GeoIPClientSubnet>> genClientSubnet(
       List<String> filePaths) async {
     Map<String, GeoIPClientSubnet> result = {};
@@ -109,9 +109,9 @@ class GeoipSubnetUtils {
           var config = jsonDecode(content);
           GeoIPRuleset rs = GeoIPRuleset.fromJsonStatic(config);
           for (var rule in rs.rules) {
-            if (rule.ip_cidr.isNotEmpty) {
+            if (rule.ipCidr.isNotEmpty) {
               GeoIPClientSubnet subnet = GeoIPClientSubnet();
-              for (var ipcidr in rule.ip_cidr) {
+              for (var ipcidr in rule.ipCidr) {
                 if (subnet.ipv4.isEmpty) {
                   if (NetworkUtils.isIpv4WithMask(ipcidr)) {
                     subnet.ipv4 = ipcidr;
