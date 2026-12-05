@@ -20,15 +20,15 @@ final _SHLoadIndirectString = _shlwapi.lookupFunction<
     int Function(Pointer<Utf16> pszSource, Pointer<Utf16> pszOutBuf,
         int cchOutBuf, Pointer<Pointer> ppv)>('SHLoadIndirectString');
 
-class UWPMappings {
+class UWPMapping {
   String name = "";
   String sid = "";
-  UWPMappings(this.name, this.sid);
+  UWPMapping(this.name, this.sid);
 }
 
 abstract final class UWPUtils {
-  static Future<List<UWPMappings>> getMappings() async {
-    List<UWPMappings> data = [];
+  static Future<List<UWPMapping>> getMappings() async {
+    List<UWPMapping> data = [];
     try {
       RegistryKey key = Registry.openPath(RegistryHive.currentUser,
           path:
@@ -55,7 +55,7 @@ abstract final class UWPUtils {
             free(pszSource);
           }
 
-          data.add(UWPMappings(displayName, subKeyName));
+          data.add(UWPMapping(displayName, subKeyName));
         }
       } catch (err) {}
       key.close();

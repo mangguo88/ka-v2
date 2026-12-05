@@ -44,6 +44,12 @@ abstract final class InstallReferrerUtils {
     return "Apple - App Store";
   }
 
+  // 构建渠道名（deb/rpm/appimage 等）。最小占位实现：返回空串表示未知渠道，
+  // 调用方按不含 appimage/rpm/deb 处理，走默认逻辑。
+  static String getBuildChannelName() {
+    return "";
+  }
+
   static Future<String> getString() async {
     var referrer = await get();
     if (referrer == null) {

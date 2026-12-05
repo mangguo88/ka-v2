@@ -1,3 +1,4 @@
+// ignore_for_file: non_constant_identifier_names
 // 最小占位实现：按调用方接口编写，非原作者代码。无原生端，不做真实 VPN/系统代理操作。
 // 所有方法只返回哑值（成功/未运行/空），不执行任何系统操作。
 import 'dart:io';
