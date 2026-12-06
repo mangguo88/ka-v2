@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$pl implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Oparte na regułach';
 	@override String get portSettingDirectAll => 'Wszystko bezpośrednio';
 	@override String get portSettingProxyAll => 'Wszystko przez proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Kontrola i synchronizacja';
 	@override String get portSettingCluster => 'Usługa klastra';
 	@override String get modifyPort => 'Zmień port';
@@ -1094,6 +1096,8 @@ extension on TranslationsPl {
 			'SettingsScreen.portSettingRule' => 'Oparte na regułach',
 			'SettingsScreen.portSettingDirectAll' => 'Wszystko bezpośrednio',
 			'SettingsScreen.portSettingProxyAll' => 'Wszystko przez proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Kontrola i synchronizacja',
 			'SettingsScreen.portSettingCluster' => 'Usługa klastra',
 			'SettingsScreen.modifyPort' => 'Zmień port',
@@ -1496,10 +1500,10 @@ extension on TranslationsPl {
 			'meta.profileEditTestLatencyAutoRemove' => 'Automatycznie usuwaj serwery, które nie przejdą testów opóźnienia',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Próbuj do 3 razy',
 			'meta.profileImport' => 'Importuj plik profilu',
-			'meta.profileAddUrlOrContent' => 'Dodaj link do profilu',
-			'meta.profileExists' => 'Profil już istnieje, nie dodawaj go wielokrotnie',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Dodaj link do profilu',
+			'meta.profileExists' => 'Profil już istnieje, nie dodawaj go wielokrotnie',
 			'meta.profileUrlOrContent' => 'Link/Zawartość profilu',
 			'meta.profileUrlOrContentHit' => 'Link/Zawartość profilu [Wymagane] (Obsługuje linki do profili Clash, V2ray (obsługiwane seryjnie), Stash, Karing, Sing-box, Shadowsocks, Sub)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Link do profilu nie może być pusty',

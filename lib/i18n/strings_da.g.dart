@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$da implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Regelbaseret';
 	@override String get portSettingDirectAll => 'Alle direkte';
 	@override String get portSettingProxyAll => 'Alle proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Styring og synkronisering';
 	@override String get portSettingCluster => 'Kluster-tjeneste';
 	@override String get modifyPort => 'Skift port';
@@ -1094,6 +1096,8 @@ extension on TranslationsDa {
 			'SettingsScreen.portSettingRule' => 'Regelbaseret',
 			'SettingsScreen.portSettingDirectAll' => 'Alle direkte',
 			'SettingsScreen.portSettingProxyAll' => 'Alle proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Styring og synkronisering',
 			'SettingsScreen.portSettingCluster' => 'Kluster-tjeneste',
 			'SettingsScreen.modifyPort' => 'Skift port',
@@ -1496,10 +1500,10 @@ extension on TranslationsDa {
 			'meta.profileEditTestLatencyAutoRemove' => 'Fjern automatisk servere, der ikke består latenstest',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Op til 3 forsøg',
 			'meta.profileImport' => 'Importer profilfil',
-			'meta.profileAddUrlOrContent' => 'Tilføj profillink',
-			'meta.profileExists' => 'Profilen findes allerede, tilføj den ikke gentagne gange',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Tilføj profillink',
+			'meta.profileExists' => 'Profilen findes allerede, tilføj den ikke gentagne gange',
 			'meta.profileUrlOrContent' => 'Profillink/indhold',
 			'meta.profileUrlOrContentHit' => 'Profillink/indhold [Påkrævet] (Understøtter Clash, V2ray (batch understøttet), Stash, Karing, Sing-box, Shadowsocks, Sub-profillinks)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Profillink må ikke være tomt',

@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$fa implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'قانون محور';
 	@override String get portSettingDirectAll => 'مستقیم‌شدن همه';
 	@override String get portSettingProxyAll => 'پروکسی‌شدن همه';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'کنترل و همگام‌سازی';
 	@override String get portSettingCluster => 'سرویس کلاستر';
 	@override String get modifyPort => 'اصلاح پورت';
@@ -1094,6 +1096,8 @@ extension on TranslationsFa {
 			'SettingsScreen.portSettingRule' => 'قانون محور',
 			'SettingsScreen.portSettingDirectAll' => 'مستقیم‌شدن همه',
 			'SettingsScreen.portSettingProxyAll' => 'پروکسی‌شدن همه',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'کنترل و همگام‌سازی',
 			'SettingsScreen.portSettingCluster' => 'سرویس کلاستر',
 			'SettingsScreen.modifyPort' => 'اصلاح پورت',
@@ -1496,10 +1500,10 @@ extension on TranslationsFa {
 			'meta.profileEditTestLatencyAutoRemove' => 'خودکار سرورهای ناموفق در تست تاخیر را حذف کن',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'تا سه بار امتحان کنید',
 			'meta.profileImport' => 'وارد‌کردن فایل پروفایل',
-			'meta.profileAddUrlOrContent' => 'افزودن لینک پروفایل',
-			'meta.profileExists' => 'پروفایل از‌قبل وجود دارد، لطفا آن را به‌طور مکرر اضافه نکنید',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'افزودن لینک پروفایل',
+			'meta.profileExists' => 'پروفایل از‌قبل وجود دارد، لطفا آن را به‌طور مکرر اضافه نکنید',
 			'meta.profileUrlOrContent' => 'لینک/محتوای پروفایل',
 			'meta.profileUrlOrContentHit' => 'لینک/محتوای پروفایل [الزامی] (پشتیبانی از کلش، V2ray(پشتیبانی به‌صورت دسته‌ای)، لینک‌های پروفایل فرعی)، استش، کارینگ، سینگ‌باکس، شدوساکس، لینک‌های پروفایل فرعی)',
 			'meta.profileUrlOrContentCannotEmpty' => 'لینک پروفایل نمی‌تواند خالی باشد',

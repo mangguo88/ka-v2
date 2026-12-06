@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$bn implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'রুল-ভিত্তিক';
 	@override String get portSettingDirectAll => 'সব সরাসরি';
 	@override String get portSettingProxyAll => 'সব প্রক্সি';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'নিয়ন্ত্রণ এবং সিঙ্ক';
 	@override String get portSettingCluster => 'ক্লাস্টার সার্ভিস';
 	@override String get modifyPort => 'পোর্ট পরিবর্তন করুন';
@@ -1094,6 +1096,8 @@ extension on TranslationsBn {
 			'SettingsScreen.portSettingRule' => 'রুল-ভিত্তিক',
 			'SettingsScreen.portSettingDirectAll' => 'সব সরাসরি',
 			'SettingsScreen.portSettingProxyAll' => 'সব প্রক্সি',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'নিয়ন্ত্রণ এবং সিঙ্ক',
 			'SettingsScreen.portSettingCluster' => 'ক্লাস্টার সার্ভিস',
 			'SettingsScreen.modifyPort' => 'পোর্ট পরিবর্তন করুন',
@@ -1496,10 +1500,10 @@ extension on TranslationsBn {
 			'meta.profileEditTestLatencyAutoRemove' => 'ল্যাটেন্সি পরীক্ষায় ব্যর্থ হওয়া সার্ভারগুলি স্বয়ংক্রিয়ভাবে সরিয়ে দিন',
 			'meta.profileEditTestLatencyAutoRemoveTips' => '৩ বার পর্যন্ত চেষ্টা করুন',
 			'meta.profileImport' => 'প্রোফাইল ফাইল আমদানি করুন',
-			'meta.profileAddUrlOrContent' => 'প্রোফাইল লিঙ্ক যুক্ত করুন',
-			'meta.profileExists' => 'প্রোফাইলটি ইতিমধ্যে বিদ্যমান, অনুগ্রহ করে এটি বারবার যুক্ত করবেন না',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'প্রোফাইল লিঙ্ক যুক্ত করুন',
+			'meta.profileExists' => 'প্রোফাইলটি ইতিমধ্যে বিদ্যমান, অনুগ্রহ করে এটি বারবার যুক্ত করবেন না',
 			'meta.profileUrlOrContent' => 'প্রোফাইল লিঙ্ক/বিষয়বস্তু',
 			'meta.profileUrlOrContentHit' => 'প্রোফাইল লিঙ্ক/বিষয়বস্তু [প্রয়োজন] (Clash, V2ray (ব্যাচ সমর্থিত), Stash, Karing, Sing-box, Shadowsocks, Sub প্রোফাইল লিঙ্ক সমর্থন করে)',
 			'meta.profileUrlOrContentCannotEmpty' => 'প্রোফাইল লিঙ্ক খালি রাখা যাবে না',

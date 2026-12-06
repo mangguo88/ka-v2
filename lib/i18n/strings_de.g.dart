@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$de implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Regelbasiert';
 	@override String get portSettingDirectAll => 'Alle direkt';
 	@override String get portSettingProxyAll => 'Alle Proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Steuerung und Synchronisierung';
 	@override String get portSettingCluster => 'Cluster-Dienst';
 	@override String get modifyPort => 'Port ändern';
@@ -1094,6 +1096,8 @@ extension on TranslationsDe {
 			'SettingsScreen.portSettingRule' => 'Regelbasiert',
 			'SettingsScreen.portSettingDirectAll' => 'Alle direkt',
 			'SettingsScreen.portSettingProxyAll' => 'Alle Proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Steuerung und Synchronisierung',
 			'SettingsScreen.portSettingCluster' => 'Cluster-Dienst',
 			'SettingsScreen.modifyPort' => 'Port ändern',
@@ -1496,10 +1500,10 @@ extension on TranslationsDe {
 			'meta.profileEditTestLatencyAutoRemove' => 'Server, die Latenztests nicht bestehen, automatisch entfernen',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Bis zu 3 Versuche',
 			'meta.profileImport' => 'Profil-Datei importieren',
-			'meta.profileAddUrlOrContent' => 'Profil-Link hinzufügen',
-			'meta.profileExists' => 'Das Profil existiert bereits, bitte fügen Sie es nicht wiederholt hinzu',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Profil-Link hinzufügen',
+			'meta.profileExists' => 'Das Profil existiert bereits, bitte fügen Sie es nicht wiederholt hinzu',
 			'meta.profileUrlOrContent' => 'Profil-Link/Inhalt',
 			'meta.profileUrlOrContentHit' => 'Profil-Link/Inhalt [Erforderlich] (Unterstützt Clash, V2ray (Batch-Unterstützung), Stash, Karing, Sing-box, Shadowsocks, Sub-Profil-Links)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Profil-Link darf nicht leer sein',

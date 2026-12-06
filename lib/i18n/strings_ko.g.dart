@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$ko implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => '규칙 기반';
 	@override String get portSettingDirectAll => '모두 직접 연결';
 	@override String get portSettingProxyAll => '모두 프록시';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => '제어 및 동기화';
 	@override String get portSettingCluster => '클러스터 서비스';
 	@override String get modifyPort => '포트 수정';
@@ -1094,6 +1096,8 @@ extension on TranslationsKo {
 			'SettingsScreen.portSettingRule' => '규칙 기반',
 			'SettingsScreen.portSettingDirectAll' => '모두 직접 연결',
 			'SettingsScreen.portSettingProxyAll' => '모두 프록시',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => '제어 및 동기화',
 			'SettingsScreen.portSettingCluster' => '클러스터 서비스',
 			'SettingsScreen.modifyPort' => '포트 수정',
@@ -1496,10 +1500,10 @@ extension on TranslationsKo {
 			'meta.profileEditTestLatencyAutoRemove' => '지연 시간 테스트 실패 서버 자동 제거',
 			'meta.profileEditTestLatencyAutoRemoveTips' => '최대 3회 시도',
 			'meta.profileImport' => '프로필 파일 가져오기',
-			'meta.profileAddUrlOrContent' => '프로필 링크 추가',
-			'meta.profileExists' => '프로필이 이미 존재합니다. 중복해서 추가하지 마십시오',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => '프로필 링크 추가',
+			'meta.profileExists' => '프로필이 이미 존재합니다. 중복해서 추가하지 마십시오',
 			'meta.profileUrlOrContent' => '프로필 링크/내용',
 			'meta.profileUrlOrContentHit' => '프로필 링크/내용 [필수] (Clash, V2ray(일괄 지원), Stash, Karing, Sing-box, Shadowsocks, Sub 프로필 링크 지원)',
 			'meta.profileUrlOrContentCannotEmpty' => '프로필 링크는 비워둘 수 없습니다',

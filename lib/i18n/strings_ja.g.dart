@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$ja implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'ルールベース';
 	@override String get portSettingDirectAll => 'すべて直接接続';
 	@override String get portSettingProxyAll => 'すべてプロキシ';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => '制御と同期';
 	@override String get portSettingCluster => 'クラスターサービス';
 	@override String get modifyPort => 'ポートを変更';
@@ -1094,6 +1096,8 @@ extension on TranslationsJa {
 			'SettingsScreen.portSettingRule' => 'ルールベース',
 			'SettingsScreen.portSettingDirectAll' => 'すべて直接接続',
 			'SettingsScreen.portSettingProxyAll' => 'すべてプロキシ',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => '制御と同期',
 			'SettingsScreen.portSettingCluster' => 'クラスターサービス',
 			'SettingsScreen.modifyPort' => 'ポートを変更',
@@ -1496,10 +1500,10 @@ extension on TranslationsJa {
 			'meta.profileEditTestLatencyAutoRemove' => 'レイテンシテストに失敗したサーバーを自動的に削除する',
 			'meta.profileEditTestLatencyAutoRemoveTips' => '最大3回試行します',
 			'meta.profileImport' => 'プロファイルファイルをインポート',
-			'meta.profileAddUrlOrContent' => 'プロファイルリンクを追加',
-			'meta.profileExists' => 'プロファイルが既に存在します。重複して追加しないでください',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'プロファイルリンクを追加',
+			'meta.profileExists' => 'プロファイルが既に存在します。重複して追加しないでください',
 			'meta.profileUrlOrContent' => 'プロファイルリンク/内容',
 			'meta.profileUrlOrContentHit' => 'プロファイルリンク/内容 [必須] (Clash、V2ray (一括対応)、Stash、Karing、Sing-box、Shadowsocks、サブプロファイルリンクに対応)',
 			'meta.profileUrlOrContentCannotEmpty' => 'プロファイルリンクを空にすることはできません',

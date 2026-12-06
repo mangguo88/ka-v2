@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$fr implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Basé sur les règles';
 	@override String get portSettingDirectAll => 'Tout en direct';
 	@override String get portSettingProxyAll => 'Tout en proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Contrôle et synchronisation';
 	@override String get portSettingCluster => 'Service de cluster';
 	@override String get modifyPort => 'Modifier le port';
@@ -1094,6 +1096,8 @@ extension on TranslationsFr {
 			'SettingsScreen.portSettingRule' => 'Basé sur les règles',
 			'SettingsScreen.portSettingDirectAll' => 'Tout en direct',
 			'SettingsScreen.portSettingProxyAll' => 'Tout en proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Contrôle et synchronisation',
 			'SettingsScreen.portSettingCluster' => 'Service de cluster',
 			'SettingsScreen.modifyPort' => 'Modifier le port',
@@ -1496,10 +1500,10 @@ extension on TranslationsFr {
 			'meta.profileEditTestLatencyAutoRemove' => 'Supprimer automatiquement les serveurs échouant aux tests de latence',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Essayer jusqu\'à 3 fois',
 			'meta.profileImport' => 'Importer un fichier de profil',
-			'meta.profileAddUrlOrContent' => 'Ajouter un lien de profil',
-			'meta.profileExists' => 'Le profil existe déjà, veuillez ne pas l\'ajouter à plusieurs reprises',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Ajouter un lien de profil',
+			'meta.profileExists' => 'Le profil existe déjà, veuillez ne pas l\'ajouter à plusieurs reprises',
 			'meta.profileUrlOrContent' => 'Lien/Contenu du profil',
 			'meta.profileUrlOrContentHit' => 'Lien/Contenu du profil [Requis] (Supporte Clash, V2ray (supporté par lot), Stash, Karing, Sing-box, Shadowsocks, Liens de sous-profil)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Le lien du profil ne peut pas être vide',

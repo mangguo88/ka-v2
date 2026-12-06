@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$es implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Basado en reglas';
 	@override String get portSettingDirectAll => 'Todo directo';
 	@override String get portSettingProxyAll => 'Todo proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Control y Sincronización';
 	@override String get portSettingCluster => 'Servicio de clúster';
 	@override String get modifyPort => 'Modificar puerto';
@@ -1094,6 +1096,8 @@ extension on TranslationsEs {
 			'SettingsScreen.portSettingRule' => 'Basado en reglas',
 			'SettingsScreen.portSettingDirectAll' => 'Todo directo',
 			'SettingsScreen.portSettingProxyAll' => 'Todo proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Control y Sincronización',
 			'SettingsScreen.portSettingCluster' => 'Servicio de clúster',
 			'SettingsScreen.modifyPort' => 'Modificar puerto',
@@ -1496,10 +1500,10 @@ extension on TranslationsEs {
 			'meta.profileEditTestLatencyAutoRemove' => 'Eliminar automáticamente servidores que fallen en las pruebas de latencia',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Intentar hasta 3 veces',
 			'meta.profileImport' => 'Importar archivo de perfil',
-			'meta.profileAddUrlOrContent' => 'Agregar enlace de perfil',
-			'meta.profileExists' => 'El perfil ya existe, no lo agregue repetidamente',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Agregar enlace de perfil',
+			'meta.profileExists' => 'El perfil ya existe, no lo agregue repetidamente',
 			'meta.profileUrlOrContent' => 'Enlace/Contenido del perfil',
 			'meta.profileUrlOrContentHit' => 'Enlace/Contenido del perfil [Requerido] (Soporta Clash, V2ray (soporte por lotes), Stash, Karing, Sing-box, Shadowsocks, enlaces de subperfil)',
 			'meta.profileUrlOrContentCannotEmpty' => 'El enlace del perfil no puede estar vacío',

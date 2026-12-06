@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$el implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Βασισμένο σε κανόνες';
 	@override String get portSettingDirectAll => 'Όλα άμεσα';
 	@override String get portSettingProxyAll => 'Όλα μέσω Proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Έλεγχος και Συγχρονισμός';
 	@override String get portSettingCluster => 'Υπηρεσία Cluster';
 	@override String get modifyPort => 'Τροποποίηση θύρας';
@@ -1094,6 +1096,8 @@ extension on TranslationsEl {
 			'SettingsScreen.portSettingRule' => 'Βασισμένο σε κανόνες',
 			'SettingsScreen.portSettingDirectAll' => 'Όλα άμεσα',
 			'SettingsScreen.portSettingProxyAll' => 'Όλα μέσω Proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Έλεγχος και Συγχρονισμός',
 			'SettingsScreen.portSettingCluster' => 'Υπηρεσία Cluster',
 			'SettingsScreen.modifyPort' => 'Τροποποίηση θύρας',
@@ -1496,10 +1500,10 @@ extension on TranslationsEl {
 			'meta.profileEditTestLatencyAutoRemove' => 'Αυτόματη κατάργηση διακομιστών που αποτυγχάνουν στις δοκιμές καθυστέρησης',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Έως 3 προσπάθειες',
 			'meta.profileImport' => 'Εισαγωγή αρχείου προφίλ',
-			'meta.profileAddUrlOrContent' => 'Προσθήκη συνδέσμου προφίλ',
-			'meta.profileExists' => 'Το προφίλ υπάρχει ήδη, παρακαλούμε μην το προσθέτετε επανειλημμένα',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Προσθήκη συνδέσμου προφίλ',
+			'meta.profileExists' => 'Το προφίλ υπάρχει ήδη, παρακαλούμε μην το προσθέτετε επανειλημμένα',
 			'meta.profileUrlOrContent' => 'Σύνδεσμος/Περιεχόμενο προφίλ',
 			'meta.profileUrlOrContentHit' => 'Σύνδεσμος/Περιεχόμενο προφίλ [Απαιτείται] (Υποστηρίζει συνδέσμους προφίλ Clash, V2ray (υποστήριξη παρτίδας), Stash, Karing, Sing-box, Shadowsocks, Sub)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Ο σύνδεσμος προφίλ δεν μπορεί να είναι κενός',

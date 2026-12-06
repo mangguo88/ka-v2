@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$nl implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Op regels gebaseerd';
 	@override String get portSettingDirectAll => 'Alles direct';
 	@override String get portSettingProxyAll => 'Alles via proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Controle en synchronisatie';
 	@override String get portSettingCluster => 'Cluster-service';
 	@override String get modifyPort => 'Poort wijzigen';
@@ -1094,6 +1096,8 @@ extension on TranslationsNl {
 			'SettingsScreen.portSettingRule' => 'Op regels gebaseerd',
 			'SettingsScreen.portSettingDirectAll' => 'Alles direct',
 			'SettingsScreen.portSettingProxyAll' => 'Alles via proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Controle en synchronisatie',
 			'SettingsScreen.portSettingCluster' => 'Cluster-service',
 			'SettingsScreen.modifyPort' => 'Poort wijzigen',
@@ -1496,10 +1500,10 @@ extension on TranslationsNl {
 			'meta.profileEditTestLatencyAutoRemove' => 'Servers die de vertragingstest niet halen automatisch verwijderen',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Maximaal 3 pogingen',
 			'meta.profileImport' => 'Profielbestand importeren',
-			'meta.profileAddUrlOrContent' => 'Profiellink toevoegen',
-			'meta.profileExists' => 'Het profiel bestaat al, voeg het niet herhaaldelijk toe',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Profiellink toevoegen',
+			'meta.profileExists' => 'Het profiel bestaat al, voeg het niet herhaaldelijk toe',
 			'meta.profileUrlOrContent' => 'Profiellink/Inhoud',
 			'meta.profileUrlOrContentHit' => 'Profiellink/Inhoud [Vereist] (Ondersteunt Clash, V2ray (batch ondersteund), Stash, Karing, Sing-box, Shadowsocks, Sub profiellinks)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Profiellink mag niet leeg zijn',

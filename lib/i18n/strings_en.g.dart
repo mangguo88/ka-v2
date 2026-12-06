@@ -675,6 +675,12 @@ class Translations$SettingsScreen$en {
 	/// en: 'Proxy All'
 	String get portSettingProxyAll => 'Proxy All';
 
+	/// en: 'SOCKS Port'
+	String get portSettingSocks => 'SOCKS Port';
+
+	/// en: 'HTTP Port'
+	String get portSettingHttp => 'HTTP Port';
+
 	/// en: 'Control and Sync'
 	String get portSettingControl => 'Control and Sync';
 
@@ -2275,6 +2281,8 @@ extension on Translations {
 			'SettingsScreen.portSettingRule' => 'Rule Based',
 			'SettingsScreen.portSettingDirectAll' => 'Direct All',
 			'SettingsScreen.portSettingProxyAll' => 'Proxy All',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Control and Sync',
 			'SettingsScreen.portSettingCluster' => 'Cluster Service',
 			'SettingsScreen.modifyPort' => 'Modify Port',
@@ -2677,10 +2685,10 @@ extension on Translations {
 			'meta.profileEditTestLatencyAutoRemove' => 'Automatically remove servers that fail latency tests',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Try up to 3 times',
 			'meta.profileImport' => 'Import Profile File',
-			'meta.profileAddUrlOrContent' => 'Add Profile Link',
-			'meta.profileExists' => 'The Profile already exists, please do not add it repeatedly',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Add Profile Link',
+			'meta.profileExists' => 'The Profile already exists, please do not add it repeatedly',
 			'meta.profileUrlOrContent' => 'Profile Link/Content',
 			'meta.profileUrlOrContentHit' => 'Profile Link/Content [Required] (Support Clash,V2ray(batch supported),Stash,Karing,Sing-box,Shadowsocks,Sub Profile links)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Profile Link can not be empty',

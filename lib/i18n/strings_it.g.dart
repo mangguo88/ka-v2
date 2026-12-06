@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$it implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Basato su Regole';
 	@override String get portSettingDirectAll => 'Diretto per Tutti';
 	@override String get portSettingProxyAll => 'Proxy per Tutti';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Controllo e Sincronizzazione';
 	@override String get portSettingCluster => 'Servizio Cluster';
 	@override String get modifyPort => 'Modifica Porta';
@@ -1094,6 +1096,8 @@ extension on TranslationsIt {
 			'SettingsScreen.portSettingRule' => 'Basato su Regole',
 			'SettingsScreen.portSettingDirectAll' => 'Diretto per Tutti',
 			'SettingsScreen.portSettingProxyAll' => 'Proxy per Tutti',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Controllo e Sincronizzazione',
 			'SettingsScreen.portSettingCluster' => 'Servizio Cluster',
 			'SettingsScreen.modifyPort' => 'Modifica Porta',
@@ -1496,10 +1500,10 @@ extension on TranslationsIt {
 			'meta.profileEditTestLatencyAutoRemove' => 'Rimuovi automaticamente i server che falliscono i test di latenza',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Prova fino a 3 volte',
 			'meta.profileImport' => 'Importa File Profilo',
-			'meta.profileAddUrlOrContent' => 'Aggiungi Link Profilo',
-			'meta.profileExists' => 'Il Profilo esiste già, non aggiungerlo ripetutamente',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Aggiungi Link Profilo',
+			'meta.profileExists' => 'Il Profilo esiste già, non aggiungerlo ripetutamente',
 			'meta.profileUrlOrContent' => 'Link/Contenuto Profilo',
 			'meta.profileUrlOrContentHit' => 'Link/Contenuto Profilo [Richiesto] (Supporta link Profilo Clash, V2ray (supportato in batch), Stash, Karing, Sing-box, Shadowsocks, Sub)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Il link del Profilo non può essere vuoto',

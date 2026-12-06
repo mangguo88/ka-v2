@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$no implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Regelbasert';
 	@override String get portSettingDirectAll => 'Alle direkte';
 	@override String get portSettingProxyAll => 'Alle proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Kontroll og synkronisering';
 	@override String get portSettingCluster => 'Kluster-tjeneste';
 	@override String get modifyPort => 'Endre port';
@@ -1094,6 +1096,8 @@ extension on TranslationsNo {
 			'SettingsScreen.portSettingRule' => 'Regelbasert',
 			'SettingsScreen.portSettingDirectAll' => 'Alle direkte',
 			'SettingsScreen.portSettingProxyAll' => 'Alle proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Kontroll og synkronisering',
 			'SettingsScreen.portSettingCluster' => 'Kluster-tjeneste',
 			'SettingsScreen.modifyPort' => 'Endre port',
@@ -1496,10 +1500,10 @@ extension on TranslationsNo {
 			'meta.profileEditTestLatencyAutoRemove' => 'Fjern servere som ikke består latenstester automatisk',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Opptil 3 forsøk',
 			'meta.profileImport' => 'Importer profilfil',
-			'meta.profileAddUrlOrContent' => 'Legg til profilkobling',
-			'meta.profileExists' => 'Profilen eksisterer allerede, vennligst ikke legg den til flere ganger',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Legg til profilkobling',
+			'meta.profileExists' => 'Profilen eksisterer allerede, vennligst ikke legg den til flere ganger',
 			'meta.profileUrlOrContent' => 'Profilkobling/Innhold',
 			'meta.profileUrlOrContentHit' => 'Profilkobling/Innhold [Påkrevd] (Støtter Clash, V2ray (støttes i grupper), Stash, Karing, Sing-box, Shadowsocks, Sub-profilkoblinger)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Profilkobling kan ikke være tomt',

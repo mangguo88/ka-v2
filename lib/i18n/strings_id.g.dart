@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$id implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Berdasarkan aturan';
 	@override String get portSettingDirectAll => 'Semua langsung';
 	@override String get portSettingProxyAll => 'Semua melalui proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Kontrol dan sinkronisasi';
 	@override String get portSettingCluster => 'Layanan klaster';
 	@override String get modifyPort => 'Ubah port';
@@ -1094,6 +1096,8 @@ extension on TranslationsId {
 			'SettingsScreen.portSettingRule' => 'Berdasarkan aturan',
 			'SettingsScreen.portSettingDirectAll' => 'Semua langsung',
 			'SettingsScreen.portSettingProxyAll' => 'Semua melalui proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Kontrol dan sinkronisasi',
 			'SettingsScreen.portSettingCluster' => 'Layanan klaster',
 			'SettingsScreen.modifyPort' => 'Ubah port',
@@ -1496,10 +1500,10 @@ extension on TranslationsId {
 			'meta.profileEditTestLatencyAutoRemove' => 'Hapus otomatis server yang gagal tes latensi',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Maksimal coba 3 kali',
 			'meta.profileImport' => 'Impor file konfigurasi',
-			'meta.profileAddUrlOrContent' => 'Tambahkan tautan konfigurasi',
-			'meta.profileExists' => 'Konfigurasi sudah ada, jangan tambahkan dua kali',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Tambahkan tautan konfigurasi',
+			'meta.profileExists' => 'Konfigurasi sudah ada, jangan tambahkan dua kali',
 			'meta.profileUrlOrContent' => 'Tautan/isi konfigurasi',
 			'meta.profileUrlOrContentHit' => 'Tautan/isi konfigurasi [wajib] (mendukung Clash,V2ray(mendukung batch),Stash,Karing,Sing-box,Shadowsocks,Sub,Github configuration link)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Tautan konfigurasi tidak boleh kosong',
