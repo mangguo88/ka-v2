@@ -58,6 +58,9 @@ class SingboxDNSServerBatchOptions extends SingboxDNSServerOptions {
   @override
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = super.toJson();
+    // batch 不是真正的 DNS 服务器，不带 type（父类 toJson 恒写 type，
+    // 这里的 type 是空串，带上会被核心/扩展拒掉；原来也没有 type）。
+    ret.remove('type');
     ret['servers'] = servers;
     return ret;
   }
@@ -68,7 +71,6 @@ class SingboxDNSServerBatchOptions extends SingboxDNSServerOptions {
     }
     // 注意：父类 SingboxDNSServerOptions 没有 fromJson，这里直接读字段。
     tag = map["tag"] ?? "";
-    address = map["address"];
     var list = map["servers"];
     if (list is List) {
       servers = list.map((e) => e.toString()).toList();
@@ -90,12 +92,15 @@ class SingboxDNSServerBatchOptions extends SingboxDNSServerOptions {
 /// 把 DNS 服务器地址字符串列表解析成 sing-box DNS 服务器配置。
 /// 参数：urls 为地址列表（如 8.8.8.8、tls://...、https://...），
 /// detour 为空表示直连、不为空表示走该出站，resolver 为域名解析器配置。
-/// 原实现未公开，这里做最小实现：每条非空地址生成一个
-/// SingboxDNSServerOptions（address=原地址、detour=传入值、
-/// address_resolver/strategy 取自 resolver），tag 按顺序编为
-/// dns-latency-<序号>（同一批内唯一，供调用方收集 detourTags 用）；
-/// 遇到空地址返回错误。原 tag 命名规则未知，调用方只用 tag 做内部引用，
-/// 不依赖具体取值。
+/// sing-box 1.14 新格式：每条地址用 SingboxDNSServerOptions.parseAddress
+/// 解析成一个带 type 的服务器条目（local/dhcp/udp/tls/https 等），
+/// tag 按顺序编为 dns-latency-<序号>（同一批内唯一，供调用方收集
+/// detourTags 用）；遇到空地址返回错误。
+/// 注意：旧写法里写在各服务器上的 address_resolver/strategy 在 1.14 已删，
+/// address_resolver 改走 domain_resolver（只在 host 是域名时才配，
+/// IP 直连不需要解析），strategy 改由请求级的 req.strategy 传
+///（见 server_manager.dart testDNSConnectLatency），不再写服务器上。
+/// rcode://、fakeip 这类旧写法没有对应的服务器类型，解析失败即报错。
 ReturnResult<List<SingboxDNSServerOptions>> singboxDnsTryParseList(
   List<String> urls,
   String? detour,
@@ -108,17 +113,19 @@ ReturnResult<List<SingboxDNSServerOptions>> singboxDnsTryParseList(
       return ReturnResult(
           error: ReturnResultError("SingboxDNSTryParseList: empty dns url"));
     }
-    SingboxDNSServerOptions server = SingboxDNSServerOptions();
-    server.tag = "dns-latency-$i";
-    server.address = url;
-    if (detour != null && detour.isNotEmpty) {
-      server.detour = detour;
-    }
-    if (resolver?.server != null && resolver!.server!.isNotEmpty) {
-      server.address_resolver = resolver.server;
-    }
-    if (resolver?.strategy != null && resolver!.strategy!.isNotEmpty) {
-      server.strategy = resolver.strategy;
+    final server = SingboxDNSServerOptions.parseAddress(
+      url,
+      tag: "dns-latency-$i",
+      detour: (detour != null && detour.isNotEmpty) ? detour : null,
+      domainResolver: (resolver?.server != null &&
+              resolver!.server!.isNotEmpty)
+          ? resolver.server
+          : null,
+    );
+    if (server == null) {
+      return ReturnResult(
+          error: ReturnResultError(
+              "SingboxDNSTryParseList: unsupported dns url[$url]"));
     }
     servers.add(server);
   }

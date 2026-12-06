@@ -114,7 +114,6 @@ const String kProxyBlock = "BLOCK";
 //rule
 const String kOutboundTagBlock = "block_out";
 const String kOutboundTagSelector = "selector_out";
-const String kOutboundTagDns = "dns_out";
 const String kOutboundTagDirect = "direct_out";
 const String kOutboundTagUrltest = "urltest_out";
 
@@ -131,70 +130,215 @@ const String kDnsTagDirect = "dns_direct_out";
 const String kDnsTagProxy = "dns_proxy_out";
 const String kDnsTagBlock = "dns_block_out";
 const String kDnsTagFakeIp = "dns_fakeip_out";
+const String kDnsTagHosts = "dns_hosts_out";
 
 const String kDnsDetourDirect = kOutboundTagDirect;
 
-//dns server
+//dns server（sing-box 1.14 新格式；旧 address/address_resolver/
+//address_strategy/client_subnet 写法在 1.14 已删，继续发会被核心拒掉）。
 class SingboxDNSServerOptions {
+  String type = ""; // udp/tcp/tls/https/quic/h3/local/dhcp/fakeip/hosts
   String tag = "";
-  String address = "";
-  List<String>? addresses;
-  String? address_resolver;
-  String? address_strategy;
-  String? address_fallback_delay;
-  String? strategy;
-  String? detour;
-  String? client_subnet; //realip
+  String server = ""; // 远端服务器地址（IP 或域名）；local/dhcp/fakeip 不用
+  int? server_port; // 非默认端口才写
+  String? path; // https/h3 的路径（非默认 /dns-query 才写）
+  String? interface_; // dhcp 的网卡（非 auto 才写）；interface 是 Dart 保留字
+  String? inet4_range; // fakeip
+  String? inet6_range; // fakeip
+  Map<String, List<String>>? predefined; // hosts：域名 -> IP 列表
+  String? detour; // Dial Fields：出站
+  String? domain_resolver; // Dial Fields：域名型 server 的解析器（替代 address_resolver）
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {};
+    ret['type'] = type;
     ret['tag'] = tag;
-    if (address.isNotEmpty) {
-      ret['address'] = address;
+    if (server.isNotEmpty) {
+      ret['server'] = server;
     }
-    if (addresses != null) {
-      ret['addresses'] = addresses;
+    if (server_port != null) {
+      ret['server_port'] = server_port;
     }
-    if (address_resolver != null) {
-      ret['address_resolver'] = address_resolver;
+    if (path != null && path!.isNotEmpty) {
+      ret['path'] = path;
     }
-    if (address_strategy != null) {
-      ret['address_strategy'] = address_strategy;
+    if (interface_ != null && interface_!.isNotEmpty) {
+      ret['interface'] = interface_;
     }
-    if (address_fallback_delay != null) {
-      ret['address_fallback_delay'] = address_fallback_delay;
+    if (inet4_range != null && inet4_range!.isNotEmpty) {
+      ret['inet4_range'] = inet4_range;
     }
-    if (strategy != null) {
-      ret['strategy'] = strategy;
+    if (inet6_range != null && inet6_range!.isNotEmpty) {
+      ret['inet6_range'] = inet6_range;
+    }
+    if (predefined != null && predefined!.isNotEmpty) {
+      ret['predefined'] = predefined;
     }
     if (detour != null) {
       ret['detour'] = detour;
     }
-    if (client_subnet != null && client_subnet!.isNotEmpty) {
-      ret['client_subnet'] = client_subnet;
+    if (domain_resolver != null) {
+      ret['domain_resolver'] = domain_resolver;
     }
     return ret;
   }
-}
 
-//dns fakeip
-class SingboxDNSFakeIPOptions {
-  bool? enabled = true;
-  String? inet4_range = "198.20.0.0/15";
-  String? inet6_range;
+  // 把一条旧地址字符串解析成新格式服务器对象（tag/detour/domainResolver 由调用方定）。
+  // 写法参考 sing-box 官方迁移指南与 pub.dev sing_box 的 SingBoxDnsServer.parse：
+  // local → {type: local}；dhcp://auto → {type: dhcp}；dhcp://en0 → {type: dhcp, interface: en0}；
+  // 裸 IP/域名 → {type: udp}；udp/tcp/tls/quic/https/h3:// → 对应 type + server/server_port/path。
+  // rcode:// 与 fakeip 不是服务器写法，返回 null（调用方改走规则动作：rcode 走 predefined，
+  // fakeip 直接建 {type: fakeip} 条目）。
+  static SingboxDNSServerOptions? parseAddress(
+    String address, {
+    required String tag,
+    String? detour,
+    String? domainResolver,
+  }) {
+    final input = address.trim();
+    if (input.isEmpty) {
+      return null;
+    }
+    final lower = input.toLowerCase();
+    if (lower == 'local' || lower == 'system' || lower == 'local://') {
+      return SingboxDNSServerOptions()
+        ..type = 'local'
+        ..tag = tag;
+    }
+    final schemeEnd = input.indexOf('://');
+    if (schemeEnd < 0) {
+      // 裸地址 → UDP
+      return _remote(
+        type: 'udp',
+        tag: tag,
+        hostPort: input,
+        detour: detour,
+        domainResolver: domainResolver,
+      );
+    }
+    final scheme = lower.substring(0, schemeEnd);
+    var rest = input.substring(schemeEnd + 3);
+    if (scheme == 'dhcp') {
+      final iface = rest.replaceAll('/', '').trim();
+      return SingboxDNSServerOptions()
+        ..type = 'dhcp'
+        ..tag = tag
+        ..interface_ =
+            (iface.isNotEmpty && iface.toLowerCase() != 'auto') ? iface : null;
+    }
+    const schemeTypes = {
+      'udp': 'udp',
+      'tcp': 'tcp',
+      'tls': 'tls',
+      'https': 'https',
+      'quic': 'quic',
+      'h3': 'h3',
+    };
+    final type = schemeTypes[scheme];
+    if (type == null) {
+      // rcode://、fakeip、http:// 等旧写法在 1.14 没有对应的服务器类型。
+      return null;
+    }
+    // 去掉 #fragment，分离 path（/xxx 或 ?xxx）
+    final hash = rest.indexOf('#');
+    if (hash >= 0) {
+      rest = rest.substring(0, hash);
+    }
+    var path = '';
+    final slash = rest.indexOf('/');
+    final question = rest.indexOf('?');
+    var cut = -1;
+    if (slash >= 0 && (question < 0 || slash < question)) {
+      cut = slash;
+    } else if (question >= 0) {
+      cut = question;
+    }
+    if (cut >= 0) {
+      path = rest.substring(cut);
+      rest = rest.substring(0, cut);
+    }
+    // 去掉 userinfo（a@b）
+    final at = rest.lastIndexOf('@');
+    if (at >= 0) {
+      rest = rest.substring(at + 1);
+    }
+    if (path.startsWith('?')) {
+      path = '/dns-query$path';
+    }
+    return _remote(
+      type: type,
+      tag: tag,
+      hostPort: rest,
+      detour: detour,
+      domainResolver: domainResolver,
+      // https/h3 的默认路径就是 /dns-query，不用写；其它路径才写。
+      path: (type == 'https' || type == 'h3') &&
+              path.isNotEmpty &&
+              path != '/dns-query' &&
+              path != '/'
+          ? path
+          : null,
+    );
+  }
 
-  Map<String, dynamic> toJson() {
-    Map<String, dynamic> ret = {};
-    if (enabled != null) {
-      ret['enabled'] = enabled;
+  static SingboxDNSServerOptions _remote({
+    required String type,
+    required String tag,
+    required String hostPort,
+    String? detour,
+    String? domainResolver,
+    String? path,
+  }) {
+    final hostPortPair = _splitHostPort(hostPort);
+    final host = hostPortPair.item1;
+    final port = hostPortPair.item2;
+    final o = SingboxDNSServerOptions()
+      ..type = type
+      ..tag = tag
+      ..server = host;
+    // 端口只在非默认时写（udp/tcp 53，tls/quic 853，https/h3 443）。
+    final defaultPort = (type == 'tls' || type == 'quic')
+        ? 853
+        : ((type == 'https' || type == 'h3') ? 443 : 53);
+    if (port != null && port != defaultPort) {
+      o.server_port = port;
     }
-    if (inet4_range != null) {
-      ret['inet4_range'] = inet4_range;
+    if (path != null && path.isNotEmpty) {
+      o.path = path;
     }
-    if (inet6_range != null) {
-      ret['inet6_range'] = inet6_range;
+    if (detour != null && detour.isNotEmpty) {
+      o.detour = detour;
     }
-    return ret;
+    // 域名型 host 才需要 domain_resolver（IP 直连不需要解析）。
+    if (domainResolver != null &&
+        domainResolver.isNotEmpty &&
+        InternetAddress.tryParse(host) == null) {
+      o.domain_resolver = domainResolver;
+    }
+    return o;
+  }
+
+  // 拆 host:port（支持 [ipv6]:port 与 host:port；裸 IPv6 不带端口）。
+  static Tuple2<String, int?> _splitHostPort(String hostPort) {
+    if (hostPort.startsWith('[')) {
+      final end = hostPort.indexOf(']');
+      if (end > 0) {
+        final host = hostPort.substring(1, end);
+        final rest = hostPort.substring(end + 1);
+        if (rest.startsWith(':')) {
+          return Tuple2(host, int.tryParse(rest.substring(1)));
+        }
+        return Tuple2(host, null);
+      }
+    }
+    final colon = hostPort.lastIndexOf(':');
+    if (colon > 0 && hostPort.indexOf(':') == colon) {
+      final port = int.tryParse(hostPort.substring(colon + 1));
+      if (port != null) {
+        return Tuple2(hostPort.substring(0, colon), port);
+      }
+    }
+    return Tuple2(hostPort, null);
   }
 }
 
@@ -203,7 +347,6 @@ class SingboxDNSClientOptions {
   String strategy = "prefer_ipv4";
   bool? disable_cache;
   bool? disable_expire;
-  bool? independent_cache;
   int? cache_capacity;
   String? client_subnet; //realip
 
@@ -216,9 +359,6 @@ class SingboxDNSClientOptions {
     }
     if (disable_expire != null) {
       ret['disable_expire'] = disable_expire;
-    }
-    if (independent_cache != null) {
-      ret['independent_cache'] = independent_cache;
     }
     if (cache_capacity != null) {
       ret['cache_capacity'] = cache_capacity;
@@ -236,8 +376,6 @@ class SingboxDNSOptions extends SingboxDNSClientOptions {
   List<dynamic> rules = [];
   String? final_;
   bool? reverse_mapping;
-  SingboxDNSFakeIPOptions? fakeip;
-  Map<String, List<String>>? static_ips; //hiddify
   //运行时结果(不进 toJson):供 my_profiles_screen 的 dns().error/.data 调用
   ReturnResultError? error;
   SingboxDNSOptions? data;
@@ -250,12 +388,6 @@ class SingboxDNSOptions extends SingboxDNSClientOptions {
     }
     if (reverse_mapping != null) {
       ret['reverse_mapping'] = reverse_mapping;
-    }
-    if (fakeip != null) {
-      ret['fakeip'] = fakeip;
-    }
-    if (static_ips != null && static_ips!.isNotEmpty) {
-      ret['static_ips'] = static_ips;
     }
     ret['rules'] = rules;
     ret['servers'] = servers;
@@ -303,34 +435,16 @@ class SingboxNTPOptions {
 //inbound listen
 
 class SingboxInboundOptions {
-  bool? sniff;
-  bool? sniff_override_destination;
-  String? sniff_timeout;
-  String? domain_strategy;
+  // 注意：sniff/sniff_override_destination/sniff_timeout/domain_strategy
+  // 是旧版入站字段，在 sing-box 1.13 已删（继续发会被核心拒掉），
+  // 改走路由规则动作（route 里开头的 sniff/resolve 规则），见 route()。
   String? detour;
 
-  SingboxInboundOptions(
-      {this.sniff,
-      this.sniff_override_destination,
-      this.sniff_timeout,
-      this.domain_strategy,
-      this.detour});
+  SingboxInboundOptions({this.detour});
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {};
 
-    if (sniff != null) {
-      ret['sniff'] = sniff;
-    }
-    if (sniff_override_destination != null) {
-      ret['sniff_override_destination'] = sniff_override_destination;
-    }
-    if (sniff_timeout != null) {
-      ret['sniff_timeout'] = sniff_timeout;
-    }
-    if (domain_strategy != null) {
-      ret['domain_strategy'] = domain_strategy;
-    }
     if (detour != null) {
       ret['detour'] = detour;
     }
@@ -595,11 +709,6 @@ class SingboxOutboundBlock extends SingboxOutboundOptions {
       {'type': kOutboundTypeBlock, 'tag': kOutboundTagBlock};
 }
 
-class SingboxOutboundDNS extends SingboxOutboundOptions {
-  Map<String, dynamic> toJson() =>
-      {'type': kOutboundTypeDns, 'tag': kOutboundTagDns};
-}
-
 class SingboxOutboundUrltest extends SingboxOutboundOptions {
   String? url; //https://www.gstatic.com/generate_204
   String? method;
@@ -689,12 +798,19 @@ class SingboxRoute {
   bool? find_process;
   bool? auto_detect_interface; //tun模式必须开启,否则内存会爆掉
   bool? override_android_vpn; //missing default interface 可能需要开启此标记解决
+  // sing-box 1.14 要求：出站/ntp/规则集下载等要解析域名时，必须有
+  // route.default_domain_resolver 或各出站自带的 domain_resolver，
+  // 否则启动直接 FATAL（缺省解析器）。这里固定指到 resolver 服务器。
+  Map<String, dynamic>? default_domain_resolver;
   List<dynamic> rules = [];
   List<dynamic> rule_set = [];
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {};
     ret['final'] = final_;
+    if (default_domain_resolver != null) {
+      ret['default_domain_resolver'] = default_domain_resolver;
+    }
 
     if (find_process != null) {
       ret['find_process'] = find_process;
@@ -842,85 +958,91 @@ class SingboxConfigBuilder {
       }
     }
 
+    // sing-box 1.14 新格式：一条地址 = 一个服务器条目（type + server），
+    // 旧 address/addresses/address_resolver 写法已被删。
+    // 第一组条目保留原 tag，其余加 -2/-3 后缀（DNS 规则里用逻辑 tag 匹配）。
+    List<SingboxDNSServerOptions> addServers(
+      List<String> addresses,
+      String tag, {
+      String? detour,
+      String? domainResolver,
+    }) {
+      final ret = <SingboxDNSServerOptions>[];
+      for (var i = 0; i < addresses.length; i++) {
+        final entryTag = i == 0 ? tag : "$tag-${i + 1}";
+        final entry = SingboxDNSServerOptions.parseAddress(
+          addresses[i],
+          tag: entryTag,
+          detour: detour,
+          domainResolver: domainResolver,
+        );
+        if (entry != null) {
+          ret.add(entry);
+        } else {
+          // rcode://、fakeip 这类旧写法在 1.14 没有对应的服务器类型，
+          // 只能丢弃（否则整个配置都会被核心拒掉）。
+          Log.w("[dns] unsupported dns address[${addresses[i]}], removed");
+        }
+      }
+      return ret;
+    }
+
     SingboxDNSOptions dns = SingboxDNSOptions();
     dns.final_ = kDnsTagProxy;
     dns.strategy = setting.ipStrategy.name;
-    dns.independent_cache = true;
+    // client_subnet（真实子网）改写到 dns 顶层；1.14 不再接受写在各服务器上。
+    dns.client_subnet = clientSubnet;
     dns.cache_capacity = 1024;
     if (!setting.novice) {
-      SingboxDNSServerOptions server = SingboxDNSServerOptions();
-      server.tag = kDnsTagOutbound;
-      server.detour = kDnsDetourDirect;
-      if ((exportType == SingboxExportType.singbox) || outbound.length == 1) {
-        server.address = outbound[0];
-      } else {
-        server.addresses = outbound.toList();
-      }
-      server.address_resolver = kDnsTagResolver;
-      server.client_subnet = clientSubnet;
-      dns.servers.add(server);
+      dns.servers.addAll(addServers(
+        outbound,
+        kDnsTagOutbound,
+        detour: kDnsDetourDirect,
+        domainResolver: kDnsTagResolver,
+      ));
     }
+    dns.servers.addAll(addServers(
+      direct,
+      kDnsTagDirect,
+      detour: kDnsDetourDirect,
+      domainResolver: kDnsTagResolver,
+    ));
     {
-      SingboxDNSServerOptions server = SingboxDNSServerOptions();
-      server.tag = kDnsTagDirect;
-      server.detour = kDnsDetourDirect;
-      if ((exportType == SingboxExportType.singbox) || direct.length == 1) {
-        server.address = direct[0];
-      } else {
-        server.addresses = direct.toList();
-      }
-      server.address_resolver = kDnsTagResolver;
-      server.client_subnet = clientSubnet;
-      dns.servers.add(server);
-    }
-    {
-      SingboxDNSServerOptions server = SingboxDNSServerOptions();
-      server.tag = kDnsTagProxy;
       // karing-v2：WARP 启用时（规则模式/全局都一样），代理 DNS
       // （默认是 DoH，如 https://1.1.1.1/dns-query）的查询走 WARP 出站。
-      if (setting.warp.enable && ServerManager.isCustomWarpAvailable()) {
-        server.detour = ServerManager.getCustomWarpServerTag();
-      }
-      if ((exportType == SingboxExportType.singbox) || proxy.length == 1) {
-        server.address = proxy[0];
-      } else {
-        server.addresses = proxy.toList();
-      }
-      server.address_resolver = kDnsTagResolver;
-      //server.client_subnet = clientSubnet;
-      dns.servers.add(server);
+      final warpDetour =
+          (setting.warp.enable && ServerManager.isCustomWarpAvailable())
+              ? ServerManager.getCustomWarpServerTag()
+              : null;
+      dns.servers.addAll(addServers(
+        proxy,
+        kDnsTagProxy,
+        detour: warpDetour,
+        domainResolver: kDnsTagResolver,
+      ));
     }
-    {
-      SingboxDNSServerOptions server = SingboxDNSServerOptions();
-      server.tag = kDnsTagResolver;
-      server.detour = kDnsDetourDirect;
-      if ((exportType == SingboxExportType.singbox) || resolver.length == 1) {
-        server.address = resolver[0];
-      } else {
-        server.addresses = resolver.toList();
-      }
-      server.client_subnet = clientSubnet;
-      dns.servers.add(server);
-    }
-    {
-      SingboxDNSServerOptions server = SingboxDNSServerOptions();
-      server.tag = kDnsTagBlock;
-      server.address = "rcode://success";
-      dns.servers.add(server);
-    }
+    // resolver 自身的域名型条目不能引用自己（会死循环），用 direct 解析。
+    dns.servers.addAll(addServers(
+      resolver,
+      kDnsTagResolver,
+      detour: kDnsDetourDirect,
+      domainResolver: kDnsTagDirect,
+    ));
+    // 旧 dns_block_out 是 {address: "rcode://success"}，1.14 已删；
+    // 拦截规则改走 {"action": "predefined", "rcode": "NOERROR"}，见 route()。
 
     if (setting.dns.proxyResolveMode ==
         SettingConfigItemDNSProxyResolveMode.fakeip) {
-      dns.fakeip = SingboxDNSFakeIPOptions();
+      // 旧顶层 dns.fakeip 在 1.14 已删（就是这次 FATAL 的根因），
+      // 改成一个 fakeip 型 DNS 服务器条目。
+      final fakeip = SingboxDNSServerOptions()
+        ..type = "fakeip"
+        ..tag = kDnsTagFakeIp
+        ..inet4_range = "198.20.0.0/15";
       if (setting.ipStrategy.index >= IPStrategy.preferIPv4.index) {
-        dns.fakeip!.inet6_range = "fc00::/18";
+        fakeip.inet6_range = "fc00::/18";
       }
-
-      SingboxDNSServerOptions server = SingboxDNSServerOptions();
-      server.tag = kDnsTagFakeIp;
-      server.address = "fakeip";
-      //server.strategy = "ipv4_only";
-      dns.servers.add(server);
+      dns.servers.add(fakeip);
     }
 
     return dns;
@@ -941,12 +1063,7 @@ class SingboxConfigBuilder {
     if (tunMode) {
       String interval = durationTo(setting.tun.udpTimeout, "15s");
       SingboxInboundTunOptions tun = SingboxInboundTunOptions();
-      if (setting.novice) {
-        tun.sniff = true;
-      } else {
-        tun.sniff = setting.sniff.enable;
-        tun.sniff_override_destination = setting.sniff.overrideDestination;
-      }
+      // 入站 sniff 已改走 route 里的 sniff 规则动作（1.13 起入站字段已删）。
       tun.udp_timeout = interval; //todo 限制超时时间,改善大量空udp连接导致内存爆掉,尚未彻底解决泄露的问题
 
       if (!setting.novice &&
@@ -1028,12 +1145,6 @@ class SingboxConfigBuilder {
       mixed.listen = setting.proxy.host;
       mixed.listen_port = setting.proxy.mixedDirectPort;
       mixed.set_system_proxy = false;
-      if (setting.novice) {
-        mixed.sniff = true;
-      } else {
-        mixed.sniff = setting.sniff.enable;
-        mixed.sniff_override_destination = setting.sniff.overrideDestination;
-      }
       inbounds.add(mixed.toJson());
     }
     {
@@ -1042,12 +1153,6 @@ class SingboxConfigBuilder {
       mixed.listen = setting.proxy.host;
       mixed.listen_port = setting.proxy.mixedForwordPort;
       mixed.set_system_proxy = false;
-      if (setting.novice) {
-        mixed.sniff = true;
-      } else {
-        mixed.sniff = setting.sniff.enable;
-        mixed.sniff_override_destination = setting.sniff.overrideDestination;
-      }
       inbounds.add(mixed.toJson());
     }
     {
@@ -1056,17 +1161,6 @@ class SingboxConfigBuilder {
       mixed.listen = setting.proxy.host;
       mixed.listen_port = setting.proxy.mixedRulePort;
       mixed.set_system_proxy = false;
-      if (setting.novice) {
-        mixed.sniff = true;
-      } else {
-        mixed.sniff = setting.sniff.enable;
-        mixed.sniff_override_destination = setting.sniff.overrideDestination;
-      }
-      if (!proxyAll && !setting.novice) {
-        if (setting.dns.enableInboundDomainResolve) {
-          mixed.domain_strategy = setting.ipStrategy.name;
-        }
-      }
 
       inbounds.add(mixed.toJson());
     }
@@ -1078,17 +1172,6 @@ class SingboxConfigBuilder {
       socks.listen = setting.proxy.host;
       socks.listen_port = setting.proxy.socksPort;
       socks.set_system_proxy = false;
-      if (setting.novice) {
-        socks.sniff = true;
-      } else {
-        socks.sniff = setting.sniff.enable;
-        socks.sniff_override_destination = setting.sniff.overrideDestination;
-      }
-      if (!proxyAll && !setting.novice) {
-        if (setting.dns.enableInboundDomainResolve) {
-          socks.domain_strategy = setting.ipStrategy.name;
-        }
-      }
       inbounds.add(socks.toJson());
     }
     //独立 HTTP 入站：端口为 0 表示不启用；路由走向与 SOCKS 入站一致。
@@ -1098,17 +1181,6 @@ class SingboxConfigBuilder {
       http.listen = setting.proxy.host;
       http.listen_port = setting.proxy.httpPort;
       http.set_system_proxy = false;
-      if (setting.novice) {
-        http.sniff = true;
-      } else {
-        http.sniff = setting.sniff.enable;
-        http.sniff_override_destination = setting.sniff.overrideDestination;
-      }
-      if (!proxyAll && !setting.novice) {
-        if (setting.dns.enableInboundDomainResolve) {
-          http.domain_strategy = setting.ipStrategy.name;
-        }
-      }
       inbounds.add(http.toJson());
     }
 
@@ -1254,7 +1326,6 @@ class SingboxConfigBuilder {
           case kOutboundTypeSelector:
           case kOutboundTypeUrltest:
           case kOutboundTypeBlock:
-          case kOutboundTypeDns:
             continue;
         }
         if (tls == null) {
@@ -1342,14 +1413,12 @@ class SingboxConfigBuilder {
     allOutBoundsTags.add(urltest.tag);
     allOutBoundsTags.add(kOutboundTagDirect);
     allOutBoundsTags.add(kOutboundTagBlock);
-    allOutBoundsTags.add(kOutboundTagDns);
 
     newoutbounds.addAll(outbounds);
     newoutbounds.add(urltest.toJson());
 
     newoutbounds.add(SingboxOutboundDirect().toJson());
     newoutbounds.add(SingboxOutboundBlock().toJson());
-    newoutbounds.add(SingboxOutboundDNS().toJson());
 
     return newoutbounds;
   }
@@ -1391,6 +1460,9 @@ class SingboxConfigBuilder {
     SingboxRoute route = SingboxRoute();
     route.find_process = !Platform.isIOS;
     route.auto_detect_interface = true; //windows下tun模式需要启用,否则会形成回环,爆内存
+    // sing-box 1.14 要求：没有 default_domain_resolver 时，
+    // 出站/ntp/规则集下载解析域名会直接 FATAL（缺省解析器）。
+    route.default_domain_resolver = {"server": kDnsTagResolver};
 
     // karing-v2：直连模式 final 就是 direct，不经过任何代理出站；
     // 其余三种模式 final 仍为当前选中出站。
@@ -1405,21 +1477,37 @@ class SingboxConfigBuilder {
       route.final_ = ServerManager.getCustomWarpServerTag();
     }
 
+    // 旧 dns.static_ips 在 sing-box 1.14 是 unknown field（FATAL），
+    // 改成 hosts 型 DNS 服务器 + 置顶 DNS 规则，等价于原来的静态映射。
     if (!setting.novice && (exportType != SingboxExportType.singbox)) {
-      dnsOptions.static_ips = staticIPs;
+      final staticIps = <String, List<String>>{};
+      if (staticIPs != null) {
+        staticIps.addAll(staticIPs);
+      }
       if (setting.dns.enableStaticIP) {
-        dnsOptions.static_ips!.addAll(setting.dns.staticIPs);
+        staticIps.addAll(setting.dns.staticIPs);
       }
 
-      dnsOptions.static_ips!.forEach((key, value) {
+      staticIps.forEach((key, value) {
         value.removeWhere((ele) {
           return !NetworkUtils.isIpv4(ele) && !NetworkUtils.isIpv6(ele);
         });
       });
-      dnsOptions.static_ips!.removeWhere((key, value) {
+      staticIps.removeWhere((key, value) {
         return value.isEmpty ||
             key.toLowerCase().endsWith(RemoteConfigManager.getConfig().host);
       });
+      if (staticIps.isNotEmpty) {
+        dnsOptions.servers.add(SingboxDNSServerOptions()
+          ..type = "hosts"
+          ..tag = kDnsTagHosts
+          ..predefined = staticIps);
+        // 置顶：静态映射优先于其它 DNS 规则。
+        dnsOptions.rules.insert(0, {
+          "domain": staticIps.keys.toList(),
+          "server": kDnsTagHosts,
+        });
+      }
     }
 
     //注意:代理服务器域名的查询走的是下面这个,这个必须使用direct,否则可能会无法正常解析dns
@@ -1451,6 +1539,39 @@ class SingboxConfigBuilder {
       });
     }
 
+    // 旧入站 sniff/domain_strategy 字段在 sing-box 1.13 已删（继续发会被核心拒掉），
+    // 改走路由规则动作，放在所有路由规则最前面：
+    // sniff 只嗅探不改走向（匹配后继续走后面的规则）；
+    // resolve 只在入站域名需要解析时按 ipStrategy 解析（原 domain_strategy）。
+    // sniff_override_destination 在 1.14 没有等价项，直接丢掉。
+    final allInboundTags = <String>[];
+    for (final e in inbounds) {
+      if (e is Map && e["tag"] is String) {
+        allInboundTags.add(e["tag"] as String);
+      }
+    }
+    if ((setting.novice || setting.sniff.enable) &&
+        allInboundTags.isNotEmpty) {
+      route.rules.add({
+        "inbound": allInboundTags,
+        "action": "sniff",
+      });
+    }
+    if (!proxyAll && !setting.novice && setting.dns.enableInboundDomainResolve) {
+      final resolveInbounds = [
+        kInboundTagMixedRule,
+        kInboundTagSocks,
+        kInboundTagHttp,
+      ].where((t) => allInboundTags.contains(t)).toList();
+      if (resolveInbounds.isNotEmpty) {
+        route.rules.add({
+          "inbound": resolveInbounds,
+          "action": "resolve",
+          "strategy": setting.ipStrategy.name,
+        });
+      }
+    }
+
     route.rules.add({
       "inbound": [kInboundTagMixedDirect],
       "outbound": kOutboundTagDirect,
@@ -1464,9 +1585,11 @@ class SingboxConfigBuilder {
       "name": directMode ? "direct[mixed-proxy]" : "proxy[all]",
     });
 
+    // 旧 {"protocol": "dns", "outbound": "dns_out"}：dns 出站在 1.13 已删，
+    // 改走 hijack-dns 动作（把入站的 DNS 查询劫持进 dns 模块）。
     route.rules.add({
       "protocol": kOutboundTypeDns,
-      "outbound": kOutboundTagDns,
+      "action": "hijack-dns",
     });
     bool enableFakeIp = setting.dns.proxyResolveMode ==
         SettingConfigItemDNSProxyResolveMode.fakeip;
@@ -1645,19 +1768,15 @@ class SingboxConfigBuilder {
             String dnsRule = getDnsOutboundFromOutbound(ruleTag, enableFakeIp);
             if (!setting.novice && setting.dns.enableRule) {
               String fakeip = dnsRule == kDnsTagFakeIp ? "-fakeip" : "";
-              dnsOptions.rules.add({
+              _addDiversionDnsRule(dnsOptions, {
                 "rule_set": [getGeoSiteTag(rg.name)],
-                "server": dnsRule,
-                "disable_cache": dnsRule == kDnsTagBlock,
                 "name": "${rg.name}[geosite][dns$fakeip]",
-              });
+              }, dnsRule);
             } else if (dnsRule == kDnsTagBlock) {
-              dnsOptions.rules.add({
+              _addDiversionDnsRule(dnsOptions, {
                 "rule_set": [getGeoSiteTag(rg.name)],
-                "server": dnsRule,
-                "disable_cache": true,
                 "name": "${rg.name}[geosite][dns]",
-              });
+              }, dnsRule);
             }
           }
         } else if (rg.groupid == ServerManager.getGeoIpGroupId()) {
@@ -1698,19 +1817,15 @@ class SingboxConfigBuilder {
             String dnsRule = getDnsOutboundFromOutbound(ruleTag, enableFakeIp);
             if (!setting.novice && setting.dns.enableRule) {
               String fakeip = dnsRule == kDnsTagFakeIp ? "-fakeip" : "";
-              dnsOptions.rules.add({
+              _addDiversionDnsRule(dnsOptions, {
                 "rule_set": [getAclTag(rg.name)],
-                "server": dnsRule,
-                "disable_cache": dnsRule == kDnsTagBlock,
                 "name": "${rg.name}[acl][dns$fakeip]",
-              });
+              }, dnsRule);
             } else if (dnsRule == kDnsTagBlock) {
-              dnsOptions.rules.add({
+              _addDiversionDnsRule(dnsOptions, {
                 "rule_set": [getAclTag(rg.name)],
-                "server": dnsRule,
-                "disable_cache": true,
                 "name": "${rg.name}[acl][dns]",
-              });
+              }, dnsRule);
             }
           }
         } else {
@@ -1944,23 +2059,19 @@ class SingboxConfigBuilder {
                     getDnsOutboundFromOutbound(ruleTag, enableFakeIp);
                 if (!setting.novice && setting.dns.enableRule) {
                   String fakeip = dnsRule == kDnsTagFakeIp ? "-fakeip" : "";
-                  dnsOptions.rules.add({
+                  _addDiversionDnsRule(dnsOptions, {
                     "rules": ruleDNSList,
-                    "server": dnsRule,
-                    "disable_cache": dnsRule == kDnsTagBlock,
                     "name": "$name[dns$fakeip]",
                     "type": "logical",
                     "mode": rg.or ? "or" : "and",
-                  });
+                  }, dnsRule);
                 } else if (dnsRule == kDnsTagBlock) {
-                  dnsOptions.rules.add({
+                  _addDiversionDnsRule(dnsOptions, {
                     "rules": ruleDNSList,
-                    "server": dnsRule,
-                    "disable_cache": true,
                     "name": "$name[dns]",
                     "type": "logical",
                     "mode": rg.or ? "or" : "and",
-                  });
+                  }, dnsRule);
                 }
               }
             }
@@ -2104,8 +2215,13 @@ class SingboxConfigBuilder {
       });
     }
 
+    // 代理 DNS 服务器的 detour：按最终出站定（dns() 里设的 WARP detour
+    // 会被这里覆盖，与原来行为一致）。
+    // 注意：每组地址会展开成多个条目（第一条保留原 tag，其余加 -2/-3 后缀），
+    // 这里按逻辑 tag 匹配，-2/-3 条目一起改。
     for (var server in dnsOptions.servers) {
-      if (server.tag == kDnsTagProxy) {
+      if (server.tag == kDnsTagProxy ||
+          server.tag.startsWith("$kDnsTagProxy-")) {
         if (route.final_ == kOutboundTagDirect ||
             route.final_ == kOutboundTagBlock) {
           server.detour = kDnsDetourDirect;
@@ -2115,20 +2231,14 @@ class SingboxConfigBuilder {
               ? kDnsDetourDirect
               : tagCurrent;
         }
-      } else if (server.tag == kDnsTagFakeIp) {
-        server.detour = null;
-        server.address_resolver = null;
-        /*if (route.final_ == kOutboundTagDirect ||
-            route.final_ == kOutboundTagBlock) {
-          server.detour = kOutboundTagDirect;
-        } else {
-          server.detour = route.final_;
-        }*/
       }
-      if (server.address == SettingConfigItemDNS.kDNSLocal ||
-          server.address == SettingConfigItemDNS.kDNSDHCP) {
+      // local/dhcp/fakeip 是本地解析，不走 detour、不用 domain_resolver
+      //（parseAddress 里本来就没给它们设，这里是兜底）。
+      if (server.type == "local" ||
+          server.type == "dhcp" ||
+          server.type == "fakeip") {
         server.detour = null;
-        server.address_resolver = null;
+        server.domain_resolver = null;
       }
     }
 
@@ -2144,7 +2254,11 @@ class SingboxConfigBuilder {
         }
         for (var rule in dnsOptions.rules) {
           if (rule is Map) {
-            if (rule["server"] != kDnsTagFakeIp) {
+            // fakeip 与 predefined（拦截）规则不重写 TTL：
+            // fakeip 的 TTL 由它自带的 rewrite_ttl=1 定；
+            // predefined 规则不查服务器，TTL 无意义。
+            if (rule["server"] != kDnsTagFakeIp &&
+                rule["action"] != "predefined") {
               rule["rewrite_ttl"] = ttl.inSeconds;
             }
           }
@@ -2152,16 +2266,16 @@ class SingboxConfigBuilder {
       }
     }
 
-    if (exportType == SingboxExportType.singbox) {
-      for (var rule in dnsOptions.rules) {
-        if (rule is Map) {
-          rule.remove("name");
-        }
+    // sing-box 1.14 的 DNS/路由规则不接受 name 字段（unknown field 会 FATAL），
+    // 导出时一律去掉（name 只在 Karing 内部展示用，不进核心配置）。
+    for (var rule in dnsOptions.rules) {
+      if (rule is Map) {
+        rule.remove("name");
       }
-      for (var rule in route.rules) {
-        if (rule is Map) {
-          rule.remove("name");
-        }
+    }
+    for (var rule in route.rules) {
+      if (rule is Map) {
+        rule.remove("name");
       }
     }
 
@@ -2224,6 +2338,23 @@ class SingboxConfigBuilder {
     return "acl:$rule";
   }
 
+  // 分流 DNS 规则：拦截（block）不能再指到已删的 dns_block_out 服务器，
+  // 改走 predefined 动作（直接回 NOERROR 空答案，不查任何服务器）。
+  // 其它（direct/proxy/fakeip）仍指到对应的服务器。
+  static void _addDiversionDnsRule(
+    SingboxDNSOptions dnsOptions,
+    Map<String, dynamic> rule,
+    String dnsRule,
+  ) {
+    if (dnsRule == kDnsTagBlock) {
+      rule["action"] = "predefined";
+      rule["rcode"] = "NOERROR";
+    } else {
+      rule["server"] = dnsRule;
+    }
+    dnsOptions.rules.add(rule);
+  }
+
   static String getDnsOutboundFromOutbound(
       String outbound, bool? dnsEnableFakeIp) {
     switch (outbound) {
@@ -2242,7 +2373,9 @@ class SingboxConfigBuilder {
   static String getDnsOutboundFinalFromOutbound(String outbound) {
     switch (outbound) {
       case kOutboundTagBlock:
-        return kDnsTagBlock;
+        // dns.final_ 只能指到真实存在的服务器（旧 dns_block_out 已删），
+        // 拦截出站兜底时改走 direct 解析。
+        return kDnsTagDirect;
       case kOutboundTagDirect:
         return kDnsTagDirect;
     }
