@@ -2077,6 +2077,401 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
   }
 }
 
+/// karing-v2：分组胶囊栏（放首页顶栏，网页版布局：品牌后面、视图切换前面）。
+/// - 第一颗是“所有”（显示全部节点，不可拖、不可被插到前面）；
+///   后面每颗是“分组名[节点数]”，可点切换、可拖动排序、右键改名/删除/新建；
+///   末尾“+”新建分组。内置“自定义”分组不渲染胶囊（网页版同款，
+///   它的节点在“所有”里看）。
+/// - _groupOrder 与 widget.groups 每帧对账（保留已有顺序、追加新增、
+///   去掉已删），根治旧代码 didUpdateWidget 同对象比较失效导致胶囊
+///   一直是空的问题（配置异步加载完首页先以空列表构建，之后再也不更新）。
+class GroupPillsBar extends StatefulWidget {
+  const GroupPillsBar({
+    super.key,
+    required this.groups,
+    required this.currentGroupId,
+    required this.onSelectGroup,
+    required this.onGroupsChanged,
+  });
+
+  final List<ServerConfigGroupItem> groups;
+  final String currentGroupId;
+  final void Function(String groupid) onSelectGroup;
+
+  /// 分组增/删/改名后通知父级重建（父级的表格数据在 build 里现算，
+  /// 不通知则表格里的分组列/分组数不会刷新）。
+  final VoidCallback onGroupsChanged;
+
+  /// 新建分组（表格头“新建分组”按钮与胶囊“+”共用）：弹输入框，
+  /// 建一个空的新分组，建好后调 onCreated(新分组 id)。
+  static Future<void> createGroup(
+    BuildContext context,
+    void Function(String groupid) onCreated,
+  ) async {
+    final name = await DialogUtils.showTextInputDialog(
+      context,
+      "新建分组",
+      "",
+      "分组名",
+      TextInputType.text,
+      null,
+      (value) => value.trim().isNotEmpty,
+    );
+    if (name == null || !context.mounted) {
+      return;
+    }
+    final remark = name.trim();
+    if (ServerManager.hasGroupByRemark(remark)) {
+      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
+      return;
+    }
+    final ok = ServerManager.addLocalCustomConfig(remark);
+    if (!ok) {
+      if (!context.mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "新建分组失败，分组名可能已存在");
+      return;
+    }
+    String? newGroupId;
+    for (final item in ServerManager.getConfig().items) {
+      if (item.remark == remark) {
+        newGroupId = item.groupid;
+        break;
+      }
+    }
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    if (newGroupId != null) {
+      onCreated(newGroupId);
+    }
+  }
+
+  @override
+  State<GroupPillsBar> createState() => _GroupPillsBarState();
+}
+
+class _GroupPillsBarState extends State<GroupPillsBar> {
+  List<String> _groupOrder = [];
+  Offset _groupTapPosition = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncGroupOrder();
+  }
+
+  @override
+  void didUpdateWidget(GroupPillsBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncGroupOrder();
+  }
+
+  void _syncGroupOrder() {
+    final ids = widget.groups
+        .where((g) => g.groupid != ServerManager.getCustomGroupId())
+        .map((e) => e.groupid)
+        .toList();
+    _groupOrder = [
+      ..._groupOrder.where(ids.contains),
+      ...ids.where((id) => !_groupOrder.contains(id)),
+    ];
+  }
+
+  String _groupRemark(String groupid) {
+    for (final group in widget.groups) {
+      if (group.groupid == groupid) {
+        final remark = group.remark.trim();
+        return remark.isEmpty ? groupid : remark;
+      }
+    }
+    return groupid;
+  }
+
+  int _groupCount(String groupid) {
+    for (final group in widget.groups) {
+      if (group.groupid == groupid) {
+        return group.servers.length;
+      }
+    }
+    return 0;
+  }
+
+  /// 分组胶囊拖动排序后：把胶囊顺序写回 ServerManager 的分组顺序并保存。
+  Future<void> _saveGroupOrder() async {
+    final items = ServerManager.getConfig().items;
+    final ordered = <ServerConfigGroupItem>[];
+    for (final id in _groupOrder) {
+      for (final item in items) {
+        if (item.groupid == id) {
+          ordered.add(item);
+          break;
+        }
+      }
+    }
+    for (final item in items) {
+      if (!_groupOrder.contains(item.groupid)) {
+        ordered.add(item);
+      }
+    }
+    if (ordered.length != items.length) {
+      return;
+    }
+    items
+      ..clear()
+      ..addAll(ordered);
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+  }
+
+  /// 右键点分组胶囊弹出菜单：改名 / 删除 / 新建分组。
+  /// 内置“自定义”分组不渲染胶囊，这里也不会收到它的右键。
+  Future<void> _showGroupMenu(String groupid) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(
+        _groupTapPosition.dx,
+        _groupTapPosition.dy,
+        1,
+        1,
+      ),
+      Offset.zero & overlay.size,
+    );
+    final isBuiltin = groupid == ServerManager.getCustomGroupId();
+    final result = await showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        const PopupMenuItem(value: "rename", child: Text("改名")),
+        if (!isBuiltin)
+          const PopupMenuItem(value: "delete", child: Text("删除")),
+        const PopupMenuItem(value: "create", child: Text("新建分组")),
+      ],
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    switch (result) {
+      case "rename":
+        await _renameGroup(groupid);
+        break;
+      case "delete":
+        await _deleteGroup(groupid);
+        break;
+      case "create":
+        await _createGroup();
+        break;
+    }
+  }
+
+  Future<void> _createGroup() async {
+    await GroupPillsBar.createGroup(context, widget.onSelectGroup);
+    widget.onGroupsChanged();
+  }
+
+  /// 分组改名：弹输入框填新名字，查重后保存并刷新胶囊和表格。
+  Future<void> _renameGroup(String groupid) async {
+    final group = ServerManager.getByGroupId(groupid);
+    if (group == null) {
+      return;
+    }
+    final name = await DialogUtils.showTextInputDialog(
+      context,
+      "分组改名",
+      group.remark,
+      "分组名",
+      TextInputType.text,
+      null,
+      (value) => value.trim().isNotEmpty,
+    );
+    if (name == null || !mounted) {
+      return;
+    }
+    final remark = name.trim();
+    if (remark == group.remark) {
+      return;
+    }
+    if (ServerManager.hasGroupByRemark(remark)) {
+      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
+      return;
+    }
+    group.remark = remark;
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+    widget.onGroupsChanged();
+  }
+
+  /// 删除分组：确认后调 ServerManager.removeGroup，删完切到“所有”。
+  Future<void> _deleteGroup(String groupid) async {
+    if (groupid == ServerManager.getCustomGroupId()) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(
+        context,
+        "不能删除内置分组「${_groupRemark(groupid)}」",
+      );
+      return;
+    }
+    final ok = await DialogUtils.showConfirmDialog(
+      context,
+      "确定删除分组「${_groupRemark(groupid)}」吗？该分组下的节点会一起删除。",
+    );
+    if (ok != true || !mounted) {
+      return;
+    }
+    final wasCurrent = groupid == widget.currentGroupId;
+    final deleted = await ServerManager.removeGroup(groupid, true);
+    if (!deleted) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "删除分组失败");
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _groupOrder.remove(groupid);
+    });
+    widget.onGroupsChanged();
+    if (wasCurrent) {
+      widget.onSelectGroup(ThemeDefine.kAllGroupsId);
+    }
+  }
+
+  Widget _pill(String label, String groupid, {bool isAll = false}) {
+    final selected = groupid == widget.currentGroupId;
+    final accent = ThemeDefine.accentColor(context);
+    // karing-v2：key 只给“所有”（它是 ReorderableListView 的直接子项，
+    // 必须有 key）；分组胶囊外面包了 ReorderableDelayedDragStartListener，
+    // key 在监听器上，这里不再重复设（重复 key 会报错）。
+    return InkWell(
+      key: isAll ? ValueKey("group-$groupid") : null,
+      onTap: () => widget.onSelectGroup(groupid),
+      onSecondaryTapDown: isAll
+          ? null
+          : (details) {
+              _groupTapPosition = details.globalPosition;
+            },
+      onSecondaryTap: isAll ? null : () => _showGroupMenu(groupid),
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 36),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? accent : ThemeDefine.webPanel(context),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? accent : ThemeDefine.webBorder(context),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: ThemeDefine.scaledFontSize(14),
+            fontWeight: ThemeDefine.kFontWeightBody,
+            color: selected
+                ? ThemeDefine.selectedTextColor(context)
+                : ThemeDefine.bodyTextColor(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 每帧对账一次：配置异步加载完重建时胶囊能跟上。
+    _syncGroupOrder();
+    return SizedBox(
+      height: 36,
+      child: Row(
+        children: [
+          Expanded(
+            child: ReorderableListView(
+              scrollDirection: Axis.horizontal,
+              buildDefaultDragHandles: false,
+              onReorderItem: (oldIndex, newIndex) {
+                // index 0 是“所有”，不可拖、不可被插到前面。
+                // 注意：onReorderItem 的 newIndex 框架已按“移走旧项”调过，
+                // 回调里直接 removeAt/insert，不要再减一（旧 onReorder
+                // 才需要手动减一）。
+                if (oldIndex == 0) {
+                  return;
+                }
+                final combined = <String>[
+                  ThemeDefine.kAllGroupsId,
+                  ..._groupOrder,
+                ];
+                if (newIndex == 0) {
+                  newIndex = 1;
+                }
+                final id = combined.removeAt(oldIndex);
+                combined.insert(newIndex, id);
+                setState(() {
+                  _groupOrder = combined.sublist(1);
+                });
+                // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
+                _saveGroupOrder();
+              },
+              children: [
+                _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
+                for (final groupid in _groupOrder)
+                  ReorderableDelayedDragStartListener(
+                    key: ValueKey("group-$groupid"),
+                    index: _groupOrder.indexOf(groupid) + 1,
+                    child: _pill(
+                      "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
+                      groupid,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: "新建分组",
+            child: InkWell(
+              onTap: _createGroup,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minWidth: 38,
+                  minHeight: 36,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: ThemeDefine.webBorder(context)),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  "+",
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(18),
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                    color: ThemeDefine.bodyTextColor(context),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// karing-v2：v2rayN 风格节点表格（仅显示方式改动，不改代理/路由/订阅逻辑）。
 ///
 /// 列：类型 / 别名 / 地址 / 端口 / 传输协议 / 分组 / 延迟。
@@ -2122,20 +2517,24 @@ class ServerTableCard extends StatefulWidget {
     return 8;
   }
 
-  /// karing-v2：延迟文字与颜色（列表/九宫格/首页状态栏共用）。
-  /// 低延迟绿、偏高黄（>=300ms）、失败/-1 红，选中行里延迟也不变色。
-  static (String, Color) latencyStyleOf(String latency) {
+  /// karing-v2：延迟文字与颜色（列表/九宫格/首页状态栏共用，网页版阈值与色值）。
+  /// <250ms 绿、250–600ms（含 600）黄、>600ms 与 -1 红；表格/卡片只显示
+  /// 数字不带单位（状态栏才加 ms）；选中行里延迟也不变色。
+  static (String, Color) latencyStyleOf(String latency, BuildContext context) {
     final value = int.tryParse(latency);
     if (latency.isEmpty) {
       return ("—", Colors.grey);
     }
     if (value == null || value < 0) {
-      return ("-1", Colors.red);
+      return ("-1", ThemeDefine.webLatBad(context));
     }
-    if (value >= 300) {
-      return ("$latency ms", Colors.amber[700]!);
+    if (value < 250) {
+      return (latency, ThemeDefine.webLatGood(context));
     }
-    return ("$latency ms", ThemeDefine.kColorGreenBright);
+    if (value <= 600) {
+      return (latency, ThemeDefine.webLatMid(context));
+    }
+    return (latency, ThemeDefine.webLatBad(context));
   }
 
   @override
@@ -2144,18 +2543,19 @@ class ServerTableCard extends StatefulWidget {
 
 // karing-v2：状态类公开，首页通过 GlobalKey 调测延迟（顶栏/状态栏按钮）。
 class ServerTableCardState extends State<ServerTableCard> {
+  // karing-v2：表格列宽默认值（网页版比例：类型 11% / 别名 24% / 地址 26% /
+  // 端口 9% / 传输协议 11% / 分组 8% / 延迟 11%，按 1100 宽折算）。
   static const List<(String, String, double)> _columns = [
-    ("type", "类型", 64),
-    ("alias", "别名", 150),
-    ("address", "地址", 210),
-    ("port", "端口", 64),
-    ("transport", "传输协议", 90),
-    ("group", "分组", 110),
-    ("latency", "延迟", 120),
+    ("type", "类型", 121),
+    ("alias", "别名", 264),
+    ("address", "地址", 286),
+    ("port", "端口", 99),
+    ("transport", "传输协议", 121),
+    ("group", "分组", 88),
+    ("latency", "延迟", 121),
   ];
 
   final Map<String, double> _widths = {};
-  List<String> _groupOrder = [];
   List<ProxyConfig> _orderedServers = [];
   String _testingTag = "";
   String _selectedTag = "";
@@ -2166,8 +2566,6 @@ class ServerTableCardState extends State<ServerTableCard> {
   // karing-v2：表格键盘快捷键（Ctrl+C 复制选中节点、Ctrl+V 粘贴节点），
   // 只在表格获得焦点时生效，不全局抢快捷键。
   final FocusNode _tableFocusNode = FocusNode();
-  // karing-v2：右键点分组胶囊时的屏幕坐标（分组右键菜单锚点）。
-  Offset _groupTapPosition = Offset.zero;
   // karing-v2：九宫格卡片宽度（默认 164，紧凑 120，宽松 198，自定义滑块 105–340）。
   double _gridCardWidth = ThemeDefine.kGridCardWidthDefault;
 
@@ -2213,7 +2611,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         if (decoded is Map) {
           decoded.forEach((key, value) {
             if (key is String && value is num && _widths.containsKey(key)) {
-              _widths[key] = value.toDouble().clamp(48.0, 420.0);
+              _widths[key] = value.toDouble().clamp(44.0, 420.0);
             }
           });
         }
@@ -2227,7 +2625,6 @@ class ServerTableCardState extends State<ServerTableCard> {
             ThemeDefine.kGridCardWidthMax,
           );
     } catch (_) {}
-    _groupOrder = widget.groups.map((e) => e.groupid).toList();
     _orderedServers = List.of(widget.servers);
     _selectedTag = widget.currentTag;
     ServerManager.onEventTestLatency(hashCode, (groupid, tag, start, finish) {
@@ -2262,21 +2659,33 @@ class ServerTableCardState extends State<ServerTableCard> {
   @override
   void didUpdateWidget(ServerTableCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldTags = oldWidget.servers.map((e) => e.tag).toSet();
-    final newTags = widget.servers.map((e) => e.tag).toSet();
-    if (oldTags.length != newTags.length ||
-        !oldTags.containsAll(newTags)) {
-      _orderedServers = List.of(widget.servers);
-    }
-    final oldGroups = oldWidget.groups.map((e) => e.groupid).toSet();
-    final newGroups = widget.groups.map((e) => e.groupid).toSet();
-    if (oldGroups.length != newGroups.length ||
-        !oldGroups.containsAll(newGroups)) {
-      _groupOrder = widget.groups.map((e) => e.groupid).toList();
-    }
+    _syncOrderedServers();
     if (_selectedTag.isEmpty) {
       _selectedTag = widget.currentTag;
     }
+  }
+
+  /// karing-v2：_orderedServers 与 widget.servers 对账（根治 didUpdateWidget
+  /// 同对象比较失效的问题：widget.servers 与 ServerManager 的分组列表是
+  /// 同一个被原地改过的对象，集合比较恒相等，_groupOrder 因此一直是空、
+  /// 分组胶囊一个都不显示）。只按 tag 集合对账：保留已有顺序、追加新增、
+  /// 去掉已删，拖动排序的顺序不受影响。build() 里每帧也调一次兜底。
+  void _syncOrderedServers() {
+    final newTags = widget.servers.map((e) => e.tag).toSet();
+    final oldTags = _orderedServers.map((e) => e.tag).toSet();
+    if (newTags.length == oldTags.length &&
+        newTags.containsAll(oldTags)) {
+      return;
+    }
+    final byTag = <String, ProxyConfig>{
+      for (final s in widget.servers) s.tag: s,
+    };
+    _orderedServers = [
+      ..._orderedServers
+          .where((s) => byTag.containsKey(s.tag))
+          .map((s) => byTag[s.tag]!),
+      ...widget.servers.where((s) => !oldTags.contains(s.tag)),
+    ];
   }
 
   void _saveWidths() {
@@ -2291,7 +2700,8 @@ class ServerTableCardState extends State<ServerTableCard> {
   String _groupRemark(String groupid) {
     for (final group in widget.groups) {
       if (group.groupid == groupid) {
-        return group.remark;
+        final remark = group.remark.trim();
+        return remark.isEmpty ? groupid : remark;
       }
     }
     return groupid;
@@ -3302,193 +3712,6 @@ class ServerTableCardState extends State<ServerTableCard> {
     await DialogUtils.showAlertDialog(context, reason);
   }
 
-  /// 新建分组：弹输入框填分组名，建一个空的新分组并切过去显示。
-  /// 复用 ServerManager.addLocalCustomConfig（新建本地分组的现成 API）。
-  Future<void> _createGroup() async {
-    final name = await DialogUtils.showTextInputDialog(
-      context,
-      "新建分组",
-      "",
-      "分组名",
-      TextInputType.text,
-      null,
-      (value) => value.trim().isNotEmpty,
-    );
-    if (name == null || !mounted) {
-      return;
-    }
-    final remark = name.trim();
-    if (ServerManager.hasGroupByRemark(remark)) {
-      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
-      return;
-    }
-    final ok = ServerManager.addLocalCustomConfig(remark);
-    if (!ok) {
-      if (!mounted) {
-        return;
-      }
-      await DialogUtils.showAlertDialog(context, "新建分组失败，分组名可能已存在");
-      return;
-    }
-    String? newGroupId;
-    for (final item in ServerManager.getConfig().items) {
-      if (item.remark == remark) {
-        newGroupId = item.groupid;
-        break;
-      }
-    }
-    ServerManager.setDirty(true);
-    await ServerManager.saveServerConfig();
-    if (!mounted) {
-      return;
-    }
-    if (newGroupId != null) {
-      widget.onSelectGroup(newGroupId);
-    }
-  }
-
-  /// 右键点分组胶囊弹出菜单：改名 / 删除 / 新建分组。
-  /// 内置“自定义”分组不显示删除（ServerManager.removeGroup 本来也拒删它）。
-  Future<void> _showGroupMenu(String groupid) async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
-    final position = RelativeRect.fromRect(
-      Rect.fromLTWH(
-        _groupTapPosition.dx,
-        _groupTapPosition.dy,
-        1,
-        1,
-      ),
-      Offset.zero & overlay.size,
-    );
-    final isBuiltin = groupid == ServerManager.getCustomGroupId();
-    final result = await showMenu<String>(
-      context: context,
-      position: position,
-      items: [
-        const PopupMenuItem(value: "rename", child: Text("改名")),
-        if (!isBuiltin)
-          const PopupMenuItem(value: "delete", child: Text("删除")),
-        const PopupMenuItem(value: "create", child: Text("新建分组")),
-      ],
-    );
-    if (!mounted || result == null) {
-      return;
-    }
-    switch (result) {
-      case "rename":
-        await _renameGroup(groupid);
-        break;
-      case "delete":
-        await _deleteGroup(groupid);
-        break;
-      case "create":
-        await _createGroup();
-        break;
-    }
-  }
-
-  /// 分组改名：弹输入框填新名字，查重后保存并刷新胶囊和表格。
-  Future<void> _renameGroup(String groupid) async {
-    final group = ServerManager.getByGroupId(groupid);
-    if (group == null) {
-      return;
-    }
-    final name = await DialogUtils.showTextInputDialog(
-      context,
-      "分组改名",
-      group.remark,
-      "分组名",
-      TextInputType.text,
-      null,
-      (value) => value.trim().isNotEmpty,
-    );
-    if (name == null || !mounted) {
-      return;
-    }
-    final remark = name.trim();
-    if (remark == group.remark) {
-      return;
-    }
-    if (ServerManager.hasGroupByRemark(remark)) {
-      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
-      return;
-    }
-    group.remark = remark;
-    ServerManager.setDirty(true);
-    await ServerManager.saveServerConfig();
-    if (!mounted) {
-      return;
-    }
-    setState(() {});
-  }
-
-  /// 删除分组：确认后调 ServerManager.removeGroup，删完切到第一个剩余分组。
-  Future<void> _deleteGroup(String groupid) async {
-    if (groupid == ServerManager.getCustomGroupId()) {
-      if (!mounted) {
-        return;
-      }
-      await DialogUtils.showAlertDialog(
-        context,
-        "不能删除内置分组「${_groupRemark(groupid)}」",
-      );
-      return;
-    }
-    final ok = await DialogUtils.showConfirmDialog(
-      context,
-      "确定删除分组「${_groupRemark(groupid)}」吗？该分组下的节点会一起删除。",
-    );
-    if (ok != true || !mounted) {
-      return;
-    }
-    final wasCurrent = groupid == widget.currentGroupId;
-    final deleted = await ServerManager.removeGroup(groupid, true);
-    if (!deleted) {
-      if (!mounted) {
-        return;
-      }
-      await DialogUtils.showAlertDialog(context, "删除分组失败");
-      return;
-    }
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _groupOrder.remove(groupid);
-    });
-    if (wasCurrent) {
-      widget.onSelectGroup(_groupOrder.isNotEmpty ? _groupOrder.first : "");
-    }
-  }
-
-  /// 分组胶囊拖动排序后：把胶囊顺序写回 ServerManager 的分组顺序并保存。
-  Future<void> _saveGroupOrder() async {
-    final items = ServerManager.getConfig().items;
-    final ordered = <ServerConfigGroupItem>[];
-    for (final id in _groupOrder) {
-      for (final item in items) {
-        if (item.groupid == id) {
-          ordered.add(item);
-          break;
-        }
-      }
-    }
-    for (final item in items) {
-      if (!_groupOrder.contains(item.groupid)) {
-        ordered.add(item);
-      }
-    }
-    if (ordered.length != items.length) {
-      return;
-    }
-    items
-      ..clear()
-      ..addAll(ordered);
-    ServerManager.setDirty(true);
-    await ServerManager.saveServerConfig();
-  }
-
   /// 节点拖动排序后：把新顺序写回当前分组的 servers 列表并保存。
   Future<void> _saveServerOrder() async {
     final group = ServerManager.getByGroupId(widget.currentGroupId);
@@ -3509,22 +3732,29 @@ class ServerTableCardState extends State<ServerTableCard> {
     await ServerManager.saveServerConfig();
   }
 
+  /// karing-v2：表头单元格（网页版：13px 黑色粗体、padding 9px 10px、
+  /// 右侧 10px 宽的拖动列宽手柄，最小列宽 44px）。
   Widget _headerCell(String key, String label, {bool isLast = false}) {
-    final theme = Theme.of(context);
     final width = _widths[key] ?? 100;
     return SizedBox(
       width: width,
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: ThemeConfig.kFontWeightTitle,
-                color: theme.colorScheme.onSurface.withAlpha(200),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 9,
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: ThemeDefine.scaledFontSize(13),
+                  fontWeight: ThemeDefine.kFontWeightBody,
+                  color: ThemeDefine.bodyTextColor(context),
+                ),
               ),
             ),
           ),
@@ -3535,7 +3765,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 onHorizontalDragUpdate: (details) {
                   setState(() {
                     _widths[key] = (_widths[key]! + details.delta.dx).clamp(
-                      48.0,
+                      44.0,
                       420.0,
                     );
                   });
@@ -3549,7 +3779,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                   child: Container(
                     width: 1,
                     height: 18,
-                    color: theme.dividerColor,
+                    color: ThemeDefine.webBorder(context),
                   ),
                 ),
               ),
@@ -3561,36 +3791,94 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Widget _cell(String key, Widget child, {bool isLast = false}) {
-    final theme = Theme.of(context);
     return Container(
       width: _widths[key],
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      // karing-v2：单元格 padding 8px 10px（网页版）。
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: isLast
           ? null
           : BoxDecoration(
               border: Border(
-                right: BorderSide(color: theme.dividerColor),
+                right: BorderSide(color: ThemeDefine.webBorder(context)),
               ),
             ),
       child: child,
     );
   }
 
+  /// karing-v2：表格正文（网页版 14px；用户要求黑色粗体，
+  /// 浅色纯黑、深色纯白；字号跟设置里的字体大小倍率走）。
   Widget _cellText(String text, {Color? color}) {
     return Text(
       text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 13, color: color),
+      style: TextStyle(
+        fontSize: ThemeDefine.scaledFontSize(14),
+        fontWeight: ThemeDefine.kFontWeightBody,
+        color: color ?? ThemeDefine.bodyTextColor(context),
+      ),
+    );
+  }
+
+  /// karing-v2：地址/别名列（网页版：等宽字体 13px）。
+  Widget _cellTextMono(String text, {Color? color}) {
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: ThemeDefine.scaledFontSize(13),
+        fontWeight: ThemeDefine.kFontWeightBody,
+        color: color ?? ThemeDefine.bodyTextColor(context),
+        fontFamily: "Cascadia Mono",
+        fontFamilyFallback: const ["Consolas", "SF Mono", "monospace"],
+      ),
+    );
+  }
+
+  /// karing-v2：协议类型标签（网页版 .proto-tag：11px/600、浅绿底小圆角，
+  /// 选中行里也不变色）。
+  Widget _protoTag(String type) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: ThemeDefine.webProtoBg(context),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Text(
+        type.toLowerCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: ThemeDefine.scaledFontSize(11),
+          fontWeight: ThemeDefine.kFontWeightSecondary,
+          color: ThemeDefine.webProtoText(context),
+        ),
+      ),
     );
   }
 
   Widget _latencyCell(ProxyConfig server) {
-    final (text, color) = ServerTableCard.latencyStyleOf(server.latency);
+    final (text, color) = ServerTableCard.latencyStyleOf(
+      server.latency,
+      context,
+    );
     final isTesting = _testingTag == server.tag;
     return Row(
       children: [
-        Expanded(child: _cellText(text, color: color)),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: ThemeDefine.scaledFontSize(14),
+              fontWeight: ThemeDefine.kFontWeightBody,
+              color: color,
+            ),
+          ),
+        ),
         SizedBox(
           width: 28,
           height: 28,
@@ -3613,24 +3901,21 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   /// KA-V2：别名格——国旗 + 别名（网页版效果图：别名列前有国旗图，
-  /// 认不到地区显示地球图标）。
+  /// 认不到地区显示地球图标；别名等宽 13px）。
+  /// 国旗按“关键词 → IP 归属 → 域名兜底 → 地球”识别（ServerFlag）。
   Widget _aliasCell(ProxyConfig server, Color? textColor) {
-    final code = RegionFlagUtils.detectCountryCode(
-      tag: server.tag,
-      server: server.server,
-      outletRegion: server.outletregion,
-    );
     return Row(
       children: [
-        RegionFlagUtils.buildFlag(
-          countryCode: code,
+        ServerFlag(
+          tag: server.tag,
+          server: server.server,
+          outletRegion: server.outletregion,
           height: RegionFlagUtils.kListFlagHeight,
           fallbackColor:
-              textColor ??
-              Theme.of(context).colorScheme.onSurface.withAlpha(180),
+              textColor ?? ThemeDefine.bodyTextColor(context),
         ),
         const SizedBox(width: 4),
-        Expanded(child: _cellText(server.tag, color: textColor)),
+        Expanded(child: _cellTextMono(server.tag, color: textColor)),
       ],
     );
   }
@@ -3646,22 +3931,27 @@ class ServerTableCardState extends State<ServerTableCard> {
     return RegionFlagUtils.kGridFlagHeight;
   }
 
-  Widget _row(ProxyConfig server) {
-    final theme = Theme.of(context);
-    // karing-v2：选中行实心主题色底（网页版效果图）；浅色下深字、深色下白字，
-    // 延迟数字保持绿/黄/红不变色。
+  /// karing-v2：行背景（选中行实心主题色底，非选中行隔行斑马纹）。
+  Color _rowBg(ProxyConfig server, bool isAlt) {
+    if (server.tag == widget.currentTag) {
+      return ThemeDefine.accentColor(context);
+    }
+    return isAlt ? ThemeDefine.webRowAlt(context) : Colors.transparent;
+  }
+
+  Widget _row(ProxyConfig server, bool isAlt) {
+    // karing-v2：选中行实心主题色底（网页版效果图），文字黑色粗体
+    // （浅色纯黑、深色纯白）；延迟数字保持绿/黄/红不变色。
     final selected = server.tag == widget.currentTag;
-    final accent = ThemeDefine.accentColor(context);
-    final Color? textColor = selected
-        ? (theme.brightness == Brightness.light
-              ? theme.colorScheme.onSurface
-              : Colors.white)
-        : null;
+    final Color textColor = selected
+        ? ThemeDefine.selectedTextColor(context)
+        : ThemeDefine.bodyTextColor(context);
     return Builder(
       builder: (rowContext) {
         return Material(
-          color: selected ? accent : Colors.transparent,
+          color: _rowBg(server, isAlt),
           child: InkWell(
+            hoverColor: ThemeDefine.webRowHover(context),
             onTap: () {
               // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
               _tableFocusNode.requestFocus();
@@ -3683,14 +3973,23 @@ class ServerTableCardState extends State<ServerTableCard> {
               height: 40,
               decoration: BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: theme.dividerColor),
+                  bottom: BorderSide(color: ThemeDefine.webBorder(context)),
                 ),
               ),
               child: Row(
                 children: [
-                  _cell('type', _cellText(server.getShowType(), color: textColor)),
+                  _cell(
+                    'type',
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: _protoTag(server.getShowType()),
+                    ),
+                  ),
                   _cell('alias', _aliasCell(server, textColor)),
-                  _cell('address', _cellText(server.server, color: textColor)),
+                  _cell(
+                    'address',
+                    _cellTextMono(server.server, color: textColor),
+                  ),
                   _cell(
                     'port',
                     _cellText(server.serverport.toString(), color: textColor),
@@ -3713,55 +4012,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  Widget _groupPill(String groupid) {
-    final theme = Theme.of(context);
-    final selected = groupid == widget.currentGroupId;
-    // karing-v2：点分组胶囊直接切换表格显示的分组（只改显示，不改当前节点/订阅）。
-    // 右键点胶囊弹出改名/删除/新建分组菜单。选中胶囊实心主题色底。
-    return InkWell(
-      onTap: () {
-        _tableFocusNode.requestFocus();
-        widget.onSelectGroup(groupid);
-      },
-      onSecondaryTapDown: (details) {
-        _groupTapPosition = details.globalPosition;
-      },
-      onSecondaryTap: () => _showGroupMenu(groupid),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-      key: ValueKey(groupid),
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: selected
-            ? ThemeDefine.accentColor(context)
-            : theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.dividerColor),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.drag_indicator, size: 14),
-          const SizedBox(width: 4),
-          Text(
-            _groupRemark(groupid),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              color: selected ? Colors.white : null,
-            ),
-          ),
-        ],
-      ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // karing-v2：每帧对账一次（见 _syncOrderedServers），配置异步加载完
+    // 首页重建时表格数据能跟上，不依赖 didUpdateWidget 的对象比较。
+    _syncOrderedServers();
     // karing-v2：表格键盘快捷键——Ctrl+C 复制选中节点、Ctrl+V 粘贴节点。
     // CallbackShortcuts + Focus 包住表格，焦点在表格内才生效，不全局抢快捷键。
     return CallbackShortcuts(
@@ -3786,7 +4041,8 @@ class ServerTableCardState extends State<ServerTableCard> {
             final compactHeader = availableWidth < 480;
             return Container(
               decoration: BoxDecoration(
-                border: Border.all(color: theme.dividerColor),
+                color: ThemeDefine.webPanel(context),
+                border: Border.all(color: ThemeDefine.webBorder(context)),
                 borderRadius: BorderRadius.circular(8),
               ),
               padding: const EdgeInsets.all(8),
@@ -3795,11 +4051,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 children: [
                   _buildHeader(compactHeader),
                   const SizedBox(height: 8),
-                  // karing-v2：首页显示开关——分流分组（分组胶囊行）。
-                  if (SettingManager.getConfig().ui.showDiversionGroup) ...[
-                    _buildGroupRow(),
-                    const SizedBox(height: 8),
-                  ],
+                  // karing-v2：分组胶囊已移到首页顶栏（网页版布局），这里不再渲染。
                   if (widget.isGridView) ...[
                     _buildGridBar(),
                     const SizedBox(height: 8),
@@ -3815,23 +4067,25 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：表头——节点数 + 粘贴节点 + 新建分组。
-  /// 测延迟按钮已移到首页顶栏（网页版效果图），这里只留进行中的转圈。
+  /// karing-v2：表头——粘贴节点 + 新建分组（右对齐，网页版绿按钮样式）。
+  /// 网页版没有“节点 共 N 个”文字，已删掉；测延迟按钮在首页顶栏，
+  /// 这里只留进行中的转圈。
   Widget _buildHeader(bool compact) {
+    final accent = ThemeDefine.accentColor(context);
+    final btnTextStyle = TextStyle(
+      fontSize: ThemeDefine.scaledFontSize(14),
+      fontWeight: ThemeDefine.kFontWeightBody,
+      color: ThemeDefine.selectedTextColor(context),
+    );
+    final btnStyle = TextButton.styleFrom(
+      backgroundColor: accent,
+      foregroundColor: ThemeDefine.selectedTextColor(context),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      minimumSize: const Size(0, 36),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+    );
     return Row(
       children: [
-        const Text(
-          "节点",
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: ThemeConfig.kFontWeightTitle,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          "共 ${_orderedServers.length} 个",
-          style: const TextStyle(fontSize: 13, color: Colors.grey),
-        ),
         const Spacer(),
         if (_testingAll) ...[
           const SizedBox(
@@ -3853,84 +4107,39 @@ class ServerTableCardState extends State<ServerTableCard> {
             message: "新建分组",
             child: IconButton(
               icon: const Icon(Icons.create_new_folder, size: 18),
-              onPressed: _createGroup,
+              onPressed: _onCreateGroupPressed,
             ),
           ),
         ] else ...[
           TextButton.icon(
+            style: btnStyle,
             icon: const Icon(Icons.content_paste, size: 16),
-            label: const Text("粘贴节点"),
+            label: Text("粘贴节点", style: btnTextStyle),
             onPressed: _pasteServers,
           ),
           const SizedBox(width: 4),
           TextButton.icon(
+            style: btnStyle,
             icon: const Icon(Icons.create_new_folder, size: 16),
-            label: const Text("新建分组"),
-            onPressed: _createGroup,
+            label: Text("新建分组", style: btnTextStyle),
+            onPressed: _onCreateGroupPressed,
           ),
         ],
       ],
     );
   }
 
-  /// karing-v2：分组胶囊行（可点切换、拖动排序、右键菜单），末尾 + 新建分组。
-  Widget _buildGroupRow() {
-    final theme = Theme.of(context);
-    return SizedBox(
-      height: 34,
-      child: Row(
-        children: [
-          Expanded(
-            child: ReorderableListView(
-              scrollDirection: Axis.horizontal,
-              buildDefaultDragHandles: false,
-              onReorderItem: (oldIndex, newIndex) {
-                setState(() {
-                  final id = _groupOrder.removeAt(oldIndex);
-                  _groupOrder.insert(newIndex, id);
-                });
-                // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
-                _saveGroupOrder();
-              },
-              children: [
-                for (final groupid in _groupOrder)
-                  ReorderableDelayedDragStartListener(
-                    key: ValueKey("group-$groupid"),
-                    index: _groupOrder.indexOf(groupid),
-                    child: _groupPill(groupid),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-          Tooltip(
-            message: "新建分组",
-            child: InkWell(
-              onTap: _createGroup,
-              borderRadius: BorderRadius.circular(16),
-              child: Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: theme.dividerColor),
-                ),
-                child: const Icon(Icons.add, size: 18),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  void _onCreateGroupPressed() {
+    GroupPillsBar.createGroup(context, widget.onSelectGroup);
   }
 
   /// karing-v2：列表视图——表头 + 节点行（拖动排序）。窄屏时整体横向可滑。
   Widget _buildTable(bool narrowTable, double tableWidth) {
-    final theme = Theme.of(context);
     final header = Container(
       decoration: BoxDecoration(
+        color: ThemeDefine.webThead(context),
         border: Border(
-          bottom: BorderSide(color: theme.dividerColor),
+          bottom: BorderSide(color: ThemeDefine.webBorder(context)),
         ),
       ),
       child: Row(
@@ -3960,8 +4169,12 @@ class ServerTableCardState extends State<ServerTableCard> {
       },
       itemBuilder: (context, index) {
         final server = _orderedServers[index];
+        final isAlt = index.isOdd;
         return Container(
           key: ValueKey(server.tag),
+          // karing-v2：行底色（含拖动把手区域）与 _row 里一致，
+          // 否则斑马纹/选中色在 24px 把手处断开。
+          color: _rowBg(server, isAlt),
           child: Row(
             children: [
               ReorderableDelayedDragStartListener(
@@ -3971,7 +4184,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                   size: 16,
                 ),
               ),
-              Expanded(child: _row(server)),
+              Expanded(child: _row(server, isAlt)),
             ],
           ),
         );
@@ -3998,6 +4211,16 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// karing-v2：九宫格显示方式栏——紧凑 120 / 宽松 198 / 自定义（滑块 105–340）。
   Widget _buildGridBar() {
     final accent = ThemeDefine.accentColor(context);
+    final barTextStyle = TextStyle(
+      fontSize: ThemeDefine.scaledFontSize(12),
+      fontWeight: ThemeDefine.kFontWeightBody,
+      color: ThemeDefine.bodyTextColor(context),
+    );
+    final barActiveTextStyle = TextStyle(
+      fontSize: ThemeDefine.scaledFontSize(12),
+      fontWeight: ThemeDefine.kFontWeightBody,
+      color: ThemeDefine.selectedTextColor(context),
+    );
     Widget sizeButton(String label, double width) {
       final active = _gridCardWidth == width;
       return SizedBox(
@@ -4006,7 +4229,9 @@ class ServerTableCardState extends State<ServerTableCard> {
           style: TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             backgroundColor: active ? accent : null,
-            foregroundColor: active ? Colors.white : null,
+            foregroundColor: active
+                ? ThemeDefine.selectedTextColor(context)
+                : null,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -4017,7 +4242,10 @@ class ServerTableCardState extends State<ServerTableCard> {
             });
             _saveGridCardWidth();
           },
-          child: Text(label, style: const TextStyle(fontSize: 12)),
+          child: Text(
+            label,
+            style: active ? barActiveTextStyle : barTextStyle,
+          ),
         ),
       );
     }
@@ -4043,10 +4271,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             ),
             child: Text(
               "自定义",
-              style: TextStyle(
-                fontSize: 12,
-                color: customActive ? Colors.white : null,
-              ),
+              style: customActive ? barActiveTextStyle : barTextStyle,
             ),
           ),
           const SizedBox(width: 8),
@@ -4066,7 +4291,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           ),
           Text(
             "${_gridCardWidth.round()}",
-            style: const TextStyle(fontSize: 12),
+            style: barTextStyle,
           ),
         ],
       ),
@@ -4092,18 +4317,16 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// karing-v2：九宫格卡片——旗帜+别名 / 类型标签+IP 同行底部对齐 / 延迟+测延迟。
   /// 没有地区旗帜资源时显示地球图标（网页版同款 fallback）。
   Widget _gridCard(ProxyConfig server) {
-    final theme = Theme.of(context);
     final selected = server.tag == widget.currentTag;
     final accent = ThemeDefine.accentColor(context);
     final (latencyText, latencyColor) =
-        ServerTableCard.latencyStyleOf(server.latency);
+        ServerTableCard.latencyStyleOf(server.latency, context);
     final isTesting = _testingTag == server.tag;
-    final isLight = theme.brightness == Brightness.light;
-    final Color? textColor = selected
-        ? (isLight ? theme.colorScheme.onSurface : Colors.white)
-        : null;
+    final Color textColor = selected
+        ? ThemeDefine.selectedTextColor(context)
+        : ThemeDefine.bodyTextColor(context);
     return Material(
-      color: selected ? accent : theme.colorScheme.surfaceContainerLow,
+      color: selected ? accent : ThemeDefine.webPanel(context),
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
@@ -4125,7 +4348,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
           decoration: BoxDecoration(
-            border: Border.all(color: theme.dividerColor),
+            border: Border.all(color: ThemeDefine.webBorderSoft(context)),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
@@ -4135,17 +4358,13 @@ class ServerTableCardState extends State<ServerTableCard> {
               Row(
                 children: [
                   // KA-V2：九宫格国旗（网页版效果图：卡片顶部国旗+节点名，
-                  // 认不到地区显示地球图标）。
-                  RegionFlagUtils.buildFlag(
-                    countryCode: RegionFlagUtils.detectCountryCode(
-                      tag: server.tag,
-                      server: server.server,
-                      outletRegion: server.outletregion,
-                    ),
+                  // 认不到地区显示地球图标；按“关键词 → IP 归属 → 域名兜底”识别）。
+                  ServerFlag(
+                    tag: server.tag,
+                    server: server.server,
+                    outletRegion: server.outletregion,
                     height: _gridFlagHeight,
-                    fallbackColor:
-                        textColor ??
-                        theme.colorScheme.onSurface.withAlpha(180),
+                    fallbackColor: textColor,
                   ),
                   const SizedBox(width: 4),
                   Expanded(
@@ -4154,8 +4373,8 @@ class ServerTableCardState extends State<ServerTableCard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: ThemeConfig.kFontWeightTitle,
+                        fontSize: ThemeDefine.scaledFontSize(13),
+                        fontWeight: ThemeDefine.kFontWeightBody,
                         color: textColor,
                       ),
                     ),
@@ -4171,16 +4390,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                       vertical: 1,
                     ),
                     decoration: BoxDecoration(
-                      color: selected
-                          ? Colors.white.withAlpha(36)
-                          : accent.withAlpha(28),
+                      color: ThemeDefine.webProtoBg(context),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      server.getShowType(),
+                      server.getShowType().toLowerCase(),
                       style: TextStyle(
-                        fontSize: 11,
-                        color: selected ? Colors.white : accent,
+                        fontSize: ThemeDefine.scaledFontSize(11),
+                        fontWeight: ThemeDefine.kFontWeightSecondary,
+                        color: ThemeDefine.webProtoText(context),
                       ),
                     ),
                   ),
@@ -4190,7 +4408,17 @@ class ServerTableCardState extends State<ServerTableCard> {
                       server.server,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: textColor),
+                      style: TextStyle(
+                        fontSize: ThemeDefine.scaledFontSize(11),
+                        fontWeight: ThemeDefine.kFontWeightSecondary,
+                        color: textColor,
+                        fontFamily: "Cascadia Mono",
+                        fontFamilyFallback: const [
+                          "Consolas",
+                          "SF Mono",
+                          "monospace",
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -4200,8 +4428,8 @@ class ServerTableCardState extends State<ServerTableCard> {
                   Text(
                     latencyText,
                     style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: ThemeConfig.kFontWeightTitle,
+                      fontSize: ThemeDefine.scaledFontSize(14),
+                      fontWeight: ThemeDefine.kFontWeightBody,
                       color: latencyColor,
                     ),
                   ),

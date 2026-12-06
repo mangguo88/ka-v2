@@ -2379,14 +2379,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     // karing-v2：节点表格数据（当前显示的分组），只读现有 ServerManager 数据。
-    // _tableGroupId 为空时跟随当前节点所在分组；点分组胶囊后固定显示该分组。
+    // _tableGroupId 为空时跟随当前节点所在分组；点分组胶囊后固定显示该分组；
+    // 选“所有”时显示全部节点的合并列表。
     final tableGroupId = _tableGroupId.isEmpty ? groupid : _tableGroupId;
     final tableGroups = ServerManager.getConfig().items;
     List<ProxyConfig> tableServers = [];
-    for (final item in tableGroups) {
-      if (item.groupid == tableGroupId) {
-        tableServers = item.servers;
-        break;
+    if (tableGroupId == ThemeDefine.kAllGroupsId) {
+      for (final item in tableGroups) {
+        tableServers.addAll(item.servers);
+      }
+    } else {
+      for (final item in tableGroups) {
+        if (item.groupid == tableGroupId) {
+          tableServers = item.servers;
+          break;
+        }
       }
     }
 
@@ -2396,6 +2403,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       canRequestFocus: false,
       skipTraversal: true,
       child: Scaffold(
+        // karing-v2：无壁纸时页面底色用网页版浅色 #f3f8f4 / 深色 #17171a。
+        backgroundColor: decoration == null
+            ? ThemeDefine.webBg(context)
+            : null,
         appBar: PreferredSize(
           preferredSize: Size.zero,
           child: AppBar(
@@ -2474,139 +2485,201 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   /// karing-v2：v2rayN 风格顶栏（网页版效果图）。
-  /// 窄屏时自动换行（品牌一行、开关一行、模式下拉一行，与效果图一致）。
+  /// 宽屏一行：品牌 → 分组胶囊 → 视图切换 → 测全部延迟 → 测当前分组延迟 →
+  /// 代理/TUN 开关 → 代理模式下拉 → 深色切换 → 右侧栏按钮 → 设置齿轮；
+  /// 窄屏自动换行（胶囊占满一行）。
   Widget _buildTopBar(bool hasSettingBadge) {
     final theme = Theme.of(context);
     final windowSize = MediaQuery.of(context).size;
     final connected = _state == FlutterVpnServiceState.connected;
     final isDark = theme.brightness == Brightness.dark;
     final mode = proxyModeFromSetting();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
-          const Text(
-            "KA-V2",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+    final tableGroups = ServerManager.getConfig().items;
+    final tableGroupId = _tableGroupId.isEmpty
+        ? getCurrentGroupId()
+        : _tableGroupId;
+    // karing-v2：顶栏后半段控件（视图切换起），宽/窄屏共用同一份。
+    List<Widget> buildControls() {
+      return [
+        _topIconButton(
+          icon: _isGridView ? Icons.view_list : Icons.grid_view,
+          tooltip: _isGridView ? "列表视图" : "九宫格视图",
+          onPressed: _toggleViewMode,
+        ),
+        _topIconButton(
+          icon: Icons.bolt,
+          tooltip: "测试全部延迟",
+          onPressed: _tableTesting
+              ? null
+              : () => _tableKey.currentState?.testAll(),
+        ),
+        _topIconButton(
+          icon: Icons.speed,
+          tooltip: "测当前分组延迟",
+          onPressed: _tableTesting
+              ? null
+              : () => _tableKey.currentState?.testCurrentGroup(),
+        ),
+        _TopBarSwitch(
+          label: "代理",
+          getValue: VPNService.getSystemProxyEnable,
+          onChanged: _onSystemProxyToggle,
+          pollOnWindows: true,
+          onLabelTap: onSystemProxyPressed,
+        ),
+        _TopBarSwitch(
+          label: "TUN",
+          getValue: VPNService.getTunMode,
+          onChanged: _onTunToggle,
+        ),
+        DropdownButton<Mode>(
+          value: mode,
+          underline: const SizedBox.shrink(),
+          style: TextStyle(
+            fontSize: ThemeDefine.scaledFontSize(14),
+            fontWeight: ThemeDefine.kFontWeightBody,
+            color: ThemeDefine.bodyTextColor(context),
           ),
-          const SizedBox(width: 6),
+          items: const [
+            DropdownMenuItem(
+              value: Mode.global,
+              child: Text("全局代理"),
+            ),
+            DropdownMenuItem(
+              value: Mode.bypass,
+              child: Text("绕过大陆"),
+            ),
+            DropdownMenuItem(
+              value: Mode.rule,
+              child: Text("规则模式"),
+            ),
+            DropdownMenuItem(
+              value: Mode.direct,
+              child: Text("直连"),
+            ),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              _setOutboundMode(value);
+            }
+          },
+        ),
+        _topIconButton(
+          icon: isDark ? Icons.light_mode : Icons.dark_mode,
+          tooltip: isDark ? "浅色模式" : "深色模式",
+          onPressed: _toggleTheme,
+        ),
+        if (windowSize.width >= 900)
           _topIconButton(
-            icon: _isGridView ? Icons.view_list : Icons.grid_view,
-            tooltip: _isGridView ? "列表视图" : "九宫格视图",
-            onPressed: _toggleViewMode,
-          ),
-          _topIconButton(
-            icon: Icons.bolt,
-            tooltip: "测试全部延迟",
-            onPressed: _tableTesting
-                ? null
-                : () => _tableKey.currentState?.testAll(),
-          ),
-          _topIconButton(
-            icon: Icons.speed,
-            tooltip: "测当前分组延迟",
-            onPressed: _tableTesting
-                ? null
-                : () => _tableKey.currentState?.testCurrentGroup(),
-          ),
-          _TopBarSwitch(
-            label: "代理",
-            getValue: VPNService.getSystemProxyEnable,
-            onChanged: _onSystemProxyToggle,
-            pollOnWindows: true,
-            onLabelTap: onSystemProxyPressed,
-          ),
-          _TopBarSwitch(
-            label: "TUN",
-            getValue: VPNService.getTunMode,
-            onChanged: _onTunToggle,
-          ),
-          DropdownButton<Mode>(
-            value: mode,
-            underline: const SizedBox.shrink(),
-            style: const TextStyle(fontSize: 13),
-            items: const [
-              DropdownMenuItem(
-                value: Mode.global,
-                child: Text("全局代理", style: TextStyle(fontSize: 13)),
-              ),
-              DropdownMenuItem(
-                value: Mode.bypass,
-                child: Text("绕过大陆", style: TextStyle(fontSize: 13)),
-              ),
-              DropdownMenuItem(
-                value: Mode.rule,
-                child: Text("规则模式", style: TextStyle(fontSize: 13)),
-              ),
-              DropdownMenuItem(
-                value: Mode.direct,
-                child: Text("直连", style: TextStyle(fontSize: 13)),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                _setOutboundMode(value);
-              }
+            icon: _showRightPanel ? Icons.info : Icons.info_outline,
+            tooltip: "右侧栏",
+            onPressed: () {
+              setState(() {
+                _showRightPanel = !_showRightPanel;
+              });
             },
           ),
-          _topIconButton(
-            icon: isDark ? Icons.light_mode : Icons.dark_mode,
-            tooltip: isDark ? "浅色模式" : "深色模式",
-            onPressed: _toggleTheme,
-          ),
-          if (windowSize.width >= 900)
-            _topIconButton(
-              icon: _showRightPanel ? Icons.info : Icons.info_outline,
-              tooltip: "右侧栏",
-              onPressed: () {
-                setState(() {
-                  _showRightPanel = !_showRightPanel;
-                });
-              },
-            ),
-          Tooltip(
-            message: "设置",
-            child: InkWell(
-              onTap: onTapSetting,
-              borderRadius: BorderRadius.circular(18),
-              child: Stack(
-                children: [
-                  const SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: Icon(Icons.settings_outlined, size: 22),
-                  ),
-                  if (hasSettingBadge)
-                    Positioned(
-                      left: 8,
-                      top: 4,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Colors.red,
-                          shape: BoxShape.circle,
-                        ),
+        Tooltip(
+          message: "设置",
+          child: InkWell(
+            onTap: onTapSetting,
+            borderRadius: BorderRadius.circular(14),
+            child: Stack(
+              children: [
+                SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Icon(Icons.settings_outlined, size: 12),
+                ),
+                if (hasSettingBadge)
+                  Positioned(
+                    left: 6,
+                    top: 3,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
-        ],
+        ),
+      ];
+    }
+
+    // karing-v2：分组胶囊（网页版效果图：顶栏品牌右侧一行胶囊，
+    // “所有” + “分组名[节点数]”，点胶囊切换表格显示的分组）。
+    final pills = SettingManager.getConfig().ui.showDiversionGroup
+        ? GroupPillsBar(
+            groups: tableGroups,
+            currentGroupId: tableGroupId,
+            onSelectGroup: (gid) {
+              setState(() {
+                _tableGroupId = gid;
+              });
+            },
+            onGroupsChanged: () => setState(() {}),
+          )
+        : const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: ThemeDefine.webToolbar(context),
+        border: Border(bottom: BorderSide(color: ThemeDefine.webBorder(context))),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 900;
+          if (wide) {
+            return Row(
+              children: [
+                _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
+                const SizedBox(width: 8),
+                Text(
+                  "KA-V2",
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(22),
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                    color: ThemeDefine.bodyTextColor(context),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: pills),
+                const SizedBox(width: 10),
+                ...buildControls(),
+              ],
+            );
+          }
+          return Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
+              const SizedBox(width: 8),
+              Text(
+                "KA-V2",
+                style: TextStyle(
+                  fontSize: ThemeDefine.scaledFontSize(22),
+                  fontWeight: ThemeDefine.kFontWeightBody,
+                  color: ThemeDefine.bodyTextColor(context),
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(width: constraints.maxWidth, child: pills),
+              ...buildControls(),
+            ],
+          );
+        },
       ),
     );
   }
 
-  /// karing-v2：顶栏用的紧凑图标按钮（32px，网页版效果图里是 28px 高）。
+  /// karing-v2：顶栏用的紧凑图标按钮（网页版：最小高 28px、图标 12px）。
   Widget _topIconButton({
     required IconData icon,
     required String tooltip,
@@ -2615,46 +2688,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     return Tooltip(
       message: tooltip,
       child: IconButton(
-        icon: Icon(icon, size: 20),
+        icon: Icon(icon, size: 12),
         padding: const EdgeInsets.all(6),
-        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
         onPressed: onPressed,
       ),
     );
   }
 
-  // karing-v2：首页状态栏的实时速度（"↑ X/s ↓ Y/s"，数据来自 trafficSpeedInfo）。
-  Widget _buildSpeedText() {
-    final speed = _widgetOptions.trafficSpeedInfo;
-    if (speed == null) {
-      return const SizedBox.shrink();
-    }
-    return ValueListenableBuilder<String>(
-      valueListenable: speed.notifier,
-      builder: (context, up, _) {
-        return ValueListenableBuilder<String>(
-          valueListenable: speed.notifier2,
-          builder: (context, down, _) {
-            final text = "$up $down".trim();
-            if (text.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            return Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  /// karing-v2：底部状态栏（网页版效果图）——连接开关 + 当前节点与延迟 +
-  /// 本地端口 + 测当前节点延迟。点节点文字打开选节点页。
+  /// karing-v2：底部状态栏（网页版效果图）——本地端口 + 当前节点与延迟 +
+  /// 测当前节点延迟。点节点文字打开选节点页。
+  /// 注意：网页版是静态预览、没有连接开关；Flutter 是真实客户端，盾牌按钮
+  /// 是唯一启/停代理的入口（onTapToggle 只在这里调），删掉它用户就没法
+  /// 启动代理——所以保留，只按网页版收紧成 28px 紧凑按钮（有意的偏差）。
   Widget _buildStatusBar() {
-    final theme = Theme.of(context);
     final tcontext = Translations.of(context);
     final working =
         _working ||
@@ -2670,18 +2717,23 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       stateTooltip = tcontext.meta.disconnected;
     }
     final ui = SettingManager.getConfig().ui;
-    final mixedPort = SettingManager.getConfig().proxy.mixedRulePort;
+    final proxy = SettingManager.getConfig().proxy;
     final (latencyText, latencyColor) =
-        ServerTableCard.latencyStyleOf(_currentServer.latency);
+        ServerTableCard.latencyStyleOf(_currentServer.latency, context);
+    // karing-v2：状态栏延迟带 ms（表格/卡片只显示数字不带 ms）；
+    // -1 / — 不加 ms。
+    final latencySuffix = latencyText == "—" || latencyText == "-1"
+        ? latencyText
+        : "$latencyText ms";
     final serverText = _currentServer.tag.isEmpty
         ? "未选择节点"
         : "[${_currentServer.getShowType()}] ${_currentServer.tag} "
               "(${_currentServer.server}:${_currentServer.serverport})";
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        border: Border(top: BorderSide(color: theme.dividerColor)),
+        color: ThemeDefine.webToolbar(context),
+        border: Border(top: BorderSide(color: ThemeDefine.webBorder(context))),
       ),
       child: Row(
         children: [
@@ -2695,7 +2747,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               child: IconButton(
                 tooltip: stateTooltip,
                 focusNode: _focusNodeSwitch,
-                iconSize: 28,
+                iconSize: 20,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 onPressed: working
                     ? null
                     : () async {
@@ -2725,8 +2779,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
           ),
           const SizedBox(width: 8),
+          Text(
+            "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: ThemeDefine.scaledFontSize(13),
+              fontWeight: ThemeDefine.kFontWeightSecondary,
+              color: ThemeDefine.webDim(context),
+            ),
+          ),
           // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
-          if (ui.showCurrentServer || ui.showLatency)
+          if (ui.showCurrentServer || ui.showLatency) ...[
+            const SizedBox(width: 8),
             Expanded(
               child: InkWell(
                 onTap: () async {
@@ -2735,39 +2800,37 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 child: Text.rich(
                   TextSpan(
                     children: [
-                      if (ui.showCurrentServer) TextSpan(text: serverText),
+                      if (ui.showCurrentServer)
+                        TextSpan(
+                          text: serverText,
+                          style: TextStyle(
+                            color: ThemeDefine.bodyTextColor(context),
+                          ),
+                        ),
                       if (ui.showLatency && _currentServer.tag.isNotEmpty)
                         TextSpan(
-                          text: " 延迟：$latencyText",
+                          text: " 延迟：$latencySuffix",
                           style: TextStyle(color: latencyColor),
                         ),
                     ],
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13),
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(13),
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                  ),
                 ),
               ),
             ),
-          // karing-v2：首页显示开关——实时速度。
-          if (ui.showSpeed) ...[
-            const SizedBox(width: 8),
-            _buildSpeedText(),
           ],
-          const SizedBox(width: 8),
-          Text(
-            "本地端口：混合 $mixedPort",
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, color: Colors.grey),
-          ),
           const SizedBox(width: 4),
           Tooltip(
             message: "测当前节点延迟",
             child: IconButton(
-              icon: const Icon(Icons.bolt, size: 18),
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              icon: const Icon(Icons.bolt, size: 16),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               onPressed: () => _tableKey.currentState?.testCurrentServer(),
             ),
           ),

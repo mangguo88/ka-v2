@@ -103,6 +103,116 @@ class ThemeDefine {
   static const double kGridCardWidthMin = 105;
   static const double kGridCardWidthMax = 340;
 
+  // ------------------------------------------------------------------
+  // karing-v2：网页版效果图色板（唯一标准，index.html :root 与
+  // html[data-theme=light] 的实测值）。首页顶栏/表格/胶囊/状态栏
+  // 直接用这套颜色，不跟随全局 ThemeData 的灰色系。
+  // ------------------------------------------------------------------
+  // 浅色。
+  static const Color kWebBgLight = Color(0xFFF3F8F4);
+  static const Color kWebPanelLight = Color(0xFFFFFFFF);
+  static const Color kWebToolbarLight = Color(0xFFEEF5EF);
+  static const Color kWebRowLight = Color(0xFFFFFFFF);
+  static const Color kWebRowAltLight = Color(0xFFF7FAF8);
+  static const Color kWebRowHoverLight = Color(0xFFEDF5EF);
+  static const Color kWebTheadLight = Color(0xFFE4EFE6);
+  static const Color kWebBorderLight = Color(0xFFC9DCCD);
+  static const Color kWebBorderSoftLight = Color(0xFFDFE9E1);
+  static const Color kWebTextLight = Color(0xFF17211A);
+  static const Color kWebDimLight = Color(0xFF55645A);
+  static const Color kWebTheadTextLight = Color(0xFF243528);
+  static const Color kWebInputLineLight = Color(0xFF93AC99);
+  // 浅色延迟三档。
+  static const Color kWebLatGoodLight = Color(0xFF1E8A3C);
+  static const Color kWebLatMidLight = Color(0xFFA67C00);
+  static const Color kWebLatBadLight = Color(0xFFD32F2F);
+  // 浅色协议标签。
+  static const Color kWebProtoBgLight = Color(0xFFDCF2E1);
+  static const Color kWebProtoTextLight = Color(0xFF17663A);
+  // 深色。
+  static const Color kWebBgDark = Color(0xFF17171A);
+  static const Color kWebPanelDark = Color(0xFF1F1F23);
+  static const Color kWebToolbarDark = Color(0xFF26262B);
+  static const Color kWebRowDark = Color(0xFF1F1F23);
+  static const Color kWebRowAltDark = Color(0xFF242429);
+  static const Color kWebRowHoverDark = Color(0xFF2B2B31);
+  static const Color kWebTheadDark = Color(0xFF2D2D33);
+  static const Color kWebBorderDark = Color(0xFF3A3A41);
+  static const Color kWebBorderSoftDark = Color(0xFF2E2E34);
+  static const Color kWebTextDark = Color(0xFFE9E9EC);
+  static const Color kWebDimDark = Color(0xFF9C9CA6);
+  static const Color kWebInputLineDark = Color(0xFF55555E);
+  // 深色延迟三档。
+  static const Color kWebLatGoodDark = Color(0xFF69C24A);
+  static const Color kWebLatMidDark = Color(0xFFD9B23C);
+  static const Color kWebLatBadDark = Color(0xFFE5534B);
+  // 深色协议标签。
+  static const Color kWebProtoBgDark = Color(0xFF23402A);
+  static const Color kWebProtoTextDark = Color(0xFFA5D6A7);
+
+  /// 按当前主题取网页版色板（isLight=true 取浅色值）。
+  static bool isLightTheme(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light;
+
+  static Color webBg(BuildContext context) =>
+      isLightTheme(context) ? kWebBgLight : kWebBgDark;
+  static Color webPanel(BuildContext context) =>
+      isLightTheme(context) ? kWebPanelLight : kWebPanelDark;
+  static Color webToolbar(BuildContext context) =>
+      isLightTheme(context) ? kWebToolbarLight : kWebToolbarDark;
+  static Color webRowAlt(BuildContext context) =>
+      isLightTheme(context) ? kWebRowAltLight : kWebRowAltDark;
+  static Color webRowHover(BuildContext context) =>
+      isLightTheme(context) ? kWebRowHoverLight : kWebRowHoverDark;
+  static Color webThead(BuildContext context) =>
+      isLightTheme(context) ? kWebTheadLight : kWebTheadDark;
+  static Color webBorder(BuildContext context) =>
+      isLightTheme(context) ? kWebBorderLight : kWebBorderDark;
+  static Color webBorderSoft(BuildContext context) =>
+      isLightTheme(context) ? kWebBorderSoftLight : kWebBorderSoftDark;
+  static Color webDim(BuildContext context) =>
+      isLightTheme(context) ? kWebDimLight : kWebDimDark;
+  static Color webProtoBg(BuildContext context) =>
+      isLightTheme(context) ? kWebProtoBgLight : kWebProtoBgDark;
+  static Color webProtoText(BuildContext context) =>
+      isLightTheme(context) ? kWebProtoTextLight : kWebProtoTextDark;
+
+  /// 延迟三档颜色（网页版阈值：<250 绿、≤600 黄、>600 与 -1 红）。
+  static Color webLatGood(BuildContext context) =>
+      isLightTheme(context) ? kWebLatGoodLight : kWebLatGoodDark;
+  static Color webLatMid(BuildContext context) =>
+      isLightTheme(context) ? kWebLatMidLight : kWebLatMidDark;
+  static Color webLatBad(BuildContext context) =>
+      isLightTheme(context) ? kWebLatBadLight : kWebLatBadDark;
+
+  // ------------------------------------------------------------------
+  // karing-v2：正文字体——用户明确要求“黑色粗体”（深色下白色粗体），
+  // 字体颜色不与背景相近。这是用户对网页版 400/600 字重体系的明确
+  // 覆盖，首页正文一律用这套字重与字色。
+  // ------------------------------------------------------------------
+  static const FontWeight kFontWeightBody = FontWeight.w700;
+  static const FontWeight kFontWeightSecondary = FontWeight.w600;
+
+  /// 正文主色：浅色纯黑、深色纯白。
+  static Color bodyTextColor(BuildContext context) =>
+      isLightTheme(context) ? Colors.black : Colors.white;
+
+  /// 选中行/选中胶囊的文字色：浅色纯黑、深色纯白（绿底上对比度足够）。
+  static Color selectedTextColor(BuildContext context) =>
+      isLightTheme(context) ? Colors.black : Colors.white;
+
+  // ------------------------------------------------------------------
+  // karing-v2：字体大小倍率（设置页“界面”组“字体大小”，默认 1.0）。
+  // scaledFontSize(基准字号) 供表格/九宫格/胶囊/状态栏调用；改了设置
+  // 后首页重建即生效，不用重启。
+  // ------------------------------------------------------------------
+  static double get fontScale => SettingManager.getConfig().ui.fontScale;
+
+  static double scaledFontSize(double base) => base * fontScale;
+
+  /// “所有”分组的哨兵 id（网页版胶囊“所有”：显示全部节点）。
+  static const String kAllGroupsId = "__all__";
+
   static const String kThemeSystem = "system";
   static const String kThemeLight = "light";
   static const String kThemeDark = "dark";

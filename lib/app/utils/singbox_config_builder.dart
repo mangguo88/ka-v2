@@ -876,14 +876,9 @@ class SingboxConfigBuilder {
     {
       SingboxDNSServerOptions server = SingboxDNSServerOptions();
       server.tag = kDnsTagProxy;
-      // karing-v2：WARP+DoH 模式：代理 DNS（默认是 DoH，如 https://1.1.1.1/dns-query）
-      // 的查询走 WARP 出站；纯 WARP 模式不设 detour，DNS 仍走当前出站。
-      // sing-box/WireGuard 出站本身没有“模式”字段，两种模式的区分就在这里：
-      // 有 detour = DNS 走 WARP，无 detour = DNS 不走 WARP。
-      if (setting.warp.enable &&
-          setting.warp.mode ==
-              SettingConfigItemUICloudflareWarp.modeWarpDoh &&
-          ServerManager.isCustomWarpAvailable()) {
+      // karing-v2：WARP 启用时（规则模式/全局都一样），代理 DNS
+      // （默认是 DoH，如 https://1.1.1.1/dns-query）的查询走 WARP 出站。
+      if (setting.warp.enable && ServerManager.isCustomWarpAvailable()) {
         server.detour = ServerManager.getCustomWarpServerTag();
       }
       if ((exportType == SingboxExportType.singbox) || proxy.length == 1) {
@@ -1400,6 +1395,15 @@ class SingboxConfigBuilder {
     // karing-v2：直连模式 final 就是 direct，不经过任何代理出站；
     // 其余三种模式 final 仍为当前选中出站。
     route.final_ = directMode ? kOutboundTagDirect : tagCurrent;
+
+    // karing-v2：WARP 全局模式：全部流量走 my-warp（直连模式除外，
+    // 规则模式不改 final，只参与分流规则）。
+    if (!directMode &&
+        setting.warp.enable &&
+        setting.warp.mode == SettingConfigItemUICloudflareWarp.modeGlobal &&
+        ServerManager.isCustomWarpAvailable()) {
+      route.final_ = ServerManager.getCustomWarpServerTag();
+    }
 
     if (!setting.novice && (exportType != SingboxExportType.singbox)) {
       dnsOptions.static_ips = staticIPs;

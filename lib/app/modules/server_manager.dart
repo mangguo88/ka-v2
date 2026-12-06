@@ -66,6 +66,9 @@ class ServerConfig {
       return;
     }
 
+    // karing-v2：先清空再加——loadServerConfig 每次都调 fromJson，
+    // 不清空会把同一批分組重复追加（表格/胶囊出现重复分组）。
+    items.clear();
     var tempItems = map["items"] ?? [];
 
     bool hasCustom = false;

@@ -882,12 +882,12 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               selected: settingConfig.warp.mode,
               tupleStrings: [
                 Tuple2(
-                  SettingConfigItemUICloudflareWarp.modeWarp,
-                  "WARP",
+                  SettingConfigItemUICloudflareWarp.modeRule,
+                  "规则模式",
                 ),
                 Tuple2(
-                  SettingConfigItemUICloudflareWarp.modeWarpDoh,
-                  "WARP+DoH",
+                  SettingConfigItemUICloudflareWarp.modeGlobal,
+                  "全局",
                 ),
               ],
               onPicker: (String? selected) async {
@@ -1269,6 +1269,32 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               name: "",
               text: "",
               child: _buildThemeAccentSwatches(),
+            ),
+          ),
+          // karing-v2：字体大小（表格/九宫格/胶囊/状态栏的字号倍率，
+          // 改完立即生效，不用重启；默认 1.0 标准即现在字号不变）。
+          GroupItemOptions(
+            stringPickerOptions: GroupItemStringPickerOptions(
+              name: "字体大小",
+              selected: settingConfig.ui.fontScale.toString(),
+              tupleStrings: [
+                Tuple2("0.9", "小"),
+                Tuple2("1.0", "标准"),
+                Tuple2("1.15", "大"),
+                Tuple2("1.3", "特大"),
+              ],
+              onPicker: (String? selected) async {
+                if (selected == null) {
+                  return;
+                }
+                final value = double.tryParse(selected);
+                if (value == null) {
+                  return;
+                }
+                settingConfig.ui.fontScale = value;
+                SettingManager.setDirty(true);
+                setState(() {});
+              },
             ),
           ),
           if (Platform.isWindows) ...[
@@ -2566,13 +2592,12 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         ),
         GroupItemOptions(
           stringPickerOptions: GroupItemStringPickerOptions(
-            // karing-v2：NTP 同步间隔。
+            // karing-v2：NTP 同步间隔（网页版只有 1/6/24 小时三档）。
             name: "同步间隔",
             selected: settingConfig.ntp.interval,
             tupleStrings: [
               Tuple2("1h", "1小时"),
               Tuple2("6h", "6小时"),
-              Tuple2("12h", "12小时"),
               Tuple2("24h", "24小时"),
             ],
             onPicker: !settingConfig.ntp.enable
@@ -2632,12 +2657,10 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         GroupItemOptions(
           stringPickerOptions: GroupItemStringPickerOptions(
             // karing-v2：全局 TLS 最低版本（写进全部出站的 tls.min_version）。
+            // 网页版只有 1.2 / 1.3 两档。
             name: "最低版本",
             selected: settingConfig.tls.minVersion,
             tupleStrings: [
-              Tuple2("", "默认"),
-              Tuple2("1.0", "TLS 1.0"),
-              Tuple2("1.1", "TLS 1.1"),
               Tuple2("1.2", "TLS 1.2"),
               Tuple2("1.3", "TLS 1.3"),
             ],
@@ -2806,7 +2829,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           stringPickerOptions: GroupItemStringPickerOptions(
             name: tcontext.meta.protocol,
             selected: settingConfig.mux.protocol,
-            strings: ["h2mux", "smux", "yamux"],
+            strings: ["smux", "yamux", "h2mux"],
             onPicker: !settingConfig.mux.enable
                 ? null
                 : (String? selected) async {

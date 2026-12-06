@@ -32,16 +32,17 @@ Map<String, dynamic> removeNotMap(Map<String, dynamic> object) {
 
 //UI
 class SettingConfigItemUICloudflareWarp {
-  // karing-v2：WARP 模式：warp（仅流量走 WARP 出站）/ warp+doh（DNS 也走 WARP 出站）。
-  static const String modeWarp = "warp";
-  static const String modeWarpDoh = "warp+doh";
+  // karing-v2：WARP 模式（网页版两档）：rule 规则模式（默认，WARP 参与
+  // 分流规则、DNS 也走 WARP）/ global 全局（全部流量走 WARP）。
+  static const String modeRule = "rule";
+  static const String modeGlobal = "global";
 
   WarpAccount account = WarpAccount();
   String license = "";
   // karing-v2：全局 WARP 启用开关，默认关。
   bool enable = false;
-  // karing-v2：WARP 模式，默认 warp。
-  String mode = modeWarp;
+  // karing-v2：WARP 模式，默认 rule（规则模式）。
+  String mode = modeRule;
   Map<String, dynamic> toJson() => {
     //'account': warpAccount,
     'license': license,
@@ -56,9 +57,13 @@ class SettingConfigItemUICloudflareWarp {
     // account.fromJson(map["account"]);
     license = map["license"] ?? "";
     enable = map["enable"] ?? false;
-    mode = map["mode"] ?? modeWarp;
-    if (mode != modeWarp && mode != modeWarpDoh) {
-      mode = modeWarp;
+    mode = map["mode"] ?? modeRule;
+    // karing-v2：旧值 warp / warp+doh 都迁到 rule（规则模式）。
+    if (mode == "warp" || mode == "warp+doh") {
+      mode = modeRule;
+    }
+    if (mode != modeRule && mode != modeGlobal) {
+      mode = modeRule;
     }
   }
 
@@ -204,6 +209,11 @@ class SettingConfigItemUI {
   bool showLatency = true;
   bool showDiversionGroup = true;
 
+  // karing-v2：字体大小倍率（设置页“界面”组“字体大小”：0.9 小 / 1.0 标准 /
+  // 1.15 大 / 1.3 特大，默认 1.0 即现在字号不变；表格/九宫格/胶囊/
+  // 状态栏的字号都乘这个倍率，改完立即生效，不用重启）。
+  double fontScale = 1.0;
+
   Map<String, dynamic> toJson() => {
     'theme': theme,
     'theme_accent': themeAccent,
@@ -214,6 +224,7 @@ class SettingConfigItemUI {
     'show_speed': showSpeed,
     'show_latency': showLatency,
     'show_diversion_group': showDiversionGroup,
+    'font_scale': fontScale,
     'auto_orientation': autoOrientation,
     'hide_dock_icon': hideDockIcon,
     'exclude_from_recent': excludeFromRecent,
@@ -239,6 +250,14 @@ class SettingConfigItemUI {
     showSpeed = map["show_speed"] ?? true;
     showLatency = map["show_latency"] ?? true;
     showDiversionGroup = map["show_diversion_group"] ?? true;
+    fontScale = (map["font_scale"] as num?)?.toDouble() ?? 1.0;
+    // karing-v2：字体倍率只认 0.9/1.0/1.15/1.3 四档，非法值回落到 1.0。
+    if (fontScale != 0.9 &&
+        fontScale != 1.0 &&
+        fontScale != 1.15 &&
+        fontScale != 1.3) {
+      fontScale = 1.0;
+    }
     autoOrientation = map["auto_orientation"] ?? false; // Default value
     hideDockIcon = map["hide_dock_icon"] ?? false;
     excludeFromRecent = map["exclude_from_recent"] ?? false;
@@ -576,11 +595,11 @@ class SettingConfigItemNTP {
     "ntp.aliyun.com",
     "ntp.iranet.ir",
   ];
-  // karing-v2：NTP 默认开启、默认服务器 aliyun、同步间隔默认 12h。
+  // karing-v2：NTP 默认开启、默认服务器 aliyun、同步间隔默认 6h（网页版）。
   bool enable = true;
   String server = getServer();
   int port = 123;
-  String interval = "12h";
+  String interval = "6h";
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {
@@ -598,7 +617,14 @@ class SettingConfigItemNTP {
 
     enable = map["enable"] ?? true;
     server = map["server"] ?? getServer();
-    interval = map["interval"] ?? "12h";
+    interval = map["interval"] ?? "6h";
+    // karing-v2：网页版 NTP 间隔只有 1/6/24 小时；旧值 12h 迁到 6h。
+    if (interval == "12h") {
+      interval = "6h";
+    }
+    if (interval != "1h" && interval != "6h" && interval != "24h") {
+      interval = "6h";
+    }
   }
 
   static SettingConfigItemNTP fromJsonStatic(Map<String, dynamic>? map) {
@@ -1247,8 +1273,9 @@ class SettingConfigItemTLS {
   bool enablePadding = false;
   String paddingSize = SettingConfigItemTLS.kPaddingSize;
   bool removeRealityX25519MLKEM768 = true;
-  // karing-v2：全局 TLS 最低版本（""=默认，写进全部出站的 tls.min_version）。
-  String minVersion = "";
+  // karing-v2：全局 TLS 最低版本（网页版只有 1.2/1.3 两档，默认 1.2；
+  // 写进全部出站的 tls.min_version）。
+  String minVersion = "1.2";
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {
@@ -1279,7 +1306,11 @@ class SettingConfigItemTLS {
     enablePadding = map["enable_padding"] ?? false;
     paddingSize = map["padding_size"] ?? SettingConfigItemTLS.kPaddingSize;
     removeRealityX25519MLKEM768 = map["remove_reality_x25519mlkem768"] ?? true;
-    minVersion = map["min_version"] ?? "";
+    minVersion = map["min_version"] ?? "1.2";
+    // karing-v2：网页版只有 1.2/1.3 两档；旧值 ""/1.0/1.1 一律迁到 1.2。
+    if (minVersion != "1.2" && minVersion != "1.3") {
+      minVersion = "1.2";
+    }
   }
 
   static SettingConfigItemTLS fromJsonStatic(Map<String, dynamic>? map) {
@@ -1292,7 +1323,8 @@ class SettingConfigItemTLS {
 class SettingConfigItemMux {
   bool enable = false;
   bool padding = false;
-  String protocol = "h2mux";
+  // karing-v2：Mux 协议默认 smux（网页版默认值；可选 smux/yamux/h2mux）。
+  String protocol = "smux";
   int? maxConnections;
   int? minStream = 1;
   int? maxStream = 8;
@@ -1323,7 +1355,7 @@ class SettingConfigItemMux {
     padding = map["padding"] ?? false;
     protocol = map["protocol"] ?? "";
     if (protocol.isEmpty) {
-      protocol = "h2mux";
+      protocol = "smux";
     }
     maxConnections = map["max_connections"];
     minStream = map["min_streams"];
@@ -1358,9 +1390,12 @@ class SettingConfigItemProxy {
   static const String hostNetwork = '0.0.0.0';
 
   static int controlPortDefault = 3057;
+  // karing-v2：端口默认值对齐网页版（混合 10810、SOCKS 10808、HTTP 10809）。
+  // 规则/直连/转发三路混合端口只有规则端口在网页版设置里出现，默认 10810；
+  // 直连/转发端口沿用原默认值。
   static int kMixedDirectPortDefault = 3065;
   static int kMixedForwardPortDefault = 3066;
-  static int kMixedPortDefault = 3067;
+  static int kMixedPortDefault = 10810;
 
   static int mixedDirectNetSharePortDefault = 4065;
   static int kMixedForwardNetSharePortDefault = 4066;
@@ -1375,8 +1410,10 @@ class SettingConfigItemProxy {
   int mixedDirectPort = kMixedDirectPortDefault;
   int mixedForwardPort = kMixedForwardPortDefault;
   //独立 SOCKS/HTTP 端口：0 表示不启用，>0 才启用并建对应入站。
-  int socksPort = 0;
-  int httpPort = 0;
+  // karing-v2：独立 SOCKS/HTTP 端口（网页版默认值：SOCKS 10808、HTTP 10809）。
+  // 0 = 不启用（回落到混合端口）；已有配置沿用存的值，新配置默认 10808/10809。
+  int socksPort = 10808;
+  int httpPort = 10809;
   //独立端口启用时优先用独立端口，否则沿用 mixed 规则端口。
   int get httpLocalPort => httpPort > 0 ? httpPort : mixedRulePort;
   int get socksLocalPort => socksPort > 0 ? socksPort : mixedRulePort;
@@ -1471,9 +1508,9 @@ class SettingConfigItemProxy {
     mixedRulePort = map["mixed_port"] ?? 0;
     mixedDirectPort = map["mixed_direct_port"] ?? 0;
     mixedForwardPort = map["mixed_forword_port"] ?? 0;
-    //独立端口默认 0（不启用）；已有配置里没有这两个键时仍为 0，不动原有行为。
-    socksPort = map["socks_port"] ?? 0;
-    httpPort = map["http_port"] ?? 0;
+    //独立端口默认 10808/10809（网页版默认值）；已有配置沿用存的值。
+    socksPort = map["socks_port"] ?? 10808;
+    httpPort = map["http_port"] ?? 10809;
     mixedRuleNetSharePort = map["mixed_net_share_port"] ?? 0;
     mixedForwardNetSharePort = map["mixed_forword_net_share_port"] ?? 0;
     controlPort = map["control_port"] ?? 0;

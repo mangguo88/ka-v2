@@ -1,6 +1,12 @@
 // ignore_for_file: non_constant_identifier_names
-// 最小占位实现：按调用方接口编写，非原作者代码。无原生端，不做真实 VPN/系统代理操作。
-// 所有方法只返回哑值（成功/未运行/空），不执行任何系统操作。
+// karing-v2：Windows 真实现——直接拉起 karingService.exe 子进程。
+// 占位包之前 start() 假装成功、currentState 恒为 disconnected，
+// 导致测延迟永远报 "service is not running"、节点永远连不上。
+// 现在：prepareConfig 存下控制端口/核心配置路径等，start() 用
+// Process.start 拉起 "karingService.exe run -c service_core.json"，
+// 轮询 Clash API 控制端口直到通（或超时），currentState 按子进程
+// 存活状态返回，stop() 杀掉子进程。非 Windows 平台仍为空操作。
+import 'dart:async';
 import 'dart:io';
 
 import 'package:vpn_service/proxy_manager.dart';
@@ -88,6 +94,37 @@ class VpnServiceConfig {
 class FlutterVpnService {
   FlutterVpnService._();
 
+  // karing-v2：Windows 服务进程跟踪（见文件头注释）。
+  static VpnServiceConfig? _preparedConfig;
+  static String _tunnelServicePath = '';
+  static Process? _serviceProcess;
+  static bool _serviceProcessExited = true;
+  static void Function(FlutterVpnServiceState state, Map<String, String> params)?
+      _stateCallback;
+
+  static void _fireState(FlutterVpnServiceState state) {
+    _stateCallback?.call(state, {});
+  }
+
+  /// 控制端口是否已有 core 在监听（127.0.0.1:control_port）。
+  static Future<bool> _isControlPortOpen() async {
+    final port = _preparedConfig?.control_port ?? 0;
+    if (port <= 0) {
+      return false;
+    }
+    try {
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        port,
+        timeout: const Duration(milliseconds: 200),
+      );
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<bool> isRunAsAdmin() async => false;
 
   static Future<void> firewallAddApp(String path, String name) async {}
@@ -99,7 +136,9 @@ class FlutterVpnService {
   static void onStateChanged(
     void Function(FlutterVpnServiceState state, Map<String, String> params)
         callback,
-  ) {}
+  ) {
+    _stateCallback = callback;
+  }
 
   static Future<bool> getSystemProxyEnable(ProxyOption options) async => false;
 
@@ -114,7 +153,10 @@ class FlutterVpnService {
     required String uiServerAddress,
     required String uiLocalizedDescription,
     required List<int> excludePorts,
-  }) async {}
+  }) async {
+    _preparedConfig = config;
+    _tunnelServicePath = tunnelServicePath;
+  }
 
   static Future<VpnServiceResultError?> installService() async => null;
 
@@ -123,14 +165,131 @@ class FlutterVpnService {
   static Future<void> setAlwaysOn(bool value) async {}
 
   static Future<VpnServiceWaitResult> restart(Duration timeout) async {
-    return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    if (!Platform.isWindows) {
+      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    }
+    await stop();
+    return start(timeout);
   }
 
   static Future<VpnServiceWaitResult> start(Duration timeout) async {
-    return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    if (!Platform.isWindows) {
+      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    }
+    // 已在跑：直接成功。
+    if (_serviceProcess != null && !_serviceProcessExited) {
+      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    }
+    _serviceProcess = null;
+    _serviceProcessExited = true;
+    // 上次崩溃残留的 core 还占着控制端口：直接认领，不再重复拉起。
+    if (await _isControlPortOpen()) {
+      _fireState(FlutterVpnServiceState.connected);
+      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    }
+    final exePath = _tunnelServicePath;
+    if (exePath.isEmpty || !await File(exePath).exists()) {
+      return VpnServiceWaitResult(
+        VpnServiceWaitType.done,
+        VpnServiceResultError('service file not exist, please reinstall'),
+      );
+    }
+    final corePath = _preparedConfig?.core_path ?? '';
+    if (corePath.isEmpty || !await File(corePath).exists()) {
+      return VpnServiceWaitResult(
+        VpnServiceWaitType.done,
+        VpnServiceResultError('service core config not found'),
+      );
+    }
+    final exeDir = File(exePath).parent.path;
+    Process process;
+    try {
+      process = await Process.start(
+        exePath,
+        ['run', '-c', corePath],
+        workingDirectory: exeDir,
+        runInShell: false,
+      );
+    } catch (err) {
+      return VpnServiceWaitResult(
+        VpnServiceWaitType.done,
+        VpnServiceResultError('start service failed: $err'),
+      );
+    }
+    _serviceProcess = process;
+    _serviceProcessExited = false;
+    _fireState(FlutterVpnServiceState.connecting);
+    // core 的 stdout/stderr 分别写进 log/err 文件（与原有逻辑一致：
+    // VPNService.start 会读 err 文件判断启动是否报错）。
+    final logPath = _preparedConfig?.log_path ?? '';
+    final errPath = _preparedConfig?.err_path ?? '';
+    IOSink? logSink;
+    IOSink? errSink;
+    try {
+      if (logPath.isNotEmpty) {
+        logSink = File(logPath).openWrite(mode: FileMode.append);
+        process.stdout.listen(logSink.add, onError: (_) {});
+      }
+      if (errPath.isNotEmpty) {
+        // err 文件每次启动截断重写：调用方把它当“本次启动报错”信号读，
+        // 残留旧内容会误报。
+        errSink = File(errPath).openWrite(mode: FileMode.write);
+        process.stderr.listen(errSink.add, onError: (_) {});
+      }
+    } catch (_) {}
+    process.exitCode.then((code) {
+      if (identical(_serviceProcess, process)) {
+        _serviceProcess = null;
+        _serviceProcessExited = true;
+        _fireState(FlutterVpnServiceState.disconnected);
+      }
+      logSink?.close().catchError((_) {});
+      errSink?.close().catchError((_) {});
+    });
+    // 等控制端口通（core 已就绪）或超时。
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      if (_serviceProcessExited) {
+        // core 刚起就退了：等 stderr 落盘，给调用方读 err 文件。
+        await Future.delayed(const Duration(milliseconds: 300));
+        return VpnServiceWaitResult(
+          VpnServiceWaitType.done,
+          VpnServiceResultError('service exited unexpectedly'),
+        );
+      }
+      if (await _isControlPortOpen()) {
+        _fireState(FlutterVpnServiceState.connected);
+        return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+      }
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+    return VpnServiceWaitResult(VpnServiceWaitType.timeout, null);
   }
 
-  static Future<void> stop() async {}
+  static Future<void> stop() async {
+    final process = _serviceProcess;
+    _serviceProcess = null;
+    if (process != null) {
+      try {
+        process.kill();
+      } catch (_) {}
+      try {
+        await process.exitCode.timeout(const Duration(seconds: 3));
+      } catch (_) {
+        try {
+          process.kill(ProcessSignal.sigkill);
+        } catch (_) {}
+      }
+    } else if (Platform.isWindows && await _isControlPortOpen()) {
+      // 无跟踪进程但控制端口还占着：上次崩溃残留的 core，用 taskkill 清掉。
+      try {
+        await Process.run('taskkill', ['/F', '/IM', 'karingService.exe'])
+            .timeout(const Duration(seconds: 5));
+      } catch (_) {}
+    }
+    _serviceProcessExited = true;
+    _fireState(FlutterVpnServiceState.disconnected);
+  }
 
   static Future<void> setSystemProxy(ProxyOption options) async {}
 
@@ -162,6 +321,17 @@ class FlutterVpnService {
 
   static Future<bool> autoStartIsActive(String taskName) async => false;
 
-  static Future<FlutterVpnServiceState> get currentState async =>
-      FlutterVpnServiceState.disconnected;
+  static Future<FlutterVpnServiceState> get currentState async {
+    if (!Platform.isWindows) {
+      return FlutterVpnServiceState.disconnected;
+    }
+    if (_serviceProcess != null && !_serviceProcessExited) {
+      return FlutterVpnServiceState.connected;
+    }
+    // 无跟踪进程但控制端口通：残留 core 在跑，认作已连接。
+    if (await _isControlPortOpen()) {
+      return FlutterVpnServiceState.connected;
+    }
+    return FlutterVpnServiceState.disconnected;
+  }
 }

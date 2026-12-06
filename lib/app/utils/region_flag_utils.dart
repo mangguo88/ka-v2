@@ -9,6 +9,7 @@
 
 import 'package:dash_flags/dash_flags.dart' as country_flags;
 import 'package:flutter/material.dart';
+import 'package:karing/app/utils/ip_country_cache.dart';
 
 class RegionFlagUtils {
   /// 列表国旗高度（网页版 16x12）。
@@ -131,6 +132,35 @@ class RegionFlagUtils {
     return null;
   }
 
+  /// 识别顺序（用户要求）：① 别名/地址关键词匹配（现有同步逻辑）；
+  /// ② 地址是 IP 时查归属地（ip-api.com + 本地缓存）；
+  /// ③ 域名兜底；④ 认不到返回 null（调用方显示地球）。
+  /// 注意：第 2 步是异步的，缓存未命中时先返回 null，查完后
+  /// IpCountryCache 会通知监听者，ServerFlag 收到后重建。
+  static Future<String?> resolveCountryCodeAsync({
+    required String tag,
+    required String server,
+    String outletRegion = '',
+  }) async {
+    final sync = detectCountryCode(
+      tag: tag,
+      server: server,
+      outletRegion: outletRegion,
+    );
+    if (sync != null) {
+      return sync;
+    }
+    final address = server.trim();
+    if (IpCountryCache.isIp(address)) {
+      final code = await IpCountryCache.lookup(address);
+      if (code != null && _isKnownCode(code)) {
+        return code;
+      }
+    }
+    return null;
+  }
+
+  /// 全文关键词匹配（按 FLAG_RULES 顺序，大小写不敏感的子串匹配）。
   static String? _matchKeywords(String text) {
     final lower = text.toLowerCase();
     for (final code in _regionCodes) {
@@ -210,5 +240,116 @@ class RegionFlagUtils {
       }
     }
     return Icon(Icons.public, size: height, color: fallbackColor);
+  }
+}
+
+/// karing-v2：节点国旗 widget（列表/九宫格共用）。
+/// 先同步匹配关键词（别名/地址），匹配不到且地址是 IP 时触发
+/// IP 归属查询，查完缓存更新后自动重建显示国旗；始终认不到显示地球。
+class ServerFlag extends StatefulWidget {
+  const ServerFlag({
+    super.key,
+    required this.tag,
+    required this.server,
+    this.outletRegion = '',
+    required this.height,
+    this.fallbackColor,
+  });
+
+  final String tag;
+  final String server;
+  final String outletRegion;
+  final double height;
+  final Color? fallbackColor;
+
+  @override
+  State<ServerFlag> createState() => _ServerFlagState();
+}
+
+class _ServerFlagState extends State<ServerFlag> {
+  String? _code;
+  bool _listening = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(ServerFlag oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tag != widget.tag ||
+        oldWidget.server != widget.server ||
+        oldWidget.outletRegion != widget.outletRegion) {
+      _resolve();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_listening) {
+      IpCountryCache.removeListener(_onCacheUpdate);
+      _listening = false;
+    }
+    super.dispose();
+  }
+
+  void _resolve() {
+    _code = RegionFlagUtils.detectCountryCode(
+      tag: widget.tag,
+      server: widget.server,
+      outletRegion: widget.outletRegion,
+    );
+    if (_code != null) {
+      return;
+    }
+    // 同步匹配不到且地址是 IP：触发异步归属查询，查完重建。
+    if (!IpCountryCache.isIp(widget.server.trim())) {
+      return;
+    }
+    if (!_listening) {
+      IpCountryCache.addListener(_onCacheUpdate);
+      _listening = true;
+    }
+    RegionFlagUtils.resolveCountryCodeAsync(
+      tag: widget.tag,
+      server: widget.server,
+      outletRegion: widget.outletRegion,
+    ).then((code) {
+      if (!mounted || code == null || code == _code) {
+        return;
+      }
+      setState(() {
+        _code = code;
+      });
+    });
+  }
+
+  void _onCacheUpdate() {
+    if (!mounted || _code != null) {
+      return;
+    }
+    RegionFlagUtils.resolveCountryCodeAsync(
+      tag: widget.tag,
+      server: widget.server,
+      outletRegion: widget.outletRegion,
+    ).then((code) {
+      if (!mounted || code == null) {
+        return;
+      }
+      setState(() {
+        _code = code;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RegionFlagUtils.buildFlag(
+      countryCode: _code,
+      height: widget.height,
+      fallbackColor: widget.fallbackColor,
+    );
   }
 }
