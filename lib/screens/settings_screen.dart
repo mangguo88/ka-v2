@@ -180,6 +180,72 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     );
   }
 
+  // karing-v2：主题色 7 种拾取器（设置页“界面”组，主题下拉下面那一行）。
+  // 点一个立即换色并保存；当前选中的色板显示白勾+描边圆环，长按/悬停看中文名。
+  Widget _buildThemeAccentSwatches() {
+    final String current = SettingManager.getConfig().ui.themeAccent;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text("主题色"),
+        const SizedBox(width: 8),
+        ...ThemeDefine.kThemeAccents.map((accent) {
+          final bool selected = accent.key == current;
+          return Padding(
+            padding: const EdgeInsets.only(right: 5),
+            child: Tooltip(
+              message: accent.name,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () async {
+                  if (accent.key ==
+                      SettingManager.getConfig().ui.themeAccent) {
+                    return;
+                  }
+                  SettingManager.getConfig().ui.themeAccent = accent.key;
+                  SettingManager.setDirty(true);
+                  await SettingManager.save();
+                  if (!mounted) {
+                    return;
+                  }
+                  setState(() {});
+                },
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  padding: selected ? const EdgeInsets.all(2) : null,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: selected
+                        ? Border.all(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            width: 1.5,
+                          )
+                        : null,
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: accent.main,
+                      shape: BoxShape.circle,
+                    ),
+                    child: selected
+                        ? const Icon(
+                            Icons.check,
+                            size: 13,
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+        Text(ThemeDefine.accentName(current)),
+      ],
+    );
+  }
+
   Future<List<GroupItem>> getGroupOptionsWithTryCatch() async {
     try {
       return await getGroupOptions();
@@ -1129,6 +1195,14 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
 
                 setState(() {});
               },
+            ),
+          ),
+          // karing-v2：主题色 7 种拾取器（点一个立即换色并保存）。
+          GroupItemOptions(
+            textOptions: GroupItemTextOptions(
+              name: "",
+              text: "",
+              child: _buildThemeAccentSwatches(),
             ),
           ),
           if (Platform.isWindows) ...[

@@ -212,10 +212,10 @@ class PathUtils {
       return "KA-V2.exe";
     }
     if (Platform.isMacOS) {
-      return "Karing";
+      return "KA-V2";
     }
     if (Platform.isLinux) {
-      return "Karing";
+      return "KA-V2";
     }
     return "";
   }

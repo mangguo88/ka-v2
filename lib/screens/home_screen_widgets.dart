@@ -16,6 +16,7 @@ import 'package:karing/app/utils/clash_api.dart';
 import 'package:karing/app/utils/path_utils.dart';
 import 'package:karing/app/utils/platform_utils.dart';
 import 'package:karing/app/utils/proxy_conf_utils.dart';
+import 'package:karing/app/utils/region_flag_utils.dart';
 import 'package:karing/app/utils/singbox_config_builder.dart';
 import 'package:karing/app/utils/v2ray_txt_utils.dart';
 import 'package:karing/i18n/strings.g.dart';
@@ -3572,6 +3573,40 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
+  /// KA-V2：别名格——国旗 + 别名（网页版效果图：别名列前有国旗图，
+  /// 认不到地区显示地球图标）。
+  Widget _aliasCell(ProxyConfig server, Color? textColor) {
+    final code = RegionFlagUtils.detectCountryCode(
+      tag: server.tag,
+      server: server.server,
+      outletRegion: server.outletregion,
+    );
+    return Row(
+      children: [
+        RegionFlagUtils.buildFlag(
+          countryCode: code,
+          height: RegionFlagUtils.kListFlagHeight,
+          fallbackColor:
+              textColor ??
+              Theme.of(context).colorScheme.onSurface.withAlpha(180),
+        ),
+        const SizedBox(width: 4),
+        Expanded(child: _cellText(server.tag, color: textColor)),
+      ],
+    );
+  }
+
+  /// KA-V2：九宫格国旗高度（网页版：默认 14、紧凑 11、宽松 17）。
+  double get _gridFlagHeight {
+    if (_gridCardWidth == ThemeDefine.kGridCardWidthCompact) {
+      return RegionFlagUtils.kGridFlagHeightCompact;
+    }
+    if (_gridCardWidth == ThemeDefine.kGridCardWidthLoose) {
+      return RegionFlagUtils.kGridFlagHeightLoose;
+    }
+    return RegionFlagUtils.kGridFlagHeight;
+  }
+
   Widget _row(ProxyConfig server) {
     final theme = Theme.of(context);
     // karing-v2：选中行实心主题色底（网页版效果图）；浅色下深字、深色下白字，
@@ -3615,7 +3650,7 @@ class ServerTableCardState extends State<ServerTableCard> {
               child: Row(
                 children: [
                   _cell('type', _cellText(server.getShowType(), color: textColor)),
-                  _cell('alias', _cellText(server.tag, color: textColor)),
+                  _cell('alias', _aliasCell(server, textColor)),
                   _cell('address', _cellText(server.server, color: textColor)),
                   _cell(
                     'port',
@@ -4057,10 +4092,16 @@ class ServerTableCardState extends State<ServerTableCard> {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.public,
-                    size: 16,
-                    color:
+                  // KA-V2：九宫格国旗（网页版效果图：卡片顶部国旗+节点名，
+                  // 认不到地区显示地球图标）。
+                  RegionFlagUtils.buildFlag(
+                    countryCode: RegionFlagUtils.detectCountryCode(
+                      tag: server.tag,
+                      server: server.server,
+                      outletRegion: server.outletregion,
+                    ),
+                    height: _gridFlagHeight,
+                    fallbackColor:
                         textColor ??
                         theme.colorScheme.onSurface.withAlpha(180),
                   ),

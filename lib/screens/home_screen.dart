@@ -2447,7 +2447,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         children: [
           _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
           const Text(
-            "karing-v2",
+            "KA-V2",
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
           ),
           const SizedBox(width: 6),
@@ -3119,7 +3119,7 @@ class _BrandIconState extends State<_BrandIcon>
   }
 }
 
-/// karing-v2：离子圈——一圈轨道圆 + 5 个小圆点（网页版效果图）。
+/// karing-v2：离子圈——一圈轨道圆 + 五边形连线 + 5 个小圆点（网页版效果图）。
 class _IonRingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -3131,9 +3131,23 @@ class _IonRingPainter extends CustomPainter {
       ..strokeWidth = 1;
     canvas.drawCircle(center, radius, orbitPaint);
     final dotPaint = Paint()..color = ThemeDefine.kColorGreenBright;
+    // 五边形连线：把 5 个小圆点按顺序连起来。
+    final linePaint = Paint()
+      ..color = Colors.green.withAlpha(120)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final points = <Offset>[];
     for (int i = 0; i < 5; i++) {
       final angle = (i / 5) * 2 * pi - pi / 2;
-      final pos = center + Offset(cos(angle) * radius, sin(angle) * radius);
+      points.add(center + Offset(cos(angle) * radius, sin(angle) * radius));
+    }
+    final path = Path()..moveTo(points[0].dx, points[0].dy);
+    for (int i = 1; i < 5; i++) {
+      path.lineTo(points[i].dx, points[i].dy);
+    }
+    path.close();
+    canvas.drawPath(path, linePaint);
+    for (final pos in points) {
       canvas.drawCircle(pos, 2.2, dotPaint);
     }
   }

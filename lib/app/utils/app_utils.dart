@@ -13,7 +13,7 @@ abstract final class AppUtils {
   }
 
   static String getName() {
-    return "Karing";
+    return "KA-V2";
   }
 
   static String getReleaseVersion() {

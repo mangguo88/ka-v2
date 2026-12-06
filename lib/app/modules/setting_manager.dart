@@ -140,6 +140,8 @@ class SettingConfigItemStatistics {
 
 class SettingConfigItemUI {
   String theme = "light";
+  // karing-v2：主题色（7 种拾取器，见 ThemeDefine.kThemeAccents），默认绿色。
+  String themeAccent = "green";
   bool autoOrientation = false;
   bool hideDockIcon = false; //macos
   bool excludeFromRecent = false; // android
@@ -162,6 +164,7 @@ class SettingConfigItemUI {
 
   Map<String, dynamic> toJson() => {
     'theme': theme,
+    'theme_accent': themeAccent,
     'server_table_column_widths': serverTableColumnWidths,
     'server_table_grid_view': serverTableGridView,
     'server_grid_card_width': serverGridCardWidth,
@@ -182,6 +185,7 @@ class SettingConfigItemUI {
       return;
     }
     theme = map["theme"] ?? "";
+    themeAccent = map["theme_accent"] ?? "green";
     serverTableColumnWidths = map["server_table_column_widths"] ?? "";
     serverTableGridView = map["server_table_grid_view"] ?? false;
     serverGridCardWidth = map["server_grid_card_width"] ?? 164;
