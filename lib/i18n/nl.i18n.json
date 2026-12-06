@@ -140,6 +140,8 @@
         "portSettingRule": "Op regels gebaseerd",
         "portSettingDirectAll": "Alles direct",
         "portSettingProxyAll": "Alles via proxy",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Controle en synchronisatie",
         "portSettingCluster": "Cluster-service",
         "modifyPort": "Poort wijzigen",

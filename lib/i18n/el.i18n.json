@@ -140,6 +140,8 @@
         "portSettingRule": "Βασισμένο σε κανόνες",
         "portSettingDirectAll": "Όλα άμεσα",
         "portSettingProxyAll": "Όλα μέσω Proxy",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Έλεγχος και Συγχρονισμός",
         "portSettingCluster": "Υπηρεσία Cluster",
         "modifyPort": "Τροποποίηση θύρας",

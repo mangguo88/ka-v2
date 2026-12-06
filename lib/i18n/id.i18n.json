@@ -140,6 +140,8 @@
         "portSettingRule": "Berdasarkan aturan",
         "portSettingDirectAll": "Semua langsung",
         "portSettingProxyAll": "Semua melalui proxy",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Kontrol dan sinkronisasi",
         "portSettingCluster": "Layanan klaster",
         "modifyPort": "Ubah port",

@@ -140,6 +140,8 @@
         "portSettingRule": "Действуют все правила",
         "portSettingDirectAll": "Всё подключено напрямую",
         "portSettingProxyAll": "Всё идёт через прокси",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Управление и синхронизация",
         "portSettingCluster": "Кластерный сервис",
         "modifyPort": "Изменить порт",

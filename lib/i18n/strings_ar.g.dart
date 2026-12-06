@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$ar implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'القاعدة القائمة';
 	@override String get portSettingDirectAll => 'توجيه كل شيء';
 	@override String get portSettingProxyAll => 'وكيل الكل';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'السيطرة والمزامنة';
 	@override String get portSettingCluster => 'خدمة الكتلة';
 	@override String get modifyPort => 'تعديل المنفذ';
@@ -1094,6 +1096,8 @@ extension on TranslationsAr {
 			'SettingsScreen.portSettingRule' => 'القاعدة القائمة',
 			'SettingsScreen.portSettingDirectAll' => 'توجيه كل شيء',
 			'SettingsScreen.portSettingProxyAll' => 'وكيل الكل',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'السيطرة والمزامنة',
 			'SettingsScreen.portSettingCluster' => 'خدمة الكتلة',
 			'SettingsScreen.modifyPort' => 'تعديل المنفذ',
@@ -1496,10 +1500,10 @@ extension on TranslationsAr {
 			'meta.profileEditTestLatencyAutoRemove' => 'إزالة الخوادم التي تفشل تلقائيا اختبارات الكمون',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'جرب ما يصل إلى 3 مرات',
 			'meta.profileImport' => 'استيراد ملف الملف الشخصي',
-			'meta.profileAddUrlOrContent' => 'إضافة رابط ملف التعريف',
-			'meta.profileExists' => 'الملف الشخصي موجود بالفعل ، من فضلك لا تضيفه مرارًا وتكرارًا',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'إضافة رابط ملف التعريف',
+			'meta.profileExists' => 'الملف الشخصي موجود بالفعل ، من فضلك لا تضيفه مرارًا وتكرارًا',
 			'meta.profileUrlOrContent' => 'رابط/محتوى الملف الشخصي',
 			'meta.profileUrlOrContentHit' => 'ارتباط ملف التعريف/المحتوى [مطلوب] (دعم الدعم ، V2Ray (مدعوم الدفعة) ، خبأ ، karing ، sing-box ، shadowsocks ، روابط الملف الشخصي الفرعي)',
 			'meta.profileUrlOrContentCannotEmpty' => 'لا يمكن أن يكون رابط الملف الشخصي فارغًا',

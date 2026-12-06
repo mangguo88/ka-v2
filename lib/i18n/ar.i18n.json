@@ -140,6 +140,8 @@
         "portSettingRule": "القاعدة القائمة",
         "portSettingDirectAll": "توجيه كل شيء",
         "portSettingProxyAll": "وكيل الكل",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "السيطرة والمزامنة",
         "portSettingCluster": "خدمة الكتلة",
         "modifyPort": "تعديل المنفذ",

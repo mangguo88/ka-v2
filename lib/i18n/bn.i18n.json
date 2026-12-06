@@ -140,6 +140,8 @@
         "portSettingRule": "রুল-ভিত্তিক",
         "portSettingDirectAll": "সব সরাসরি",
         "portSettingProxyAll": "সব প্রক্সি",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "নিয়ন্ত্রণ এবং সিঙ্ক",
         "portSettingCluster": "ক্লাস্টার সার্ভিস",
         "modifyPort": "পোর্ট পরিবর্তন করুন",

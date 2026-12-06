@@ -140,6 +140,8 @@
         "portSettingRule": "규칙 기반",
         "portSettingDirectAll": "모두 직접 연결",
         "portSettingProxyAll": "모두 프록시",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "제어 및 동기화",
         "portSettingCluster": "클러스터 서비스",
         "modifyPort": "포트 수정",

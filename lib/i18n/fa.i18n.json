@@ -140,6 +140,8 @@
         "portSettingRule": "قانون محور",
         "portSettingDirectAll": "مستقیم‌شدن همه",
         "portSettingProxyAll": "پروکسی‌شدن همه",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "کنترل و همگام‌سازی",
         "portSettingCluster": "سرویس کلاستر",
         "modifyPort": "اصلاح پورت",

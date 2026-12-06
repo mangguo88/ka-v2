@@ -140,6 +140,8 @@
         "portSettingRule": "ルールベース",
         "portSettingDirectAll": "すべて直接接続",
         "portSettingProxyAll": "すべてプロキシ",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "制御と同期",
         "portSettingCluster": "クラスターサービス",
         "modifyPort": "ポートを変更",
