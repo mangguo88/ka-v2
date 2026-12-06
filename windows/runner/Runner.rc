@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "karing-v2" "\0"
-            VALUE "FileDescription", "karing-v2" "\0"
+            VALUE "CompanyName", "KA-V2" "\0"
+            VALUE "FileDescription", "KA-V2" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "karing-v2" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2022 karing-v2. All rights reserved." "\0"
-            VALUE "OriginalFilename", "karing-v2.exe" "\0"
-            VALUE "ProductName", "karing-v2" "\0"
+            VALUE "InternalName", "KA-V2" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2022 KA-V2. All rights reserved." "\0"
+            VALUE "OriginalFilename", "KA-V2.exe" "\0"
+            VALUE "ProductName", "KA-V2" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
