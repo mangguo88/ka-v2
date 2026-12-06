@@ -128,6 +128,10 @@ class SingboxOutboundTailscaleOptions extends SingboxJsonServerOptions {
   String? stateDirectory;
   bool? acceptRoutes;
   bool? systemInterface;
+  // karing-v2：出口节点（sing-box 1.12+ Endpoint 形态的 exit_node，
+  // string，填出口节点名/IP；空表示不指定）。注意与 advertise_exit_node
+  // 语义相反（那是把自己通告为出口节点），这里不要混用。
+  String? exitNode;
 
   SingboxOutboundTailscaleOptions({
     super.server,
@@ -137,6 +141,7 @@ class SingboxOutboundTailscaleOptions extends SingboxJsonServerOptions {
     this.stateDirectory,
     this.acceptRoutes,
     this.systemInterface,
+    this.exitNode,
   });
 
   @override
@@ -158,6 +163,9 @@ class SingboxOutboundTailscaleOptions extends SingboxJsonServerOptions {
     if (systemInterface != null) {
       ret['system_interface'] = systemInterface;
     }
+    if (exitNode != null && exitNode!.isNotEmpty) {
+      ret['exit_node'] = exitNode;
+    }
     return ret;
   }
 
@@ -172,6 +180,7 @@ class SingboxOutboundTailscaleOptions extends SingboxJsonServerOptions {
     stateDirectory = map["state_directory"];
     acceptRoutes = map["accept_routes"];
     systemInterface = map["system_interface"];
+    exitNode = map["exit_node"];
   }
 
   static SingboxOutboundTailscaleOptions? fromJsonStatic(

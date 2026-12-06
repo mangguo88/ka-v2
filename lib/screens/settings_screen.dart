@@ -1827,6 +1827,10 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     bool enable = settingConfig.tailscale.enable;
     String authKey = settingConfig.tailscale.authKey;
     String hostname = settingConfig.tailscale.hostname;
+    // karing-v2：出口节点开关+输入框。开关开时填节点名/IP（存在设置里），
+    // 关时清空；开关状态与 exitNode 是否为空一致。
+    String exitNode = settingConfig.tailscale.exitNode;
+    bool useExitNode = exitNode.isNotEmpty;
     Future<List<GroupItem>> getOptions(
       BuildContext context,
       SetStateCallback? setstate,
@@ -1863,6 +1867,32 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             },
           ),
         ),
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: "出口节点",
+            tips: "开启后流量经指定的出口节点出去；关闭则不指定",
+            switchValue: useExitNode,
+            onSwitch: (bool value) async {
+              useExitNode = value;
+              if (!value) {
+                exitNode = "";
+              }
+              setstate?.call();
+            },
+          ),
+        ),
+        GroupItemOptions(
+          textFormFieldOptions: GroupItemTextFieldOptions(
+            name: "出口节点",
+            hint: "节点名或 IP",
+            text: exitNode,
+            textWidthPercent: 0.6,
+            enabled: useExitNode,
+            onChanged: (String value) {
+              exitNode = value.trim();
+            },
+          ),
+        ),
       ];
 
       return [GroupItem(options: options)];
@@ -1882,6 +1912,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             settingConfig.tailscale.enable = enable;
             settingConfig.tailscale.authKey = authKey;
             settingConfig.tailscale.hostname = hostname;
+            // karing-v2：出口节点开关关时清空，开关开时存输入框的值。
+            settingConfig.tailscale.exitNode = useExitNode ? exitNode : "";
             SettingManager.setDirty(true);
             if (enable) {
               if (ServerManager.getCustomTailscaleGroup() == null) {

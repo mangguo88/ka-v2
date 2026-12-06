@@ -14,6 +14,8 @@ import 'package:karing/app/utils/network_utils.dart';
 import 'package:karing/app/utils/path_utils.dart';
 import 'package:karing/app/utils/platform_utils.dart';
 import 'package:karing/app/utils/proxy_conf_utils.dart';
+import 'package:karing/app/utils/singbox_outbound.dart'
+    hide SingboxOutboundOptions;
 import 'package:karing/i18n/strings.g.dart';
 import 'package:tuple/tuple.dart';
 
@@ -793,7 +795,31 @@ class SingboxConfigBuilder {
   }
 
   static List<dynamic> endpoints(List<dynamic> outbounds) {
-    return [];
+    // karing-v2：my-tailscale 从出站形态迁移到 Endpoint 形态（sing-box 1.12+，
+    // 核心版本 1.14.0；出站形态的 tailscale 在 1.12 已移除，继续发进 outbounds
+    // 会被核心拒掉）。Endpoint 字段写法与原来出站一致（auth_key/hostname/
+    // state_directory/accept_routes/system_interface），外加 exit_node。
+    // 来源是 ServerManager 里的 my-tailscale 节点（authKey/hostname 已由
+    // syncCustomTailscaleServerFromSettings 同步），exitNode 以设置为准。
+    // 注意：入参 outbounds 里已不含 tailscale（它在收集时即被排除），故
+    // 这里直接读 ServerManager，不从 outbounds 里找。
+    List<dynamic> ret = [];
+    if (ServerManager.isCustomTailscaleAvailable()) {
+      var server = ServerManager.getCustomTailscaleServer();
+      if (server != null) {
+        var options =
+            SingboxOutboundTailscaleOptions.fromJsonStatic(server.raw) ??
+            SingboxOutboundTailscaleOptions();
+        var exitNode =
+            SettingManager.getConfig().tailscale.exitNode.trim();
+        options.exitNode = exitNode.isEmpty ? null : exitNode;
+        var ep = options.toJson();
+        ep["type"] = "tailscale";
+        ep["tag"] = ServerManager.getCustomTailscaleServerTag();
+        ret.add(ep);
+      }
+    }
+    return ret;
   }
 
   static SingboxDNSOptions dns(

@@ -1791,6 +1791,11 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
     Set<String> selectOutboundTags = {};
     List<dynamic> allOutBounds = [];
     for (var server in item.servers) {
+      // karing-v2：tailscale 是 Endpoint 形态，不进 outbounds（由
+      // SingboxConfigBuilder.endpoints() 另行输出），这里跳过。
+      if (server.type == "tailscale") {
+        continue;
+      }
       selectOutboundTags.add(server.tag);
       var bound = SingboxConfigBuilder.buildOutbound(server);
       if (bound != null) {

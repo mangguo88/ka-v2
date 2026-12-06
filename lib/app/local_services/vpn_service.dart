@@ -23,6 +23,7 @@ import 'package:karing/app/utils/platform_utils.dart';
 import 'package:karing/app/utils/proxy_conf_utils.dart';
 import 'package:karing/app/utils/ruleset_codes_utils.dart';
 import 'package:karing/app/utils/singbox_config_builder.dart';
+import 'package:karing/app/utils/windows_system_proxy.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:tuple/tuple.dart';
@@ -442,6 +443,31 @@ class VPNService {
   static Future<void> setSystemProxy(bool enable) async {
     if (getSupportSystemProxy()) {
       try {
+        // karing-v2：Windows 走真实现（注册表 + WinINet 通知，HTTP/SOCKS
+        // 端口分开设）；vpn-service 占位包的 setSystemProxy 是空操作，
+        // 不走它。macOS/Linux 仍走占位（未实现，与之前一致）。
+        if (Platform.isWindows) {
+          var options = await getSystemProxyOptions();
+          var proxy = SettingManager.getConfig().proxy;
+          if (enable) {
+            await WindowsSystemProxy.setProxy(
+              host: options.host,
+              httpPort: options.httpPort ?? proxy.httpLocalPort,
+              socksPort: options.socksPort ?? proxy.socksLocalPort,
+              bypassDomains: proxy.systemProxyBypassDomain,
+              bypassEnabled: proxy.bypassSystemProxy,
+            );
+          } else {
+            if (await WindowsSystemProxy.isOurProxyEnabled(
+              host: options.host,
+              httpPort: options.httpPort ?? proxy.httpLocalPort,
+              socksPort: options.socksPort ?? proxy.socksLocalPort,
+            )) {
+              await WindowsSystemProxy.clearProxy();
+            }
+          }
+          return;
+        }
         if (enable) {
           await FlutterVpnService.setSystemProxy(await getSystemProxyOptions());
         } else {
@@ -458,6 +484,16 @@ class VPNService {
 
   static Future<bool> getSystemProxy() async {
     if (getSupportSystemProxy()) {
+      // karing-v2：Windows 读注册表真值；其余平台仍走占位。
+      if (Platform.isWindows) {
+        var options = await getSystemProxyOptions();
+        var proxy = SettingManager.getConfig().proxy;
+        return WindowsSystemProxy.isOurProxyEnabled(
+          host: options.host,
+          httpPort: options.httpPort ?? proxy.httpLocalPort,
+          socksPort: options.socksPort ?? proxy.socksLocalPort,
+        );
+      }
       bool enable = await FlutterVpnService.getSystemProxyEnable(
           await getSystemProxyOptions());
       return enable;
@@ -663,6 +699,13 @@ class VPNService {
       }
 
       for (var server in group.servers) {
+        // karing-v2：my-tailscale 是 Endpoint 形态，不进 outbounds（sing-box
+        // 1.12+ 出站形态的 tailscale 已移除）；它由
+        // SingboxConfigBuilder.endpoints() 另行输出。这里显式排除，避免
+        // 将来有人给该节点补了 server/server_port 后又混进出站。
+        if (server.type == "tailscale") {
+          continue;
+        }
         if (server.tag.isEmpty ||
             server.server.isEmpty ||
             server.serverport == 0) {
@@ -738,7 +781,13 @@ class VPNService {
       allOutboundsTags,
       allOutbounds.item1,
     );
-    if (selectOutboundTags.isEmpty) {
+    // karing-v2：当前节点是 my-tailscale（Endpoint 形态）时，允许
+    // selectOutboundTags 为空（它不在出站列表里，urltest 测不到它；
+    // 路由 final 直接指向 endpoint tag，不依赖 urltest）。
+    bool currentIsTailscale =
+        currentServer.groupid == ServerManager.getCustomTailscaleGroupId() &&
+        currentServer.tag == ServerManager.getCustomTailscaleServerTag();
+    if (selectOutboundTags.isEmpty && !currentIsTailscale) {
       return ReturnResultError(options.expiredServerError, report: false);
     }
     Set<String> urltestCustomGroupTags = {};
@@ -792,13 +841,30 @@ class VPNService {
             options.disabledServerError,
             report: false);
       }
-      if (!allOutboundsTags.contains(currentServer.tag)) {
-        return ReturnResultError(
-            options.invalidServerError,
-            report: false);
-      }
+      // karing-v2：my-tailscale 是 Endpoint 形态，不在 allOutboundsTags 里；
+      // 选它当当前节点时不走出站校验，直接以 endpoint tag 作为当前出站，
+      // 路由 final 会指向该 endpoint（sing-box 允许路由指向 endpoint tag）。
+      // 若 Tailscale 未启用/节点不存在，则按无效节点处理。
+      if (currentServer.groupid == ServerManager.getCustomTailscaleGroupId() &&
+          currentServer.tag == ServerManager.getCustomTailscaleServerTag()) {
+        if (!ServerManager.isCustomTailscaleAvailable()) {
+          return ReturnResultError(
+              options.invalidServerError,
+              report: false);
+        }
+        selectOutbound = {
+          "tag": ServerManager.getCustomTailscaleServerTag(),
+          "type": "tailscale",
+        };
+      } else {
+        if (!allOutboundsTags.contains(currentServer.tag)) {
+          return ReturnResultError(
+              options.invalidServerError,
+              report: false);
+        }
 
-      selectOutbound = SingboxConfigBuilder.buildOutbound(currentServer);
+        selectOutbound = SingboxConfigBuilder.buildOutbound(currentServer);
+      }
     }
 
     var diversionGroupsResult = ServerManager.getDiversionGroups();
@@ -974,6 +1040,10 @@ class VPNService {
         allOutboundsTags,
         setting.frontProxy,
         exportType);
+
+    // karing-v2：my-tailscale 以 Endpoint 形态发进 config.endpoints
+    //（sing-box 1.12+，含 exit_node）；出站里已不含它。
+    config.endpoints = SingboxConfigBuilder.endpoints(config.outbounds);
 
     var sitecodesHashCode = await RulesetCodesUtils.siteCodesHashCode();
     var ipcodesHashCode = await RulesetCodesUtils.ipCodesHashCode();

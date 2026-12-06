@@ -2180,10 +2180,12 @@ class ServerManager {
     return "tailscaleDevice-${Platform.operatingSystem}";
   }
 
-  // karing-v2：把设置里的 authKey/hostname 同步写进已存在的 my-tailscale
+  // karing-v2：把设置里的 authKey/hostname/exitNode 同步写进已存在的 my-tailscale
   // 节点：设置里有值就以设置为准（节点 authKey 原来为空的补上，设置页改了
   // 新 key 的也跟着换；hostname 有值就用设置的），设置里为空则不动节点
   // 现有值；改动了就写回 raw 并标脏。没有节点时返回 false。
+  // 注意：exitNode 为空表示不指定出口节点——同步时只在设置有值时写进 raw，
+  // 设置为空时把 raw 里的 exit_node 清掉（关开关即清空），与开关语义一致。
   static bool syncCustomTailscaleServerFromSettings() {
     var server = getCustomTailscaleServer();
     if (server == null) {
@@ -2201,6 +2203,11 @@ class ServerManager {
     var hostname = setting.hostname.trim();
     if (hostname.isNotEmpty && options.hostname != hostname) {
       options.hostname = hostname;
+      changed = true;
+    }
+    var exitNode = setting.exitNode.trim();
+    if (options.exitNode != exitNode) {
+      options.exitNode = exitNode.isEmpty ? null : exitNode;
       changed = true;
     }
     if (changed) {
@@ -2224,7 +2231,8 @@ class ServerManager {
     getOrCreateCustomGroup();
 
     // karing-v2：修 bug：authKey 不再写死 ""，读设置里的值（没有就空）；
-    // hostname 同样读设置，设置为空时用自动生成的 tailscaleDevice-<系统>。
+    // hostname 同样读设置，设置为空时用自动生成的 tailscaleDevice-<系统>；
+    // exitNode 读设置（空表示不指定出口节点）。
     var settingConfig = SettingManager.getConfig();
     final options = SingboxOutboundTailscaleOptions(
       authKey: settingConfig.tailscale.authKey,
@@ -2232,6 +2240,9 @@ class ServerManager {
       stateDirectory: "tailscale",
       acceptRoutes: false,
       systemInterface: false,
+      exitNode: settingConfig.tailscale.exitNode.trim().isEmpty
+          ? null
+          : settingConfig.tailscale.exitNode.trim(),
     );
     var server = ProxyConfig();
     server.groupid = ServerManager.getCustomTailscaleGroupId();

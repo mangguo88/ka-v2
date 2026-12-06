@@ -74,18 +74,18 @@ class SettingConfigItemUICloudflareWarp {
 
 class SettingConfigItemUITailscale {
   // karing-v2：启用开关（默认关）、主机名（默认 "" 表示用自动生成的
-  // tailscaleDevice-<系统>）。
-  // 注意：没有 exitNode 字段——sing-box 出站形态没有 exit_node 字段，
-  // exit_node 是 1.12+ Endpoint 形态的 string 字段（填出口节点名/IP），
-  // 不是 bool 开关；本仓库的 my-tailscale 仍以出站 raw 发进 outbounds、
-  // SingboxConfigBuilder.endpoints() 恒返回 []，故不编造该开关。
+  // tailscaleDevice-<系统>）、出口节点（默认 "" 表示不指定；填出口节点名/IP）。
+  // 出口节点对应 sing-box 1.12+ Endpoint 形态的 exit_node（string）；
+  // advertise_exit_node 语义相反（把自己通告为出口节点），这里不用。
   bool enable = false;
   String authKey = "";
   String hostname = "";
+  String exitNode = "";
   Map<String, dynamic> toJson() => {
     'enable': enable,
     'auth_key': authKey,
     'hostname': hostname,
+    'exit_node': exitNode,
   };
   void fromJson(Map<String, dynamic>? map) {
     if (map == null) {
@@ -95,6 +95,7 @@ class SettingConfigItemUITailscale {
     enable = map["enable"] ?? false;
     authKey = map["auth_key"] ?? "";
     hostname = map["hostname"] ?? "";
+    exitNode = map["exit_node"] ?? "";
   }
 
   static SettingConfigItemUITailscale fromJsonStatic(
