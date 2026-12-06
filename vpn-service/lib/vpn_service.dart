@@ -291,11 +291,17 @@ class FlutterVpnService {
         VpnServiceResultError('service core config not found'),
       );
     }
-    // karing-v2：service.json 也必须存在且传给 exe（-s）。run 命令的
-    // karing 扩展启动时读 service.json 拿控制端口/work_dir 等；不传
-    // -s 时它读空路径，FATAL "open : The system cannot find the file
-    // specified."、exit code 1——就是这次用户报的错。先在这里拦掉，
-    // 缺文件时报明白话，不再拉起一个必退的进程。
+    // karing-v2：只传 -s，不传 -c。run 命令的 karing 扩展读 service.json
+    // 拿控制端口/work_dir/core_path 等，并自己用 core_path 加载核心配置；
+    // 再传 -c 会让同一份 service_core.json 被加载两次、合并成一份
+    // （sing-box 的 readConfigAndMerge 会把两个 -c 文件数组拼起来），
+    // 于是报 "unmarshal merged config: duplicate inbound tag:
+    // mixed_in_direct"、exit code 1——2026-12-06 测延迟报的就是这个错。
+    // 实测：官方 sing-box 1.14.0 单文件 check 通过；同一文件传两次
+    // （-c config.json -c config.json）复现一字不差的 FATAL；而单文件
+    // 本身有重复 tag 时报错是 "decode config at ...: duplicate inbound
+    // tag: ..."（措辞不同），所以不是我们生成的配置里有重复。
+    // core_path 的存在校验仍保留在上面（缺文件时报明白话）。
     final serviceConfigPath = _serviceConfigPath;
     if (serviceConfigPath.isEmpty ||
         !await File(serviceConfigPath).exists()) {
@@ -323,7 +329,7 @@ class FlutterVpnService {
     try {
       process = await Process.start(
         exePath,
-        ['run', '-c', corePath, '-s', serviceConfigPath],
+        ['run', '-s', serviceConfigPath],
         workingDirectory: runDir,
         runInShell: false,
       );
