@@ -209,7 +209,7 @@ class PathUtils {
 
   static String getExeName() {
     if (Platform.isWindows) {
-      return "karing.exe";
+      return "karing-v2.exe";
     }
     if (Platform.isMacOS) {
       return "Karing";
