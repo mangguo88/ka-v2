@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:karing/app/local_services/vpn_service.dart';
 import 'package:karing/app/modules/biz.dart';
 import 'package:karing/app/modules/server_manager.dart';
@@ -16,6 +17,7 @@ import 'package:karing/app/utils/path_utils.dart';
 import 'package:karing/app/utils/platform_utils.dart';
 import 'package:karing/app/utils/proxy_conf_utils.dart';
 import 'package:karing/app/utils/singbox_config_builder.dart';
+import 'package:karing/app/utils/v2ray_txt_utils.dart';
 import 'package:karing/i18n/strings.g.dart';
 import 'package:karing/screens/common_widget.dart';
 import 'package:karing/screens/dialog_utils.dart';
@@ -2083,6 +2085,14 @@ class _ServerTableCardState extends State<ServerTableCard> {
   String _testingTag = "";
   String _selectedTag = "";
   bool _testingAll = false;
+  Offset _secondaryTapPosition = Offset.zero;
+  // karing-v2：右键点下的那一行的全局矩形（编辑框贴着它弹）。
+  Rect _rowRect = Rect.zero;
+  // karing-v2：表格键盘快捷键（Ctrl+C 复制选中节点、Ctrl+V 粘贴节点），
+  // 只在表格获得焦点时生效，不全局抢快捷键。
+  final FocusNode _tableFocusNode = FocusNode();
+  // karing-v2：右键点分组胶囊时的屏幕坐标（分组右键菜单锚点）。
+  Offset _groupTapPosition = Offset.zero;
 
   @override
   void initState() {
@@ -2117,6 +2127,13 @@ class _ServerTableCardState extends State<ServerTableCard> {
         _testingAll = ServerManager.isTestLatency(widget.currentGroupId);
       });
     });
+  }
+
+  @override
+  void dispose() {
+    ServerManager.removeListener(hashCode);
+    _tableFocusNode.dispose();
+    super.dispose();
   }
 
   @override
@@ -2214,6 +2231,1159 @@ class _ServerTableCardState extends State<ServerTableCard> {
     for (final group in ServerManager.getConfig().items) {
       ServerManager.testOutboundLatencyForGroup(group.groupid);
     }
+  }
+
+  /// 测当前分组延迟：只测当前显示分组的节点（表头“测当前分组延迟”按钮）。
+  Future<void> _testCurrentGroup() async {
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (!ok || !mounted) {
+      return;
+    }
+    setState(() {
+      _testingAll = true;
+    });
+    final err = await ServerManager.testOutboundLatencyForGroup(
+      widget.currentGroupId,
+    );
+    if (!mounted) {
+      return;
+    }
+    if (err != null) {
+      setState(() {
+        _testingAll = false;
+      });
+      DialogUtils.showAlertDialog(
+        context,
+        err.message,
+        showCopy: true,
+        showFAQ: true,
+        withVersion: true,
+      );
+    }
+    // err 为 null 时测试已排队，onEventTestLatency 回调会把 _testingAll 翻回来。
+  }
+
+  /// Ctrl+C：复制当前选中节点的分享链接（复用 _copyServer）。
+  Future<void> _copySelected() async {
+    if (_orderedServers.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "当前分组没有可复制的节点");
+      return;
+    }
+    final server = _orderedServers.firstWhere(
+      (e) => e.tag == _selectedTag,
+      orElse: () => _orderedServers.firstWhere(
+        (e) => e.tag == widget.currentTag,
+        orElse: () => _orderedServers.first,
+      ),
+    );
+    await _copyServer(server);
+  }
+
+  // karing-v2：表格右键菜单 / 粘贴节点 / 新建分组（v2rayN 式直接管理）。
+  // 只改这张表格的管理入口，不改其他行为。
+
+  static String _b64Url(String s) =>
+      base64Url.encode(utf8.encode(s)).replaceAll("=", "");
+
+  static String _urlHost(String host) {
+    if (host.contains(":") && !host.startsWith("[")) {
+      return "[$host]";
+    }
+    return host;
+  }
+
+  static Map<String, dynamic> _asMap(dynamic v) {
+    if (v is Map<String, dynamic>) {
+      return v;
+    }
+    if (v is Map) {
+      return Map<String, dynamic>.from(v);
+    }
+    return <String, dynamic>{};
+  }
+
+  static String _s(Map<String, dynamic> m, String key) {
+    final v = m[key];
+    if (v == null) {
+      return "";
+    }
+    return v.toString();
+  }
+
+  static String _q(Map<String, String> params) {
+    final filtered = <String, String>{};
+    params.forEach((key, value) {
+      if (value.isNotEmpty) {
+        filtered[key] = value;
+      }
+    });
+    return Uri(queryParameters: filtered).query;
+  }
+
+  /// ws/http 传输里的 Host 头（sing-box 里是 headers.Host 列表）。
+  static String _transportHost(Map<String, dynamic> transport) {
+    final headers = _asMap(transport["headers"]);
+    final h = headers["Host"];
+    if (h is List && h.isNotEmpty) {
+      return h.first.toString();
+    }
+    if (h != null) {
+      return h.toString();
+    }
+    return "";
+  }
+
+  static int? _leadingNumber(dynamic v) {
+    if (v is int) {
+      return v;
+    }
+    if (v is num) {
+      return v.toInt();
+    }
+    if (v is String) {
+      final m = RegExp(r"\d+").firstMatch(v);
+      if (m != null) {
+        return int.tryParse(m.group(0)!);
+      }
+    }
+    return null;
+  }
+
+  /// karing-v2：把节点导出成标准分享链接。
+  /// raw 是 sing-box outbound JSON（见 ProxyConfig.fromJson），按各协议常规格式拼；
+  /// 关键字段缺失或类型不支持时返回 null，调用方提示用户，不编造链接。
+  static String? _shareLinkOf(ProxyConfig server) {
+    final Map<String, dynamic> map = _asMap(server.raw);
+    final type = _s(map, "type").isNotEmpty ? _s(map, "type") : server.type;
+    final host = server.server;
+    final port = server.serverport;
+    if (host.isEmpty || port <= 0) {
+      return null;
+    }
+    final name = server.tag;
+    final hostPart = _urlHost(host);
+    final frag = Uri.encodeComponent(name);
+    final tls = _asMap(map["tls"]);
+    final tlsEnabled = tls["enabled"] == true;
+    final reality = _asMap(tls["reality"]);
+    final realityEnabled = reality["enabled"] == true;
+    final utls = _asMap(tls["utls"]);
+    final transport = _asMap(map["transport"]);
+    final transportType = _s(transport, "type");
+    final sni = _s(tls, "server_name");
+    final fp = _s(utls, "fingerprint");
+
+    switch (type) {
+      case "vless":
+        final uuid = _s(map, "uuid");
+        if (uuid.isEmpty) {
+          return null;
+        }
+        final params = <String, String>{
+          "encryption": "none",
+          "security":
+              realityEnabled ? "reality" : (tlsEnabled ? "tls" : "none"),
+          "type": transportType.isEmpty ? "tcp" : transportType,
+        };
+        final flow = _s(map, "flow");
+        if (flow.isNotEmpty) {
+          params["flow"] = flow;
+        }
+        if (sni.isNotEmpty) {
+          params["sni"] = sni;
+        }
+        if (fp.isNotEmpty) {
+          params["fp"] = fp;
+        }
+        if (realityEnabled) {
+          final pbk = _s(reality, "public_key");
+          if (pbk.isNotEmpty) {
+            params["pbk"] = pbk;
+          }
+          final sid = _s(reality, "short_id");
+          if (sid.isNotEmpty) {
+            params["sid"] = sid;
+          }
+        }
+        if (tls["insecure"] == true) {
+          params["allowInsecure"] = "1";
+        }
+        if (transportType == "ws" || transportType == "http") {
+          final path = _s(transport, "path");
+          if (path.isNotEmpty) {
+            params["path"] = path;
+          }
+          final hostHeader = _transportHost(transport);
+          if (hostHeader.isNotEmpty) {
+            params["host"] = hostHeader;
+          }
+        } else if (transportType == "grpc") {
+          final serviceName = _s(transport, "service_name");
+          if (serviceName.isNotEmpty) {
+            params["serviceName"] = serviceName;
+          }
+        }
+        return "vless://$uuid@$hostPart:$port?${_q(params)}#$frag";
+      case "vmess":
+        final uuid = _s(map, "uuid");
+        if (uuid.isEmpty) {
+          return null;
+        }
+        final net = transportType.isEmpty ? "tcp" : transportType;
+        final path = net == "grpc"
+            ? _s(transport, "service_name")
+            : _s(transport, "path");
+        final alpn = tls["alpn"];
+        final json = <String, dynamic>{
+          "v": "2",
+          "ps": name,
+          "add": host,
+          "port": port.toString(),
+          "id": uuid,
+          "aid": map["alter_id"] ?? 0,
+          "scy": _s(map, "security").isEmpty ? "auto" : _s(map, "security"),
+          "net": net,
+          "type": "none",
+          "host": _transportHost(transport),
+          "path": path,
+          "tls": tlsEnabled ? "tls" : "",
+          "sni": sni,
+          "alpn": alpn is List ? alpn.join(",") : "",
+        };
+        return "vmess://${_b64Url(jsonEncode(json))}";
+      case "trojan":
+        final password = _s(map, "password");
+        if (password.isEmpty) {
+          return null;
+        }
+        final params = <String, String>{};
+        if (tlsEnabled) {
+          params["security"] = "tls";
+        }
+        if (sni.isNotEmpty) {
+          params["sni"] = sni;
+        }
+        if (tls["insecure"] == true) {
+          params["allowInsecure"] = "1";
+        }
+        if (fp.isNotEmpty) {
+          params["fp"] = fp;
+        }
+        if (transportType.isNotEmpty) {
+          params["type"] = transportType;
+        }
+        if (transportType == "ws" || transportType == "http") {
+          final path = _s(transport, "path");
+          if (path.isNotEmpty) {
+            params["path"] = path;
+          }
+          final hostHeader = _transportHost(transport);
+          if (hostHeader.isNotEmpty) {
+            params["host"] = hostHeader;
+          }
+        } else if (transportType == "grpc") {
+          final serviceName = _s(transport, "service_name");
+          if (serviceName.isNotEmpty) {
+            params["serviceName"] = serviceName;
+          }
+        }
+        final query = _q(params);
+        return "trojan://${Uri.encodeComponent(password)}@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      case "shadowsocks":
+        final method = _s(map, "method");
+        final password = _s(map, "password");
+        if (method.isEmpty || password.isEmpty) {
+          return null;
+        }
+        final userinfo = _b64Url("$method:$password@$host:$port");
+        final plugin = _s(map, "plugin");
+        String query = "";
+        if (plugin.isNotEmpty) {
+          final opts = _s(map, "plugin_opts");
+          query =
+              "?plugin=${Uri.encodeQueryComponent(opts.isEmpty ? plugin : "$plugin;$opts")}";
+        }
+        return "ss://$userinfo$query#$frag";
+      case "socks":
+        final user = _s(map, "username");
+        final password = _s(map, "password");
+        final inner = user.isNotEmpty
+            ? "$user:$password@$host:$port"
+            : "$host:$port";
+        return "socks://${_b64Url(inner)}#$frag";
+      case "hysteria2":
+        final password = _s(map, "password");
+        final params = <String, String>{};
+        if (sni.isNotEmpty) {
+          params["sni"] = sni;
+        }
+        if (tls["insecure"] == true) {
+          params["insecure"] = "1";
+        }
+        final obfs = _asMap(map["obfs"]);
+        final obfsType = _s(obfs, "type");
+        if (obfsType.isNotEmpty) {
+          params["obfs"] = obfsType;
+        }
+        final obfsPassword = _s(obfs, "password");
+        if (obfsPassword.isNotEmpty) {
+          params["obfs-password"] = obfsPassword;
+        }
+        final up = _leadingNumber(map["up_mbps"]);
+        if (up != null) {
+          params["upmbps"] = up.toString();
+        }
+        final down = _leadingNumber(map["down_mbps"]);
+        if (down != null) {
+          params["downmbps"] = down.toString();
+        }
+        final query = _q(params);
+        final userinfo =
+            password.isEmpty ? "" : "${Uri.encodeComponent(password)}@";
+        return "hysteria2://$userinfo$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      case "hysteria":
+        final auth = _s(map, "auth_str").isEmpty
+            ? _s(map, "auth")
+            : _s(map, "auth_str");
+        final params = <String, String>{"protocol": "udp"};
+        if (auth.isNotEmpty) {
+          params["auth"] = auth;
+        }
+        if (sni.isNotEmpty) {
+          params["peer"] = sni;
+        }
+        if (tls["insecure"] == true) {
+          params["insecure"] = "1";
+        }
+        final obfs = _s(map, "obfs");
+        if (obfs.isNotEmpty) {
+          params["obfs"] = obfs;
+        }
+        final up = _leadingNumber(
+            map["up_mbps"] ?? _s(map, "up").replaceAll(" ", ""));
+        if (up != null) {
+          params["upmbps"] = up.toString();
+        }
+        final down = _leadingNumber(
+            map["down_mbps"] ?? _s(map, "down").replaceAll(" ", ""));
+        if (down != null) {
+          params["downmbps"] = down.toString();
+        }
+        final query = _q(params);
+        return "hysteria://$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      case "tuic":
+        final uuid = _s(map, "uuid");
+        final password = _s(map, "password");
+        if (uuid.isEmpty && password.isEmpty) {
+          return null;
+        }
+        final params = <String, String>{};
+        final congestionControl = _s(map, "congestion_control");
+        if (congestionControl.isNotEmpty) {
+          params["congestion_control"] = congestionControl;
+        }
+        final udpRelayMode = _s(map, "udp_relay_mode");
+        if (udpRelayMode.isNotEmpty) {
+          params["udp_relay_mode"] = udpRelayMode;
+        }
+        if (sni.isNotEmpty) {
+          params["sni"] = sni;
+        }
+        if (tls["insecure"] == true) {
+          params["allow_insecure"] = "1";
+        }
+        final alpn = tls["alpn"];
+        if (alpn is List && alpn.isNotEmpty) {
+          params["alpn"] = alpn.join(",");
+        }
+        final userinfo =
+            "${Uri.encodeComponent(uuid)}:${Uri.encodeComponent(password)}";
+        final query = _q(params);
+        return "tuic://$userinfo@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      case "wireguard":
+        final privateKey = _s(map, "private_key");
+        final peerPublicKey = _s(map, "peer_public_key");
+        if (privateKey.isEmpty) {
+          return null;
+        }
+        final params = <String, String>{};
+        if (peerPublicKey.isNotEmpty) {
+          params["publicKey"] = peerPublicKey;
+        }
+        final localAddress = map["local_address"];
+        if (localAddress is List && localAddress.isNotEmpty) {
+          params["address"] = localAddress.join(",");
+        }
+        final reserved = map["reserved"];
+        if (reserved is List && reserved.isNotEmpty) {
+          params["reserved"] = reserved.join(",");
+        }
+        final mtu = map["mtu"];
+        if (mtu != null) {
+          params["mtu"] = mtu.toString();
+        }
+        final query = _q(params);
+        return "wireguard://${Uri.encodeComponent(privateKey)}@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      default:
+        return null;
+    }
+  }
+
+  /// 右键点某一行，弹出上下文菜单：复制节点 / 测延迟 / 删除节点。
+  Future<void> _showRowMenu(ProxyConfig server) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(
+        _secondaryTapPosition.dx,
+        _secondaryTapPosition.dy,
+        1,
+        1,
+      ),
+      Offset.zero & overlay.size,
+    );
+    final result = await showMenu<String>(
+      context: context,
+      position: position,
+      items: const [
+        PopupMenuItem(value: "edit", child: Text("编辑节点")),
+        PopupMenuItem(value: "copy", child: Text("复制节点")),
+        PopupMenuItem(value: "latency", child: Text("测延迟")),
+        PopupMenuItem(value: "delete", child: Text("删除节点")),
+      ],
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    switch (result) {
+      case "edit":
+        await _editServer(server);
+        break;
+      case "copy":
+        await _copyServer(server);
+        break;
+      case "latency":
+        await _testOne(server);
+        break;
+      case "delete":
+        await _deleteServer(server);
+        break;
+    }
+  }
+
+  /// 复制节点：导出成分享链接，写进剪贴板。
+  Future<void> _copyServer(ProxyConfig server) async {
+    final link = _shareLinkOf(server);
+    if (link == null || link.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(
+        context,
+        "暂不支持导出该类型节点（${server.getShowType()}）",
+      );
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: link));
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("节点链接已复制到剪贴板"),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// 删除节点：从所在分组删掉，保存配置，刷新表格。
+  Future<void> _deleteServer(ProxyConfig server) async {
+    final ok = await DialogUtils.showConfirmDialog(
+      context,
+      "确定删除节点「${server.tag}」吗？",
+    );
+    if (ok != true || !mounted) {
+      return;
+    }
+    final group = ServerManager.getByGroupId(server.groupid);
+    if (group == null) {
+      await DialogUtils.showAlertDialog(context, "找不到该节点所在分组");
+      return;
+    }
+    group.servers.removeWhere((e) => e.tag == server.tag);
+    final use = ServerManager.getUse();
+    use.fav.removeWhere(
+      (e) => e.tag == server.tag && e.groupid == server.groupid,
+    );
+    use.recent.removeWhere(
+      (e) => e.tag == server.tag && e.groupid == server.groupid,
+    );
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    await ServerManager.saveUse();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _orderedServers = List.of(widget.servers);
+    });
+  }
+
+  /// 编辑节点：弹出 v2rayN 式单节点编辑框，改了保存回该节点。
+  /// 字段按协议来，字段名以 singbox_json.dart 的实际字段为准；
+  /// 传输方式只在 raw 里已有 transport 结构时显示，TLS 只在已有 tls 结构时显示。
+  Future<void> _editServer(ProxyConfig server) async {
+    // raw 归一化成 Map<String, dynamic>，保证写回能持久化。
+    final Map<String, dynamic> raw = _asMap(server.raw);
+    server.raw = raw;
+    final type = server.type;
+    final hasTransport = raw["transport"] is Map;
+    final hasTls = raw["tls"] is Map;
+    final Map<String, dynamic> transport = hasTransport
+        ? Map<String, dynamic>.from(raw["transport"] as Map)
+        : <String, dynamic>{};
+    final Map<String, dynamic> tls = hasTls
+        ? Map<String, dynamic>.from(raw["tls"] as Map)
+        : <String, dynamic>{};
+
+    // 按协议决定显示哪些账号字段。
+    final showUserPass = type == "socks" || type == "http";
+    final showMethodPass = type == "shadowsocks" || type == "shadowsocksr";
+    final showPasswordOnly = type == "trojan" ||
+        type == "hysteria2" ||
+        type == "shadowtls";
+    final showAuth = type == "hysteria";
+    final showUuid = type == "vless" || type == "vmess" || type == "tuic";
+    final showTuicPass = type == "tuic";
+
+    final remarkCtl = TextEditingController(text: server.tag);
+    final addressCtl = TextEditingController(text: server.server);
+    final portCtl = TextEditingController(
+      text: server.serverport > 0 ? server.serverport.toString() : "",
+    );
+    final userCtl = TextEditingController(text: _s(raw, "username"));
+    final passCtl = TextEditingController(text: _s(raw, "password"));
+    final uuidCtl = TextEditingController(text: _s(raw, "uuid"));
+    final methodCtl = TextEditingController(text: _s(raw, "method"));
+    final authCtl = TextEditingController(
+      text: _s(raw, "auth_str").isNotEmpty
+          ? _s(raw, "auth_str")
+          : _s(raw, "auth"),
+    );
+    final sniCtl = TextEditingController(text: _s(tls, "server_name"));
+    final hostCtl = TextEditingController(text: _transportHost(transport));
+    final pathCtl = TextEditingController(text: _s(transport, "path"));
+    final serviceCtl =
+        TextEditingController(text: _s(transport, "service_name"));
+
+    bool tlsEnabled = tls["enabled"] == true;
+    bool tlsInsecure = tls["insecure"] == true;
+    String network = _s(transport, "type");
+    const networks = ["tcp", "ws", "http", "grpc", "quic", "httpupgrade"];
+    if (!networks.contains(network)) {
+      network = "tcp";
+    }
+    String? error;
+
+    // karing-v2：编辑框贴着被点的行弹出（行正下方；下面放不下就弹到行上方）。
+    final screenSize = MediaQuery.of(context).size;
+    const dialogWidth = 640.0;
+    final width = dialogWidth < screenSize.width - 16
+        ? dialogWidth
+        : screenSize.width - 16;
+    double left =
+        _rowRect.isEmpty ? _secondaryTapPosition.dx : _rowRect.left;
+    if (left + width > screenSize.width - 8) {
+      left = screenSize.width - width - 8;
+    }
+    if (left < 8) {
+      left = 8;
+    }
+    final anchorTop =
+        _rowRect.isEmpty ? _secondaryTapPosition.dy : _rowRect.top;
+    final anchorBottom =
+        _rowRect.isEmpty ? _secondaryTapPosition.dy : _rowRect.bottom;
+    const gap = 2.0;
+    final belowTop = anchorBottom + gap;
+    final belowHeight = screenSize.height - belowTop - 8;
+    final aboveHeight = anchorTop - gap - 8;
+    final showBelow = belowHeight >= 280 || belowHeight >= aboveHeight;
+    final rawMaxHeight = showBelow ? belowHeight : aboveHeight;
+    final dialogMaxHeight = rawMaxHeight > 0 ? rawMaxHeight : 200.0;
+    final aboveBottom = screenSize.height - anchorTop + gap;
+
+    final saved = await showGeneralDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black54,
+      barrierLabel: "编辑节点",
+      pageBuilder: (dialogContext, animation, secondaryAnimation) {
+        return Stack(
+          children: [
+            Positioned(
+              left: left,
+              top: showBelow ? belowTop : null,
+              bottom: showBelow ? null : aboveBottom,
+              width: width,
+              child: Material(
+                color: DialogTheme.of(dialogContext).backgroundColor ??
+                    Theme.of(dialogContext).colorScheme.surface,
+                elevation: 8,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: dialogMaxHeight),
+                  child: StatefulBuilder(
+                    builder: (dialogContext, setDialogState) {
+                      Widget field(
+                        String label,
+                        TextEditingController ctl, {
+                        TextInputType? keyboardType,
+                        bool obscure = false,
+                      }) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: TextField(
+                            controller: ctl,
+                            keyboardType: keyboardType,
+                            obscureText: obscure,
+                            decoration: InputDecoration(
+                              labelText: label,
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        );
+                      }
+
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              "编辑节点（${server.getShowType()}）",
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .titleLarge,
+                            ),
+                            const SizedBox(height: 16),
+                            Flexible(
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                    field("别名(remarks)", remarkCtl),
+                    field("地址(address)", addressCtl),
+                    field(
+                      "端口(port)",
+                      portCtl,
+                      keyboardType: TextInputType.number,
+                    ),
+                    if (showUserPass) ...[
+                      field("用户名", userCtl),
+                      field("密码", passCtl, obscure: true),
+                    ],
+                    if (showMethodPass) ...[
+                      field("加密方法(method)", methodCtl),
+                      field("密码", passCtl, obscure: true),
+                    ],
+                    if (showPasswordOnly)
+                      field("密码", passCtl, obscure: true),
+                    if (showAuth) field("密码(auth)", authCtl, obscure: true),
+                    if (showUuid) field("UUID", uuidCtl),
+                    if (showTuicPass) field("密码", passCtl, obscure: true),
+                    if (hasTransport) ...[
+                      const Divider(),
+                      const Text(
+                        "底层传输方式",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        initialValue: network,
+                        decoration: const InputDecoration(
+                          labelText: "传输协议(network)",
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: networks
+                            .map(
+                              (e) => DropdownMenuItem(
+                                value: e,
+                                child: Text(e),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            setDialogState(() => network = v);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      if (network == "ws" || network == "http") ...[
+                        field("伪装域名(host)", hostCtl),
+                        field("路径(path)", pathCtl),
+                      ],
+                      if (network == "grpc")
+                        field("服务名(service_name)", serviceCtl),
+                    ],
+                    if (hasTls) ...[
+                      const Divider(),
+                      const Text(
+                        "传输层安全(TLS)",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      SwitchListTile(
+                        title: const Text("启用 TLS"),
+                        value: tlsEnabled,
+                        onChanged: (v) =>
+                            setDialogState(() => tlsEnabled = v),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      if (tlsEnabled) ...[
+                        field("SNI(server_name)", sniCtl),
+                        SwitchListTile(
+                          title: const Text("允许不安全的证书(insecure)"),
+                          value: tlsInsecure,
+                          onChanged: (v) =>
+                              setDialogState(() => tlsInsecure = v),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ],
+                    ],
+                    if (error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          error!,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton(
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(false),
+                                  child: const Text("取消"),
+                                ),
+                                const SizedBox(width: 8),
+                                FilledButton(
+                                  onPressed: () {
+                                    final remark = remarkCtl.text.trim();
+                                    final address = addressCtl.text.trim();
+                                    final port =
+                                        int.tryParse(portCtl.text.trim());
+                                    if (remark.isEmpty) {
+                                      setDialogState(() => error = "别名不能为空");
+                                      return;
+                                    }
+                                    if (address.isEmpty) {
+                                      setDialogState(() => error = "地址不能为空");
+                                      return;
+                                    }
+                                    if (port == null ||
+                                        port < 1 ||
+                                        port > 65535) {
+                                      setDialogState(
+                                        () => error = "端口必须是 1~65535 的数字",
+                                      );
+                                      return;
+                                    }
+                                    Navigator.of(dialogContext).pop(true);
+                                  },
+                                  child: const Text("确定"),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+
+    // 先把输入抄到局部变量再释放控制器，取消时不改任何东西。
+    final remark = remarkCtl.text.trim();
+    final address = addressCtl.text.trim();
+    final portText = portCtl.text.trim();
+    final username = userCtl.text;
+    final password = passCtl.text;
+    final uuid = uuidCtl.text.trim();
+    final method = methodCtl.text.trim();
+    final auth = authCtl.text;
+    final sni = sniCtl.text.trim();
+    final host = hostCtl.text.trim();
+    final path = pathCtl.text;
+    final serviceName = serviceCtl.text.trim();
+    for (final ctl in [
+      remarkCtl,
+      addressCtl,
+      portCtl,
+      userCtl,
+      passCtl,
+      uuidCtl,
+      methodCtl,
+      authCtl,
+      sniCtl,
+      hostCtl,
+      pathCtl,
+      serviceCtl,
+    ]) {
+      ctl.dispose();
+    }
+    if (saved != true || !mounted) {
+      return;
+    }
+
+    final port = int.parse(portText);
+    server.tag = remark;
+    server.server = address;
+    server.serverport = port;
+    raw["tag"] = remark;
+    raw["server"] = address;
+    raw["server_port"] = port;
+    if (showUserPass) {
+      raw["username"] = username;
+      raw["password"] = password;
+    }
+    if (showMethodPass) {
+      raw["method"] = method;
+      raw["password"] = password;
+    }
+    if (showPasswordOnly || showTuicPass) {
+      raw["password"] = password;
+    }
+    if (showAuth) {
+      raw["auth_str"] = auth;
+    }
+    if (showUuid) {
+      raw["uuid"] = uuid;
+    }
+    if (hasTransport) {
+      transport["type"] = network;
+      if (network == "ws" || network == "http") {
+        transport["path"] = path;
+        if (host.isEmpty) {
+          transport.remove("headers");
+        } else {
+          transport["headers"] = {
+            "Host": [host],
+          };
+        }
+      } else if (network == "grpc") {
+        transport["service_name"] = serviceName;
+      }
+      raw["transport"] = transport;
+    }
+    if (hasTls) {
+      tls["enabled"] = tlsEnabled;
+      if (tlsEnabled) {
+        tls["server_name"] = sni;
+        tls["insecure"] = tlsInsecure;
+      }
+      raw["tls"] = tls;
+    }
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _orderedServers = List.of(widget.servers);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("已保存"),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// 粘贴节点：读剪贴板里的节点链接文本，解析后加进当前显示的分组。
+  /// 复用 V2RayTxtUtils.tryConvert（导入订阅/链接用的同一套解析）。
+  Future<void> _pasteServers() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? "";
+    if (text.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "剪贴板里没有可粘贴的节点链接");
+      return;
+    }
+    final group = ServerManager.getByGroupId(widget.currentGroupId);
+    if (group == null) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "找不到当前分组，请先选择一个分组");
+      return;
+    }
+    final before = group.servers.length;
+    final eu = TransExceptionAndUnsupport();
+    try {
+      await V2RayTxtUtils.tryConvert(text, group, eu);
+    } catch (err) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "解析节点链接失败：$err");
+      return;
+    }
+    final added = group.servers.length - before;
+    if (!mounted) {
+      return;
+    }
+    if (added > 0) {
+      ServerManager.setDirty(true);
+      await ServerManager.saveServerConfig();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _orderedServers = List.of(widget.servers);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("已添加 $added 个节点到「${_groupRemark(group.groupid)}」"),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    final reason = eu.unsupports.isNotEmpty
+        ? eu.unsupports.first.message
+        : "剪贴板里没有合法的节点链接（需要 vmess://、vless://、trojan://、hy2://、socks:// 等格式）";
+    await DialogUtils.showAlertDialog(context, reason);
+  }
+
+  /// 新建分组：弹输入框填分组名，建一个空的新分组并切过去显示。
+  /// 复用 ServerManager.addLocalCustomConfig（新建本地分组的现成 API）。
+  Future<void> _createGroup() async {
+    final name = await DialogUtils.showTextInputDialog(
+      context,
+      "新建分组",
+      "",
+      "分组名",
+      TextInputType.text,
+      null,
+      (value) => value.trim().isNotEmpty,
+    );
+    if (name == null || !mounted) {
+      return;
+    }
+    final remark = name.trim();
+    if (ServerManager.hasGroupByRemark(remark)) {
+      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
+      return;
+    }
+    final ok = ServerManager.addLocalCustomConfig(remark);
+    if (!ok) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "新建分组失败，分组名可能已存在");
+      return;
+    }
+    String? newGroupId;
+    for (final item in ServerManager.getConfig().items) {
+      if (item.remark == remark) {
+        newGroupId = item.groupid;
+        break;
+      }
+    }
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    if (!mounted) {
+      return;
+    }
+    if (newGroupId != null) {
+      widget.onSelectGroup(newGroupId);
+    }
+  }
+
+  /// 右键点分组胶囊弹出菜单：改名 / 删除 / 新建分组。
+  /// 内置“自定义”分组不显示删除（ServerManager.removeGroup 本来也拒删它）。
+  Future<void> _showGroupMenu(String groupid) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(
+        _groupTapPosition.dx,
+        _groupTapPosition.dy,
+        1,
+        1,
+      ),
+      Offset.zero & overlay.size,
+    );
+    final isBuiltin = groupid == ServerManager.getCustomGroupId();
+    final result = await showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        const PopupMenuItem(value: "rename", child: Text("改名")),
+        if (!isBuiltin)
+          const PopupMenuItem(value: "delete", child: Text("删除")),
+        const PopupMenuItem(value: "create", child: Text("新建分组")),
+      ],
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    switch (result) {
+      case "rename":
+        await _renameGroup(groupid);
+        break;
+      case "delete":
+        await _deleteGroup(groupid);
+        break;
+      case "create":
+        await _createGroup();
+        break;
+    }
+  }
+
+  /// 分组改名：弹输入框填新名字，查重后保存并刷新胶囊和表格。
+  Future<void> _renameGroup(String groupid) async {
+    final group = ServerManager.getByGroupId(groupid);
+    if (group == null) {
+      return;
+    }
+    final name = await DialogUtils.showTextInputDialog(
+      context,
+      "分组改名",
+      group.remark,
+      "分组名",
+      TextInputType.text,
+      null,
+      (value) => value.trim().isNotEmpty,
+    );
+    if (name == null || !mounted) {
+      return;
+    }
+    final remark = name.trim();
+    if (remark == group.remark) {
+      return;
+    }
+    if (ServerManager.hasGroupByRemark(remark)) {
+      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
+      return;
+    }
+    group.remark = remark;
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+  }
+
+  /// 删除分组：确认后调 ServerManager.removeGroup，删完切到第一个剩余分组。
+  Future<void> _deleteGroup(String groupid) async {
+    if (groupid == ServerManager.getCustomGroupId()) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(
+        context,
+        "不能删除内置分组「${_groupRemark(groupid)}」",
+      );
+      return;
+    }
+    final ok = await DialogUtils.showConfirmDialog(
+      context,
+      "确定删除分组「${_groupRemark(groupid)}」吗？该分组下的节点会一起删除。",
+    );
+    if (ok != true || !mounted) {
+      return;
+    }
+    final wasCurrent = groupid == widget.currentGroupId;
+    final deleted = await ServerManager.removeGroup(groupid, true);
+    if (!deleted) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "删除分组失败");
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _groupOrder.remove(groupid);
+    });
+    if (wasCurrent) {
+      widget.onSelectGroup(_groupOrder.isNotEmpty ? _groupOrder.first : "");
+    }
+  }
+
+  /// 分组胶囊拖动排序后：把胶囊顺序写回 ServerManager 的分组顺序并保存。
+  Future<void> _saveGroupOrder() async {
+    final items = ServerManager.getConfig().items;
+    final ordered = <ServerConfigGroupItem>[];
+    for (final id in _groupOrder) {
+      for (final item in items) {
+        if (item.groupid == id) {
+          ordered.add(item);
+          break;
+        }
+      }
+    }
+    for (final item in items) {
+      if (!_groupOrder.contains(item.groupid)) {
+        ordered.add(item);
+      }
+    }
+    if (ordered.length != items.length) {
+      return;
+    }
+    items
+      ..clear()
+      ..addAll(ordered);
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+  }
+
+  /// 节点拖动排序后：把新顺序写回当前分组的 servers 列表并保存。
+  Future<void> _saveServerOrder() async {
+    final group = ServerManager.getByGroupId(widget.currentGroupId);
+    if (group == null) {
+      return;
+    }
+    if (group.servers.length != _orderedServers.length) {
+      return;
+    }
+    final tags = _orderedServers.map((e) => e.tag).toSet();
+    if (!group.servers.every((e) => tags.contains(e.tag))) {
+      return;
+    }
+    group.servers
+      ..clear()
+      ..addAll(_orderedServers);
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
   }
 
   Widget _headerCell(String key, String label, {bool isLast = false}) {
@@ -2335,38 +3505,53 @@ class _ServerTableCardState extends State<ServerTableCard> {
   Widget _row(ProxyConfig server) {
     final theme = Theme.of(context);
     final selected = server.tag == widget.currentTag;
-    return Material(
-      color: selected
-          ? ThemeDefine.kColorGreenBright.withAlpha(36)
-          : Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          setState(() {
-            _selectedTag = server.tag;
-          });
-          widget.onOpenServerSelect();
-        },
-        onDoubleTap: () => widget.onSelectServer(server),
-        child: Container(
-          height: 40,
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: theme.dividerColor),
+    return Builder(
+      builder: (rowContext) {
+        return Material(
+          color: selected
+              ? ThemeDefine.kColorGreenBright.withAlpha(36)
+              : Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              // karing-v2：点行即让表格获得焦点，Ctrl+C/Ctrl+V 快捷键才生效。
+              _tableFocusNode.requestFocus();
+              setState(() {
+                _selectedTag = server.tag;
+              });
+              widget.onOpenServerSelect();
+            },
+            onDoubleTap: () => widget.onSelectServer(server),
+            onSecondaryTapDown: (details) {
+              _secondaryTapPosition = details.globalPosition;
+              // karing-v2：记下这一行的全局矩形，编辑框贴着它弹。
+              final box = rowContext.findRenderObject() as RenderBox?;
+              if (box != null && box.hasSize) {
+                _rowRect = box.localToGlobal(Offset.zero) & box.size;
+              }
+            },
+            onSecondaryTap: () => _showRowMenu(server),
+            child: Container(
+              height: 40,
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: theme.dividerColor),
+                ),
+              ),
+              child: Row(
+                children: [
+                  _cell('type', _cellText(server.getShowType())),
+                  _cell('alias', _cellText(server.tag)),
+                  _cell('address', _cellText(server.server)),
+                  _cell('port', _cellText(server.serverport.toString())),
+                  _cell('transport', _cellText(_transportOf(server))),
+                  _cell('group', _cellText(_groupRemark(server.groupid))),
+                  _cell('latency', _latencyCell(server), isLast: true),
+                ],
+              ),
             ),
           ),
-          child: Row(
-            children: [
-              _cell('type', _cellText(server.getShowType())),
-              _cell('alias', _cellText(server.tag)),
-              _cell('address', _cellText(server.server)),
-              _cell('port', _cellText(server.serverport.toString())),
-              _cell('transport', _cellText(_transportOf(server))),
-              _cell('group', _cellText(_groupRemark(server.groupid))),
-              _cell('latency', _latencyCell(server), isLast: true),
-            ],
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -2374,8 +3559,16 @@ class _ServerTableCardState extends State<ServerTableCard> {
     final theme = Theme.of(context);
     final selected = groupid == widget.currentGroupId;
     // karing-v2：点分组胶囊直接切换表格显示的分组（只改显示，不改当前节点/订阅）。
+    // 右键点胶囊弹出改名/删除/新建分组菜单。
     return InkWell(
-      onTap: () => widget.onSelectGroup(groupid),
+      onTap: () {
+        _tableFocusNode.requestFocus();
+        widget.onSelectGroup(groupid);
+      },
+      onSecondaryTapDown: (details) {
+        _groupTapPosition = details.globalPosition;
+      },
+      onSecondaryTap: () => _showGroupMenu(groupid),
       borderRadius: BorderRadius.circular(16),
       child: Container(
       key: ValueKey(groupid),
@@ -2411,7 +3604,19 @@ class _ServerTableCardState extends State<ServerTableCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
+    // karing-v2：表格键盘快捷键——Ctrl+C 复制选中节点、Ctrl+V 粘贴节点。
+    // CallbackShortcuts + Focus 包住表格，焦点在表格内才生效，不全局抢快捷键。
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyC, control: true):
+            _copySelected,
+        const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+            () => _pasteServers(),
+      },
+      child: Focus(
+        focusNode: _tableFocusNode,
+        autofocus: true,
+        child: Container(
       decoration: BoxDecoration(
         border: Border.all(color: theme.dividerColor),
         borderRadius: BorderRadius.circular(8),
@@ -2443,6 +3648,24 @@ class _ServerTableCardState extends State<ServerTableCard> {
                 ),
                 const SizedBox(width: 8),
               ],
+              TextButton.icon(
+                icon: const Icon(Icons.content_paste, size: 16),
+                label: const Text("粘贴节点"),
+                onPressed: _pasteServers,
+              ),
+              const SizedBox(width: 4),
+              TextButton.icon(
+                icon: const Icon(Icons.create_new_folder, size: 16),
+                label: const Text("新建分组"),
+                onPressed: _createGroup,
+              ),
+              const SizedBox(width: 4),
+              TextButton.icon(
+                icon: const Icon(Icons.bolt, size: 16),
+                label: const Text("测当前分组延迟"),
+                onPressed: _testingAll ? null : _testCurrentGroup,
+              ),
+              const SizedBox(width: 4),
               ElevatedButton.icon(
                 icon: const Icon(Icons.bolt, size: 16),
                 label: const Text("测试全部延迟"),
@@ -2461,6 +3684,8 @@ class _ServerTableCardState extends State<ServerTableCard> {
                   final id = _groupOrder.removeAt(oldIndex);
                   _groupOrder.insert(newIndex, id);
                 });
+                // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
+                _saveGroupOrder();
               },
               children: [
                 for (final groupid in _groupOrder)
@@ -2501,6 +3726,8 @@ class _ServerTableCardState extends State<ServerTableCard> {
                 final server = _orderedServers.removeAt(oldIndex);
                 _orderedServers.insert(newIndex, server);
               });
+              // karing-v2：行拖完把新顺序写回当前分组的 servers 列表并保存。
+              _saveServerOrder();
             },
             itemBuilder: (context, index) {
               final server = _orderedServers[index];
@@ -2522,6 +3749,8 @@ class _ServerTableCardState extends State<ServerTableCard> {
             },
           ),
         ],
+      ),
+        ),
       ),
     );
   }
