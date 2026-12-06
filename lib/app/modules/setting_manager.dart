@@ -1562,9 +1562,9 @@ class SettingConfigItemProxy {
   }
 
   static bool getAutoSetSystemProxyDefault() {
-    // karing-v2：默认自动开启系统代理（aa 2026-12-06 定：新配置双击节点就能用）。
-    // 只影响新配置，已有配置里存的值不动；用户仍可在设置里手动关掉。
-    return true;
+    // karing-v2：默认不自动开启系统代理（aa 2026-12-06 定：默认关闭，不要自动打开）。
+    // 只影响新配置，已有配置里存的值不动；用户仍可在设置里手动打开。
+    return false;
   }
 
   static bool getDisconnectWhenQuitDefault() {

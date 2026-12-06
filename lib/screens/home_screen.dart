@@ -2475,9 +2475,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: SingleChildScrollView(
+                        // karing-v2：表头/九宫格调整栏锁死——卡片不再包在
+                        // SingleChildScrollView 里整卡滚，滚动发生在卡片
+                        // 内部的行列表/九宫格上；_scrollController 下传给
+                        // 卡片，键盘上下键翻页行为不变。
+                        child: Padding(
                           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                          controller: _scrollController,
                           child: ServerTableCard(
                             key: _tableKey,
                             servers: tableServers,
@@ -2485,6 +2488,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                             currentGroupId: tableGroupId,
                             currentTag: _currentServer.tag,
                             isGridView: _isGridView,
+                            scrollController: _scrollController,
                             onTestingChanged: (value) {
                               setState(() {
                                 _tableTesting = value;
@@ -2538,11 +2542,25 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // 测延迟进行中时在按钮旁显示小转圈（之前表头栏里的转圈，栏删了后
     // 指示也没了，这里补回来）。
     List<Widget> buildMiddleControls() {
+      // karing-v2：视图切换两个图标分开排，是两个独立按钮、中间留空隙
+      // （原来两个紧挨着、像一个整体；aa 2026-12-06 要求分开）。
+      // 列表放前面、九宫格放后面（aa 2026-12-06 定）。
+      // 当前激活的那个用主题色高亮；点哪个切哪个。
+      final accent = ThemeDefine.accentColor(context);
+      final inactiveColor = ThemeDefine.bodyTextColor(context);
       return [
         _topIconButton(
-          icon: _isGridView ? Icons.view_list : Icons.grid_view,
-          tooltip: _isGridView ? "列表视图" : "九宫格视图",
-          onPressed: _toggleViewMode,
+          icon: Icons.view_list,
+          tooltip: "列表视图",
+          color: !_isGridView ? accent : inactiveColor,
+          onPressed: !_isGridView ? null : () => _setViewMode(false),
+        ),
+        const SizedBox(width: 6),
+        _topIconButton(
+          icon: Icons.grid_view,
+          tooltip: "九宫格视图",
+          color: _isGridView ? accent : inactiveColor,
+          onPressed: _isGridView ? null : () => _setViewMode(true),
         ),
         _topIconButton(
           icon: Icons.bolt,
@@ -2645,24 +2663,32 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 第一行：置顶栏——品牌 + 中间控件，右侧栏开关和设置齿轮固定
-          // 在最右（不参与横向滚动），任何窗口宽度下都可见。
+          // 第一行：置顶栏——品牌固定在左，中间控件靠右排，右侧栏开关和
+          // 设置齿轮固定在最右（不参与横向滚动），任何窗口宽度下都可见。
+          // 中间控件单独一个横向滚动区：内容不满时靠右贴着齿轮，窗口缩
+          // 窄内容超宽时可向左滚动，不会把齿轮挤出可视区、顶栏不换行。
           Row(
             children: [
+              _BrandIcon(
+                  spinning: connected && _currentServer.tag.isNotEmpty),
+              const SizedBox(width: 8),
+              Text("KA-V2", style: titleStyle),
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _BrandIcon(
-                          spinning:
-                              connected && _currentServer.tag.isNotEmpty),
-                      const SizedBox(width: 8),
-                      Text("KA-V2", style: titleStyle),
-                      const SizedBox(width: 10),
-                      ...buildMiddleControls(),
-                    ],
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: constraints.maxWidth,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: buildMiddleControls(),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
               if (showRightPanelButton)
@@ -2682,15 +2708,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   borderRadius: BorderRadius.circular(14),
                   child: Stack(
                     children: [
-                      SizedBox(
+                      // karing-v2：设置齿轮 28px 框、16px 图标（原来 32px 框，
+                      // aa 2026-12-06 说背景框太大、改小一圈；图标本身不动）。
+                      const SizedBox(
                         width: 28,
                         height: 28,
-                        child: Icon(Icons.settings_outlined, size: 12),
+                        child: Icon(Icons.settings_outlined, size: 16),
                       ),
                       if (hasSettingBadge)
                         Positioned(
                           left: 6,
-                          top: 3,
+                          top: 2,
                           child: Container(
                             width: 8,
                             height: 8,
@@ -2716,17 +2744,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：顶栏用的紧凑图标按钮（网页版：最小高 28px、图标 12px）。
+  /// karing-v2：顶栏用的图标按钮——图标 16px 不动、背景框收小到 28px
+  /// （原来最小 32px，aa 2026-12-06 说背景框太大、改小一圈）。
+  /// [color] 为空时用默认图标色，传了就用该色（视图切换
+  /// 用主题色标出当前激活的那个）。
   Widget _topIconButton({
     required IconData icon,
     required String tooltip,
     required VoidCallback? onPressed,
+    Color? color,
   }) {
     return Tooltip(
       message: tooltip,
       child: IconButton(
-        icon: Icon(icon, size: 12),
-        padding: const EdgeInsets.all(6),
+        icon: Icon(icon, size: 16, color: color),
+        padding: const EdgeInsets.all(4),
         constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
         onPressed: onPressed,
       ),
@@ -2877,9 +2909,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   /// karing-v2：列表/九宫格切换（顶栏），选择记下来下次打开还是它。
-  void _toggleViewMode() {
+  void _setViewMode(bool isGrid) {
+    if (_isGridView == isGrid) {
+      return;
+    }
     setState(() {
-      _isGridView = !_isGridView;
+      _isGridView = isGrid;
     });
     SettingManager.getConfig().ui.serverTableGridView = _isGridView;
     SettingManager.save();
@@ -3117,6 +3152,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
     if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
         event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      // karing-v2：控制器现挂在卡片内部滚动区上，切换列表/九宫格视图的
+      // 瞬间可能短暂未挂载，先判 hasClients，免得那一刻按键抛错。
+      if (!_scrollController.hasClients) {
+        return KeyEventResult.ignored;
+      }
       if (focus != null) {
         final key = _widgetOptions.focusToKeys[focus];
         if (key != null) {
@@ -3409,16 +3449,27 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
           child: Text(widget.label, style: const TextStyle(fontSize: 13)),
         ),
         const SizedBox(width: 2),
-        Switch.adaptive(
-          value: _value,
-          activeTrackColor: ThemeDefine.accentColor(context),
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          onChanged: _loaded
-              ? (value) async {
-                  await widget.onChanged(value);
-                  await _refresh();
-                }
-              : null,
+        // karing-v2：开关改小到贴近字体高度（原来默认尺寸 36×20，顶栏里
+        // 显得太大）。0.7 缩放后约 25×14，高度贴近 13px 标签字，开绿/关
+        // 灰的状态照样一眼能看清；缩放不缩小点按判定，照样能点中。
+        SizedBox(
+          width: 26,
+          height: 20,
+          child: Transform.scale(
+            scale: 0.7,
+            alignment: Alignment.center,
+            child: Switch.adaptive(
+              value: _value,
+              activeTrackColor: ThemeDefine.accentColor(context),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onChanged: _loaded
+                  ? (value) async {
+                      await widget.onChanged(value);
+                      await _refresh();
+                    }
+                  : null,
+            ),
+          ),
         ),
       ],
     );

@@ -2363,9 +2363,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       onSecondaryTap: isAll ? null : () => _showGroupMenu(groupid),
       borderRadius: BorderRadius.circular(999),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 36),
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        constraints: const BoxConstraints(minHeight: 30),
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
           color: selected ? accent : ThemeDefine.webPanel(context),
           borderRadius: BorderRadius.circular(999),
@@ -2394,8 +2394,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
   Widget build(BuildContext context) {
     // 每帧对账一次：配置异步加载完重建时胶囊能跟上。
     _syncGroupOrder();
+    final accent = ThemeDefine.accentColor(context);
     return SizedBox(
-      height: 36,
+      height: 30,
       child: Row(
         children: [
           Expanded(
@@ -2447,12 +2448,15 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
               borderRadius: BorderRadius.circular(999),
               child: Container(
                 constraints: const BoxConstraints(
-                  minWidth: 38,
-                  minHeight: 36,
+                  minWidth: 32,
+                  minHeight: 30,
                 ),
                 decoration: BoxDecoration(
+                  // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
+                  // “所有”胶囊同色（aa 2026-12-06 定）。
+                  color: accent,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: ThemeDefine.webBorder(context)),
+                  border: Border.all(color: accent),
                 ),
                 alignment: Alignment.center,
                 child: Text(
@@ -2460,7 +2464,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
                   style: TextStyle(
                     fontSize: ThemeDefine.scaledFontSize(18),
                     fontWeight: ThemeDefine.kFontWeightBody,
-                    color: ThemeDefine.bodyTextColor(context),
+                    color: ThemeDefine.selectedTextColor(context),
                   ),
                 ),
               ),
@@ -2492,6 +2496,7 @@ class ServerTableCard extends StatefulWidget {
     required this.onSelectServer,
     required this.onSelectGroup,
     this.onTestingChanged,
+    this.scrollController,
   });
 
   final List<ProxyConfig> servers;
@@ -2504,6 +2509,10 @@ class ServerTableCard extends StatefulWidget {
   final void Function(String groupid) onSelectGroup;
   // karing-v2：测延迟进行中状态变化时通知首页（顶栏测延迟按钮据此禁用）。
   final ValueChanged<bool>? onTestingChanged;
+  // karing-v2：首页传下来的滚动控制器（原来挂在包卡片外面的
+  // SingleChildScrollView 上，键盘上下键翻页用）：表头/调整栏锁死后，
+  // 滚动发生在卡片内部的行列表/九宫格上，控制器改挂内部滚动区，翻页不变。
+  final ScrollController? scrollController;
 
   static String id() {
     return "server_table";
@@ -2543,20 +2552,26 @@ class ServerTableCard extends StatefulWidget {
 
 // karing-v2：状态类公开，首页通过 GlobalKey 调测延迟（顶栏/状态栏按钮）。
 class ServerTableCardState extends State<ServerTableCard> {
-  // karing-v2：表格列宽默认值（网页版比例：类型 11% / 别名 24% / 地址 26% /
-  // 端口 9% / 传输协议 11% / 分组 8% / 延迟 11%，按 1100 宽折算）。
+  // karing-v2：表格列宽默认值（类型 105 / 别名 228 / 地址 246 / 端口 86 /
+  // 传输协议 104 / TLS 76 / 分组 76 / 延迟 105，总宽 1026；默认收窄过，
+  // 比原来 1100 紧凑；用户拖过的列宽存配置里，不走这组默认值）。
   static const List<(String, String, double)> _columns = [
-    ("type", "类型", 121),
-    ("alias", "别名", 264),
-    ("address", "地址", 286),
-    ("port", "端口", 99),
-    ("transport", "传输协议", 121),
-    ("group", "分组", 88),
-    ("latency", "延迟", 121),
+    ("type", "类型", 105),
+    ("alias", "别名", 228),
+    ("address", "地址", 246),
+    ("port", "端口", 86),
+    ("transport", "传输协议", 104),
+    ("tls", "TLS", 76),
+    ("group", "分组", 76),
+    ("latency", "延迟", 105),
   ];
 
   final Map<String, double> _widths = {};
   List<ProxyConfig> _orderedServers = [];
+  // karing-v2：是否按延迟排过序（表头延迟列 + 九宫格自定义滑条旁的
+  // 排序图标共用状态）：点一下按延迟从低到高排，-1/测不通的垫底；
+  // 手动拖动或切分组后恢复未排序状态。
+  bool _sortedByLatency = false;
   String _testingTag = "";
   String _selectedTag = "";
   Offset _secondaryTapPosition = Offset.zero;
@@ -2680,6 +2695,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     final byTag = <String, ProxyConfig>{
       for (final s in widget.servers) s.tag: s,
     };
+    // karing-v2：分组换了/节点集合变了，顺序是新列表的原始顺序，
+    // 不再是按延迟排过的，排序图标恢复未激活。
+    _sortedByLatency = false;
     _orderedServers = [
       ..._orderedServers
           .where((s) => byTag.containsKey(s.tag))
@@ -2694,6 +2712,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         _widths.map((key, value) => MapEntry(key, value.round())),
       );
       SettingManager.setDirty(true);
+      // karing-v2：setDirty 只置标志位不落盘，必须调 save() 写文件，
+      // 否则重启后列宽恢复默认（之前拖完列宽只 setDirty 就是丢列宽的根因）。
+      SettingManager.save();
     } catch (_) {}
   }
 
@@ -2720,6 +2741,27 @@ class ServerTableCardState extends State<ServerTableCard> {
         if (transport is String && transport.isNotEmpty) {
           return transport;
         }
+      }
+    } catch (_) {}
+    return "—";
+  }
+
+  /// TLS 类型：从原始配置的 tls 段取，跟编辑弹窗的判定口径一致——
+  /// tls.enabled 不是 true 显示“—”（没开 TLS）；reality 子段 enabled
+  /// 为 true 显示“reality”，否则显示“tls”。不编造。
+  String _tlsOf(ProxyConfig server) {
+    try {
+      final raw = server.raw;
+      if (raw is Map) {
+        final tls = _asMap(raw["tls"]);
+        if (tls["enabled"] != true) {
+          return "—";
+        }
+        final reality = _asMap(tls["reality"]);
+        if (reality["enabled"] == true) {
+          return "reality";
+        }
+        return "tls";
       }
     } catch (_) {}
     return "—";
@@ -3206,6 +3248,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         PopupMenuItem(value: "edit", child: Text("编辑节点")),
         PopupMenuItem(value: "copy", child: Text("复制节点")),
         PopupMenuItem(value: "latency", child: Text("测延迟")),
+        PopupMenuItem(value: "restart", child: Text("重启服务")),
         PopupMenuItem(value: "delete", child: Text("删除节点")),
       ],
     );
@@ -3222,10 +3265,52 @@ class ServerTableCardState extends State<ServerTableCard> {
       case "latency":
         await _testOne(server);
         break;
+      case "restart":
+        await _restartService();
+        break;
       case "delete":
         await _deleteServer(server);
         break;
     }
+  }
+
+  /// 重启服务（v2rayN 同款）：不换节点、不动系统代理开关本身的状态，
+  /// 只把代理核心停掉再用当前配置重新拉起来（调现成的 VPNService.restart，
+  /// 它按 autoSetSystemProxy 补设代理，失败时报错里带 stderr 真实原因）。
+  Future<void> _restartService() async {
+    if (!await VPNService.getStarted()) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("服务未在运行"),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    int count = 0;
+    for (final item in ServerManager.getConfig().items) {
+      count += item.servers.length;
+    }
+    final tunMode = await VPNService.getTunMode();
+    final err = await VPNService.restart(
+      VPNService.getTimeoutByOutboundCount(count, tunMode),
+    );
+    if (!mounted) {
+      return;
+    }
+    if (err != null) {
+      await DialogUtils.showAlertDialog(context, err.message);
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("服务已重启"),
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   /// 复制节点：导出成分享链接，写进剪贴板。
@@ -3294,24 +3379,38 @@ class ServerTableCardState extends State<ServerTableCard> {
     final Map<String, dynamic> raw = _asMap(server.raw);
     server.raw = raw;
     final type = server.type;
-    final hasTransport = raw["transport"] is Map;
-    final hasTls = raw["tls"] is Map;
-    final Map<String, dynamic> transport = hasTransport
-        ? Map<String, dynamic>.from(raw["transport"] as Map)
-        : <String, dynamic>{};
-    final Map<String, dynamic> tls = hasTls
-        ? Map<String, dynamic>.from(raw["tls"] as Map)
-        : <String, dynamic>{};
+    // transport/tls 各取一份拷贝，确定时再写回 raw；raw 里原来没有这两段
+    // 也不影响显示——段是否出现按协议能力定，不看 raw 里有没有。
+    final Map<String, dynamic> transport =
+        Map<String, dynamic>.from(_asMap(raw["transport"]));
+    final Map<String, dynamic> tls =
+        Map<String, dynamic>.from(_asMap(raw["tls"]));
+    final Map<String, dynamic> utls =
+        Map<String, dynamic>.from(_asMap(tls["utls"]));
+    final Map<String, dynamic> reality =
+        Map<String, dynamic>.from(_asMap(tls["reality"]));
 
     // 按协议决定显示哪些账号字段。
+    // karing-v2：编辑弹窗按 v2ray 的样子补全——以前只读 raw 里已有的字段，
+    // 有些字段（如 VLESS 的 flow、Reality 的 public_key）根本没地方改，
+    // 而且 transport/tls 段只在 raw 里已有时才出现，没法给纯 TCP/无 TLS
+    // 的节点新加上。以下各段按协议能力决定是否出现，不看 raw 里有没有。
+    final isVless = type == "vless";
+    final isVmess = type == "vmess";
+    final isTrojan = type == "trojan";
+    final isHy2 = type == "hysteria2";
+    final isHy1 = type == "hysteria";
+    final isTuic = type == "tuic";
     final showUserPass = type == "socks" || type == "http";
     final showMethodPass = type == "shadowsocks" || type == "shadowsocksr";
-    final showPasswordOnly = type == "trojan" ||
-        type == "hysteria2" ||
-        type == "shadowtls";
-    final showAuth = type == "hysteria";
-    final showUuid = type == "vless" || type == "vmess" || type == "tuic";
-    final showTuicPass = type == "tuic";
+    final showPasswordOnly = isTrojan || isHy2 || type == "shadowtls";
+    final showAuth = isHy1;
+    final showUuid = isVless || isVmess || isTuic;
+    final showTuicPass = isTuic;
+    // 底层传输段：只有这三个协议有 transport。
+    final hasTransportSection = isVless || isVmess || isTrojan;
+    // TLS 段：这五个协议有 tls。
+    final hasTlsSection = isVless || isVmess || isTrojan || isHy2 || isTuic;
 
     final remarkCtl = TextEditingController(text: server.tag);
     final addressCtl = TextEditingController(text: server.server);
@@ -3321,25 +3420,101 @@ class ServerTableCardState extends State<ServerTableCard> {
     final userCtl = TextEditingController(text: _s(raw, "username"));
     final passCtl = TextEditingController(text: _s(raw, "password"));
     final uuidCtl = TextEditingController(text: _s(raw, "uuid"));
-    final methodCtl = TextEditingController(text: _s(raw, "method"));
     final authCtl = TextEditingController(
       text: _s(raw, "auth_str").isNotEmpty
           ? _s(raw, "auth_str")
           : _s(raw, "auth"),
     );
+    final alterIdCtl = TextEditingController(text: _s(raw, "alter_id"));
     final sniCtl = TextEditingController(text: _s(tls, "server_name"));
     final hostCtl = TextEditingController(text: _transportHost(transport));
     final pathCtl = TextEditingController(text: _s(transport, "path"));
     final serviceCtl =
         TextEditingController(text: _s(transport, "service_name"));
+    final publicKeyCtl =
+        TextEditingController(text: _s(reality, "public_key"));
+    final shortIdCtl = TextEditingController(text: _s(reality, "short_id"));
+    final obfsPassCtl =
+        TextEditingController(text: _s(_asMap(raw["obfs"]), "password"));
+    final upCtl = TextEditingController(text: _s(raw, "up_mbps"));
+    final downCtl = TextEditingController(text: _s(raw, "down_mbps"));
 
-    bool tlsEnabled = tls["enabled"] == true;
-    bool tlsInsecure = tls["insecure"] == true;
-    String network = _s(transport, "type");
+    // 下拉类状态。选项表以 sing-box 的 SingboxJson*Options.getAttributes() 为准。
+    const flowOptions = ["", "xtls-rprx-vision"];
+    const securityOptions = [
+      "auto",
+      "none",
+      "zero",
+      "aes-128-gcm",
+      "chacha20-poly1305",
+      "aes-128-ctr",
+    ];
+    const ssMethodOptions = [
+      "2022-blake3-aes-128-gcm",
+      "2022-blake3-aes-256-gcm",
+      "2022-blake3-chacha20-poly1305",
+      "none",
+      "aes-128-gcm",
+      "aes-192-gcm",
+      "aes-256-gcm",
+      "chacha20-ietf-poly1305",
+      "xchacha20-ietf-poly1305",
+      "aes-128-ctr",
+      "aes-192-ctr",
+      "aes-256-ctr",
+      "aes-128-cfb",
+      "aes-192-cfb",
+      "aes-256-cfb",
+      "rc4-md5",
+      "chacha20-ietf",
+      "xchacha20",
+    ];
+    const fingerprintOptions = [
+      "",
+      "chrome",
+      "chrome_psk",
+      "chrome_psk_shuffle",
+      "chrome_padding_psk_shuffle",
+      "chrome_pq",
+      "chrome_pq_psk",
+      "firefox",
+      "edge",
+      "safari",
+      "360",
+      "qq",
+      "ios",
+      "android",
+      "random",
+      "randomized",
+    ];
+    const congestionOptions = ["", "cubic", "new_reno", "bbr"];
+    const udpRelayOptions = ["", "native", "quic"];
+    const obfsTypeOptions = ["", "salamander"];
     const networks = ["tcp", "ws", "http", "grpc", "quic", "httpupgrade"];
-    if (!networks.contains(network)) {
-      network = "tcp";
+
+    String inList(String v, List<String> options, String fallback) =>
+        options.contains(v) ? v : fallback;
+    String flow = inList(_s(raw, "flow"), flowOptions, "");
+    String security = inList(_s(raw, "security"), securityOptions, "auto");
+    String ssMethod = inList(_s(raw, "method"), ssMethodOptions, "aes-128-gcm");
+    String fingerprint =
+        inList(_s(utls, "fingerprint"), fingerprintOptions, "");
+    String congestion =
+        inList(_s(raw, "congestion_control"), congestionOptions, "");
+    String udpRelay = inList(_s(raw, "udp_relay_mode"), udpRelayOptions, "");
+    String obfsType =
+        inList(_s(_asMap(raw["obfs"]), "type"), obfsTypeOptions, "");
+    String network = inList(_s(transport, "type"), networks, "tcp");
+    // TLS 安全类型：none=不启用，tls=普通 TLS，reality=Reality。
+    String tlsMode;
+    if (tls["enabled"] != true) {
+      tlsMode = "none";
+    } else if (reality["enabled"] == true) {
+      tlsMode = "reality";
+    } else {
+      tlsMode = "tls";
     }
+    bool tlsInsecure = tls["insecure"] == true;
     String? error;
 
     // karing-v2：编辑框贴着被点的行弹出（行正下方；下面放不下就弹到行上方）。
@@ -3415,6 +3590,43 @@ class ServerTableCardState extends State<ServerTableCard> {
                         );
                       }
 
+                      Widget dropdown(
+                        String label,
+                        String value,
+                        List<String> options,
+                        ValueChanged<String> onChanged, {
+                        Map<String, String>? labels,
+                      }) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: DropdownButtonFormField<String>(
+                            initialValue: options.contains(value)
+                                ? value
+                                : options.first,
+                            decoration: InputDecoration(
+                              labelText: label,
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            items: options
+                                .map(
+                                  (e) => DropdownMenuItem(
+                                    value: e,
+                                    child: Text(
+                                      labels?[e] ?? (e.isEmpty ? "无" : e),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                onChanged(v);
+                              }
+                            },
+                          ),
+                        );
+                      }
+
                       return Padding(
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
                         child: Column(
@@ -3435,6 +3647,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.start,
                                   children: [
+                    const Text(
+                      "服务器",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
                     field("别名(remarks)", remarkCtl),
                     field("地址(address)", addressCtl),
                     field(
@@ -3442,48 +3659,98 @@ class ServerTableCardState extends State<ServerTableCard> {
                       portCtl,
                       keyboardType: TextInputType.number,
                     ),
+                    if (showUuid) field("用户ID(uuid)", uuidCtl),
+                    if (isVless)
+                      dropdown(
+                        "流控(flow)",
+                        flow,
+                        flowOptions,
+                        (v) => setDialogState(() => flow = v),
+                        labels: const {"": "无"},
+                      ),
+                    if (isVmess) ...[
+                      dropdown(
+                        "加密方式(security)",
+                        security,
+                        securityOptions,
+                        (v) => setDialogState(() => security = v),
+                      ),
+                      field(
+                        "AlterID",
+                        alterIdCtl,
+                        keyboardType: TextInputType.number,
+                      ),
+                    ],
                     if (showUserPass) ...[
                       field("用户名", userCtl),
                       field("密码", passCtl, obscure: true),
                     ],
                     if (showMethodPass) ...[
-                      field("加密方法(method)", methodCtl),
+                      dropdown(
+                        "加密方法(method)",
+                        ssMethod,
+                        ssMethodOptions,
+                        (v) => setDialogState(() => ssMethod = v),
+                      ),
                       field("密码", passCtl, obscure: true),
                     ],
                     if (showPasswordOnly)
                       field("密码", passCtl, obscure: true),
                     if (showAuth) field("密码(auth)", authCtl, obscure: true),
-                    if (showUuid) field("UUID", uuidCtl),
                     if (showTuicPass) field("密码", passCtl, obscure: true),
-                    if (hasTransport) ...[
+                    if (isHy2) ...[
+                      dropdown(
+                        "混淆类型(obfs)",
+                        obfsType,
+                        obfsTypeOptions,
+                        (v) => setDialogState(() => obfsType = v),
+                        labels: const {"": "无"},
+                      ),
+                      field(
+                        "混淆密码(obfs password)",
+                        obfsPassCtl,
+                        obscure: true,
+                      ),
+                      field(
+                        "上传带宽(up_mbps)",
+                        upCtl,
+                        keyboardType: TextInputType.number,
+                      ),
+                      field(
+                        "下载带宽(down_mbps)",
+                        downCtl,
+                        keyboardType: TextInputType.number,
+                      ),
+                    ],
+                    if (isTuic) ...[
+                      dropdown(
+                        "拥塞控制(congestion_control)",
+                        congestion,
+                        congestionOptions,
+                        (v) => setDialogState(() => congestion = v),
+                        labels: const {"": "默认"},
+                      ),
+                      dropdown(
+                        "UDP转发模式(udp_relay_mode)",
+                        udpRelay,
+                        udpRelayOptions,
+                        (v) => setDialogState(() => udpRelay = v),
+                        labels: const {"": "默认"},
+                      ),
+                    ],
+                    if (hasTransportSection) ...[
                       const Divider(),
                       const Text(
-                        "底层传输方式",
+                        "底层传输方式(transport)",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
-                        initialValue: network,
-                        decoration: const InputDecoration(
-                          labelText: "传输协议(network)",
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                        items: networks
-                            .map(
-                              (e) => DropdownMenuItem(
-                                value: e,
-                                child: Text(e),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) {
-                            setDialogState(() => network = v);
-                          }
-                        },
+                      dropdown(
+                        "传输协议(network)",
+                        network,
+                        networks,
+                        (v) => setDialogState(() => network = v),
                       ),
-                      const SizedBox(height: 12),
                       if (network == "ws" || network == "http") ...[
                         field("伪装域名(host)", hostCtl),
                         field("路径(path)", pathCtl),
@@ -3491,21 +3758,33 @@ class ServerTableCardState extends State<ServerTableCard> {
                       if (network == "grpc")
                         field("服务名(service_name)", serviceCtl),
                     ],
-                    if (hasTls) ...[
+                    if (hasTlsSection) ...[
                       const Divider(),
                       const Text(
                         "传输层安全(TLS)",
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      SwitchListTile(
-                        title: const Text("启用 TLS"),
-                        value: tlsEnabled,
-                        onChanged: (v) =>
-                            setDialogState(() => tlsEnabled = v),
-                        contentPadding: EdgeInsets.zero,
+                      const SizedBox(height: 8),
+                      dropdown(
+                        "安全类型(security)",
+                        tlsMode,
+                        const ["none", "tls", "reality"],
+                        (v) => setDialogState(() => tlsMode = v),
+                        labels: const {
+                          "none": "不启用",
+                          "tls": "TLS",
+                          "reality": "Reality",
+                        },
                       ),
-                      if (tlsEnabled) ...[
+                      if (tlsMode != "none") ...[
                         field("SNI(server_name)", sniCtl),
+                        dropdown(
+                          "Fingerprint",
+                          fingerprint,
+                          fingerprintOptions,
+                          (v) => setDialogState(() => fingerprint = v),
+                          labels: const {"": "无"},
+                        ),
                         SwitchListTile(
                           title: const Text("允许不安全的证书(insecure)"),
                           value: tlsInsecure,
@@ -3513,6 +3792,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                               setDialogState(() => tlsInsecure = v),
                           contentPadding: EdgeInsets.zero,
                         ),
+                        if (tlsMode == "reality") ...[
+                          field("PublicKey", publicKeyCtl),
+                          field("ShortId", shortIdCtl),
+                        ],
                       ],
                     ],
                     if (error != null)
@@ -3559,6 +3842,21 @@ class ServerTableCardState extends State<ServerTableCard> {
                                       );
                                       return;
                                     }
+                                    if (showUuid &&
+                                        uuidCtl.text.trim().isEmpty) {
+                                      setDialogState(
+                                        () => error = "用户ID(UUID)不能为空",
+                                      );
+                                      return;
+                                    }
+                                    if (hasTlsSection &&
+                                        tlsMode == "reality" &&
+                                        publicKeyCtl.text.trim().isEmpty) {
+                                      setDialogState(
+                                        () => error = "Reality 需要填写 PublicKey",
+                                      );
+                                      return;
+                                    }
                                     Navigator.of(dialogContext).pop(true);
                                   },
                                   child: const Text("确定"),
@@ -3585,12 +3883,17 @@ class ServerTableCardState extends State<ServerTableCard> {
     final username = userCtl.text;
     final password = passCtl.text;
     final uuid = uuidCtl.text.trim();
-    final method = methodCtl.text.trim();
     final auth = authCtl.text;
+    final alterId = int.tryParse(alterIdCtl.text.trim());
     final sni = sniCtl.text.trim();
     final host = hostCtl.text.trim();
     final path = pathCtl.text;
     final serviceName = serviceCtl.text.trim();
+    final publicKey = publicKeyCtl.text.trim();
+    final shortId = shortIdCtl.text.trim();
+    final obfsPassword = obfsPassCtl.text;
+    final upMbps = int.tryParse(upCtl.text.trim());
+    final downMbps = int.tryParse(downCtl.text.trim());
     for (final ctl in [
       remarkCtl,
       addressCtl,
@@ -3598,12 +3901,17 @@ class ServerTableCardState extends State<ServerTableCard> {
       userCtl,
       passCtl,
       uuidCtl,
-      methodCtl,
       authCtl,
+      alterIdCtl,
       sniCtl,
       hostCtl,
       pathCtl,
       serviceCtl,
+      publicKeyCtl,
+      shortIdCtl,
+      obfsPassCtl,
+      upCtl,
+      downCtl,
     ]) {
       ctl.dispose();
     }
@@ -3623,7 +3931,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       raw["password"] = password;
     }
     if (showMethodPass) {
-      raw["method"] = method;
+      raw["method"] = ssMethod;
       raw["password"] = password;
     }
     if (showPasswordOnly || showTuicPass) {
@@ -3635,29 +3943,114 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (showUuid) {
       raw["uuid"] = uuid;
     }
-    if (hasTransport) {
-      transport["type"] = network;
-      if (network == "ws" || network == "http") {
-        transport["path"] = path;
-        if (host.isEmpty) {
-          transport.remove("headers");
-        } else {
-          transport["headers"] = {
-            "Host": [host],
-          };
-        }
-      } else if (network == "grpc") {
-        transport["service_name"] = serviceName;
+    if (isVless) {
+      if (flow.isEmpty) {
+        raw.remove("flow");
+      } else {
+        raw["flow"] = flow;
       }
-      raw["transport"] = transport;
     }
-    if (hasTls) {
-      tls["enabled"] = tlsEnabled;
-      if (tlsEnabled) {
-        tls["server_name"] = sni;
-        tls["insecure"] = tlsInsecure;
+    if (isVmess) {
+      raw["security"] = security;
+      if (alterId == null) {
+        raw.remove("alter_id");
+      } else {
+        raw["alter_id"] = alterId;
       }
-      raw["tls"] = tls;
+    }
+    if (isHy2) {
+      // 混淆密码填了但类型没选时按 salamander 写，core 只认这一种。
+      final obfsT =
+          obfsType.isEmpty && obfsPassword.isNotEmpty ? "salamander" : obfsType;
+      if (obfsT.isEmpty && obfsPassword.isEmpty) {
+        raw.remove("obfs");
+      } else {
+        raw["obfs"] = {"type": obfsT, "password": obfsPassword};
+      }
+      if (upMbps == null || upMbps <= 0) {
+        raw.remove("up_mbps");
+      } else {
+        raw["up_mbps"] = upMbps;
+      }
+      if (downMbps == null || downMbps <= 0) {
+        raw.remove("down_mbps");
+      } else {
+        raw["down_mbps"] = downMbps;
+      }
+    }
+    if (isTuic) {
+      if (congestion.isEmpty) {
+        raw.remove("congestion_control");
+      } else {
+        raw["congestion_control"] = congestion;
+      }
+      if (udpRelay.isEmpty) {
+        raw.remove("udp_relay_mode");
+      } else {
+        raw["udp_relay_mode"] = udpRelay;
+      }
+    }
+    if (hasTransportSection) {
+      if (network == "tcp") {
+        // 纯 TCP 不用 transport 段，删掉它（和没填过一个意思）。
+        raw.remove("transport");
+      } else {
+        final t = <String, dynamic>{"type": network};
+        if (network == "ws" || network == "http") {
+          if (path.isNotEmpty) {
+            t["path"] = path;
+          }
+          if (host.isNotEmpty) {
+            t["headers"] = {
+              "Host": [host],
+            };
+          }
+        } else if (network == "grpc") {
+          if (serviceName.isNotEmpty) {
+            t["service_name"] = serviceName;
+          }
+        }
+        raw["transport"] = t;
+      }
+    }
+    if (hasTlsSection) {
+      if (tlsMode == "none") {
+        // 不启用：只把 enabled 关掉，SNI/指纹等值留在 map 里，下次再开不用重填；
+        // reality/utls 子段删掉，没 TLS 时它们没有意义。
+        tls["enabled"] = false;
+        tls.remove("reality");
+        tls.remove("utls");
+        // 原来就没有 tls 段的节点，不凭空加一个只有 enabled=false 的段。
+        if (raw["tls"] is Map || tls.length > 1) {
+          raw["tls"] = tls;
+        }
+      } else {
+        tls["enabled"] = true;
+        if (sni.isEmpty) {
+          tls.remove("server_name");
+        } else {
+          tls["server_name"] = sni;
+        }
+        tls["insecure"] = tlsInsecure;
+        if (fingerprint.isEmpty) {
+          tls.remove("utls");
+        } else {
+          tls["utls"] = {"enabled": true, "fingerprint": fingerprint};
+        }
+        if (tlsMode == "reality") {
+          final r = <String, dynamic>{"enabled": true};
+          if (publicKey.isNotEmpty) {
+            r["public_key"] = publicKey;
+          }
+          if (shortId.isNotEmpty) {
+            r["short_id"] = shortId;
+          }
+          tls["reality"] = r;
+        } else {
+          tls.remove("reality");
+        }
+        raw["tls"] = tls;
+      }
     }
     ServerManager.setDirty(true);
     await ServerManager.saveServerConfig();
@@ -3753,6 +4146,57 @@ class ServerTableCardState extends State<ServerTableCard> {
     await ServerManager.saveServerConfig();
   }
 
+  /// karing-v2：延迟排序键——数字越小越靠前；测不通（-1）、空或
+  /// 非数字一律给一个很大的键，排到最后面。
+  static int _latencySortKey(String latency) {
+    final value = int.tryParse(latency);
+    if (value == null || value < 0) {
+      return 1 << 30;
+    }
+    return value;
+  }
+
+  /// karing-v2：按延迟从低到高排序（表头延迟列 + 九宫格自定义滑条旁
+  /// 的排序图标共用）：列表和九宫格都用 _orderedServers，排一次两边
+  /// 一起变；延迟相同按原来顺序（稳定排序）；排完把顺序写回分组保存，
+  /// 下次打开还是排好的顺序。
+  void _sortByLatency() {
+    final indexed = _orderedServers.indexed.toList();
+    indexed.sort((a, b) {
+      final byLatency = _latencySortKey(
+        a.$2.latency,
+      ).compareTo(_latencySortKey(b.$2.latency));
+      if (byLatency != 0) {
+        return byLatency;
+      }
+      return a.$1.compareTo(b.$1);
+    });
+    setState(() {
+      _orderedServers = indexed.map((e) => e.$2).toList();
+      _sortedByLatency = true;
+    });
+    _saveServerOrder();
+  }
+
+  /// karing-v2：延迟排序按钮（表头延迟列 + 九宫格自定义滑条旁共用）：
+  /// 排序图标（上下箭头），点一下按延迟从低到高排；当前就是按延迟
+  /// 排的，图标变主题色。
+  Widget _latencySortButton() {
+    return IconButton(
+      tooltip: "按延迟从低到高排序",
+      iconSize: 16,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+      onPressed: _sortByLatency,
+      icon: Icon(
+        Icons.sort,
+        color: _sortedByLatency
+            ? ThemeDefine.accentColor(context)
+            : ThemeDefine.bodyTextColor(context),
+      ),
+    );
+  }
+
   /// karing-v2：表头单元格（网页版：13px 黑色粗体、padding 9px 10px、
   /// 右侧 10px 宽的拖动列宽手柄，最小列宽 44px）。
   Widget _headerCell(String key, String label, {bool isLast = false}) {
@@ -3779,6 +4223,9 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
           ),
+          // karing-v2：延迟列标题右旁边的排序图标，点一下按延迟从低
+          // 到高排（-1 垫底）；排过之后图标变主题色。
+          if (key == "latency") _latencySortButton(),
           if (!isLast) ...[
             MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
@@ -3796,7 +4243,9 @@ class ServerTableCardState extends State<ServerTableCard> {
                   width: 10,
                   height: 28,
                   color: Colors.transparent,
-                  alignment: Alignment.center,
+                  // karing-v2：分隔线贴右边缘（与数据行单元格的右边框同 x），
+                  // 之前居中放比分隔线比数据行竖线左 5px，上下对不齐。
+                  alignment: Alignment.centerRight,
                   child: Container(
                     width: 1,
                     height: 18,
@@ -4020,6 +4469,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                     _cellText(_transportOf(server), color: textColor),
                   ),
                   _cell(
+                    'tls',
+                    _cellText(_tlsOf(server), color: textColor),
+                  ),
+                  _cell(
                     'group',
                     _cellText(_groupRemark(server.groupid), color: textColor),
                   ),
@@ -4056,7 +4509,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             final tableWidth =
                 24.0 +
                 _widths.values.fold<double>(0.0, (a, b) => a + b);
-            // karing-v2：窄屏（安卓手机）表格 7 列总宽超屏时横向可滑，不溢出。
+            // karing-v2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
             return Container(
               decoration: BoxDecoration(
@@ -4069,12 +4522,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // karing-v2：分组胶囊已移到首页顶栏（网页版布局），这里不再渲染。
+                  // karing-v2：表头/九宫格调整栏锁死——表头和调整栏放在滚动
+                  // 区外面固定不动，只有节点行/卡片在下面的 Expanded 里滚；
+                  // 卡片本身在首页 Expanded 里拿满高，不再靠外层滚动。
                   if (widget.isGridView) ...[
                     _buildGridBar(),
                     const SizedBox(height: 8),
-                    _buildGrid(),
+                    Expanded(child: _buildGrid()),
                   ] else
-                    _buildTable(narrowTable, tableWidth),
+                    Expanded(child: _buildTable(narrowTable, tableWidth)),
                 ],
               ),
             );
@@ -4106,14 +4562,16 @@ class ServerTableCardState extends State<ServerTableCard> {
       ),
     );
     final rows = ReorderableListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+      scrollController: widget.scrollController,
       buildDefaultDragHandles: false,
       itemCount: _orderedServers.length,
       onReorderItem: (oldIndex, newIndex) {
         setState(() {
           final server = _orderedServers.removeAt(oldIndex);
           _orderedServers.insert(newIndex, server);
+          // karing-v2：手动拖动后顺序就是拖出来的，不再是按延迟排的，
+          // 排序图标恢复未激活。
+          _sortedByLatency = false;
         });
         // karing-v2：行拖完把新顺序写回当前分组的 servers 列表并保存。
         _saveServerOrder();
@@ -4130,9 +4588,14 @@ class ServerTableCardState extends State<ServerTableCard> {
             children: [
               ReorderableDelayedDragStartListener(
                 index: index,
-                child: const Icon(
-                  Icons.drag_indicator,
-                  size: 16,
+                // karing-v2：拖动手柄占 24px，与表头左侧 24px 占位对齐，
+                // 之前图标只有 16px 宽，第一列在表头和数据行里 x 位置差 8px。
+                child: const SizedBox(
+                  width: 24,
+                  child: Icon(
+                    Icons.drag_indicator,
+                    size: 16,
+                  ),
                 ),
               ),
               Expanded(child: _row(server, isAlt)),
@@ -4141,20 +4604,21 @@ class ServerTableCardState extends State<ServerTableCard> {
         );
       },
     );
+    // karing-v2：表头锁死——表头在滚动区外面固定不动，只有节点行滚动；
+    // 窄屏时表头和行放进同一个横向 SingleChildScrollView，横向一起滑，
+    // 列宽不错位；宽屏直接 Column[表头，Expanded(行)]。
+    final table = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [header, Expanded(child: rows)],
+    );
     if (!narrowTable) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [header, rows],
-      );
+      return table;
     }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: SizedBox(
         width: tableWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [header, rows],
-        ),
+        child: table,
       ),
     );
   }
@@ -4244,16 +4708,20 @@ class ServerTableCardState extends State<ServerTableCard> {
             "${_gridCardWidth.round()}",
             style: barTextStyle,
           ),
+          // karing-v2：自定义滑条右旁边的排序图标，点一下按延迟从低
+          // 到高排（-1 垫底）；排过之后图标变主题色。
+          const SizedBox(width: 8),
+          _latencySortButton(),
         ],
       ),
     );
   }
 
-  /// karing-v2：九宫格视图（网页版效果图）。
+  /// karing-v2：九宫格视图（网页版效果图）。调整栏锁死在上面不动，
+  /// 只有卡片在滚动区里滚（以前 shrinkWrap + 不可滚，全靠外层带整卡滚）。
   Widget _buildGrid() {
     return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+      controller: widget.scrollController,
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: _gridCardWidth,
         mainAxisSpacing: 10,
