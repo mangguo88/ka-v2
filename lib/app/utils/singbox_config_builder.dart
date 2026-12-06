@@ -132,8 +132,6 @@ const String kDnsTagBlock = "dns_block_out";
 const String kDnsTagFakeIp = "dns_fakeip_out";
 const String kDnsTagHosts = "dns_hosts_out";
 
-const String kDnsDetourDirect = kOutboundTagDirect;
-
 //dns server（sing-box 1.14 新格式；旧 address/address_resolver/
 //address_strategy/client_subnet 写法在 1.14 已删，继续发会被核心拒掉）。
 class SingboxDNSServerOptions {
@@ -906,8 +904,10 @@ class SingboxConfigBuilder {
         server: setting.ntp.server,
         server_port: setting.ntp.port,
         // karing-v2：同步间隔走设置（默认 12h），原来写死 "12h"。
-        interval: setting.ntp.interval.isEmpty ? "12h" : setting.ntp.interval,
-        detour: kOutboundTagDirect);
+        // sing-box 1.14：不写 detour 默认就是直连拨号；显式写 detour:
+        // direct_out 会报 "detour to an empty direct outbound makes no
+        // sense"（ERROR，时间同步失败），故不传 detour。
+        interval: setting.ntp.interval.isEmpty ? "12h" : setting.ntp.interval);
   }
 
   static List<dynamic> endpoints(List<dynamic> outbounds) {
@@ -994,17 +994,19 @@ class SingboxConfigBuilder {
     dns.client_subnet = clientSubnet;
     dns.cache_capacity = 1024;
     if (!setting.novice) {
+      // sing-box 1.14：DNS 服务器不写 detour 就是默认直连拨号；显式写
+      // detour: direct_out 会触发 "detour to an empty direct outbound
+      // makes no sense"、服务启动即 FATAL（官方 1.14.0 二进制实测复现，
+      // 且 sing-box check 拦不住它）。故这里不传 detour。
       dns.servers.addAll(addServers(
         outbound,
         kDnsTagOutbound,
-        detour: kDnsDetourDirect,
         domainResolver: kDnsTagResolver,
       ));
     }
     dns.servers.addAll(addServers(
       direct,
       kDnsTagDirect,
-      detour: kDnsDetourDirect,
       domainResolver: kDnsTagResolver,
     ));
     {
@@ -1025,7 +1027,6 @@ class SingboxConfigBuilder {
     dns.servers.addAll(addServers(
       resolver,
       kDnsTagResolver,
-      detour: kDnsDetourDirect,
       domainResolver: kDnsTagDirect,
     ));
     // 旧 dns_block_out 是 {address: "rcode://success"}，1.14 已删；
@@ -2222,13 +2223,17 @@ class SingboxConfigBuilder {
     for (var server in dnsOptions.servers) {
       if (server.tag == kDnsTagProxy ||
           server.tag.startsWith("$kDnsTagProxy-")) {
+        // sing-box 1.14：detour 指向空 direct 出站会 FATAL（见 dns() 注释）；
+        // 走直连时不写 detour（默认直连拨号，行为一致），走代理时才写 tagCurrent。
+        // 注：tagCurrent 为 direct_out 的情况（无节点时）已被上一分支
+        // route.final_ == direct_out 拦住，不会进 else 分支。
         if (route.final_ == kOutboundTagDirect ||
             route.final_ == kOutboundTagBlock) {
-          server.detour = kDnsDetourDirect;
+          server.detour = null;
         } else {
           server.detour = setting.dns.proxyResolveMode ==
                   SettingConfigItemDNSProxyResolveMode.direct
-              ? kDnsDetourDirect
+              ? null
               : tagCurrent;
         }
       }
