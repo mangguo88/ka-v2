@@ -11,6 +11,13 @@
 // 读 service.json（控制端口/work_dir 等），不传它读空路径直接
 // FATAL "open : The system cannot find the file specified."，
 // 之前只传 -c 就是这么退的。
+// 注意 2：启动前先探入站端口（10808/10809/10810 等，见
+// _clearBlockedInboundPorts）：残留进程可能占着入站端口却没占控制
+// 端口 3057（别的代理软件、另一个 KA-V2 的 core），控制端口检查放行、
+// core 一 bind 就 FATAL "Only one usage of each socket address"。
+// 占端口的是 karingService.exe 就按 PID 杀掉再起，是别的程序就报
+// 明白话（进程名 + PID）让用户自己关。另：start() 有防并发守卫，
+// 两个 start() 同时跑会让两个 core 先后起来、第二个 bind 失败。
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
@@ -242,15 +249,202 @@ class FlutterVpnService {
 
   static Future<void> setAlwaysOn(bool value) async {}
 
+  /// karing-v2：从 service_core.json 读出所有入站要监听的 TCP 端口
+  /// （mixed/socks/http 入站的 listen_port；TUN 入站没有端口）。
+  /// 启动前探这些端口，比只探控制端口 3057 更全：残留进程可能占着
+  /// 10808 却没占 3057（别的代理软件、或另一个 KA-V2 的 core），
+  /// 那时控制端口检查放行、core 一 bind 就 FATAL。
+  /// 解析失败返回空表（等于以前的行为，不恶化）。
+  static Future<List<int>> _inboundListenPorts() async {
+    final corePath = _preparedConfig?.core_path ?? '';
+    if (corePath.isEmpty) {
+      return <int>[];
+    }
+    try {
+      final content = await File(corePath).readAsString();
+      final decoded = jsonDecode(content);
+      if (decoded is! Map<String, dynamic>) {
+        return <int>[];
+      }
+      final inbounds = decoded['inbounds'];
+      if (inbounds is! List) {
+        return <int>[];
+      }
+      final ports = <int>{};
+      for (final item in inbounds) {
+        if (item is! Map<String, dynamic>) {
+          continue;
+        }
+        final port = item['listen_port'];
+        if (port is int && port > 0 && port <= 65535) {
+          ports.add(port);
+        }
+      }
+      return ports.toList();
+    } catch (_) {
+      return <int>[];
+    }
+  }
+
+  /// 指定 TCP 端口在 127.0.0.1 上是否已有监听（netstat 不可用时的
+  /// 兜底探测；netstat 能查到监听者 PID 时优先用它）。
+  static Future<bool> _isTcpPortOpen(int port) async {
+    try {
+      final socket = await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        port,
+        timeout: const Duration(milliseconds: 200),
+      );
+      socket.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// 用 netstat -ano 查正在监听指定端口的进程 PID。
+  /// 行格式：TCP 127.0.0.1:10808 0.0.0.0:0 LISTENING 12345
+  /// （中文 Windows 下协议和状态仍是英文，照常解析）。
+  static Future<int?> _pidListeningOnPort(int port) async {
+    try {
+      final result = await Process.run(
+        'netstat',
+        ['-ano'],
+      ).timeout(const Duration(seconds: 5));
+      final output = result.stdout?.toString() ?? '';
+      for (final line in output.split('\n')) {
+        final parts = line.trim().split(RegExp(r'\s+'));
+        if (parts.length < 5) {
+          continue;
+        }
+        if (parts[0] != 'TCP' || parts[3] != 'LISTENING') {
+          continue;
+        }
+        final local = parts[1];
+        if (!local.endsWith(':$port')) {
+          continue;
+        }
+        return int.tryParse(parts[4]);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// 用 tasklist 查 PID 对应的进程名（karingService.exe 这类）。
+  static Future<String?> _imageNameForPid(int pid) async {
+    try {
+      final result = await Process.run(
+        'tasklist',
+        ['/FI', 'PID eq $pid', '/FO', 'CSV', '/NH'],
+      ).timeout(const Duration(seconds: 5));
+      final output = (result.stdout?.toString() ?? '').trim();
+      if (output.isEmpty || output.startsWith('INFO:')) {
+        return null;
+      }
+      final firstLine = output.split('\n').first.trim();
+      if (firstLine.isEmpty) {
+        return null;
+      }
+      final firstField = firstLine.split(',').first.trim();
+      final name = firstField.replaceAll('"', '');
+      return name.isEmpty ? null : name;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// karing-v2：启动前清入站端口。返回 null 表示端口全通、可以起；
+  /// 返回错误表示有端口被占且处理不了，调用方直接报给用户、不再拉
+  /// 起 core（否则 sing-box bind 失败 FATAL，弹窗里只剩一串栈）。
+  /// 占着端口的是 karingService.exe → 按 PID 杀掉、等端口释放再起
+  /// （残留进程：上次崩溃/旧版没关干净、或并发启动的另一个 core）；
+  /// 是别的程序 → 不杀，只报明白话（进程名 + PID），让用户自己关，
+  /// 或去设置里改 SOCKS/HTTP/混合端口。
+  static Future<VpnServiceResultError?> _clearBlockedInboundPorts() async {
+    final ports = await _inboundListenPorts();
+    for (final port in ports) {
+      var pid = await _pidListeningOnPort(port);
+      var occupied = pid != null;
+      if (!occupied) {
+        // netstat 没查到监听者（或 netstat 不可用），再用直连探一次。
+        occupied = await _isTcpPortOpen(port);
+      }
+      if (!occupied) {
+        continue;
+      }
+      final image = pid == null ? null : await _imageNameForPid(pid);
+      final who = image == null
+          ? (pid == null ? '未知程序' : 'PID $pid')
+          : '$image (PID $pid)';
+      if (image != null && image.toLowerCase() == 'karingservice.exe') {
+        try {
+          await Process.run(
+            'taskkill',
+            ['/F', '/PID', '$pid'],
+          ).timeout(const Duration(seconds: 5));
+        } catch (_) {}
+        var freed = false;
+        for (var i = 0; i < 15; i++) {
+          await Future.delayed(const Duration(milliseconds: 200));
+          if (!await _isTcpPortOpen(port)) {
+            freed = true;
+            break;
+          }
+        }
+        if (freed) {
+          continue;
+        }
+        return VpnServiceResultError(
+          'port $port is still occupied by karingService.exe (PID $pid) after killing it, please close it in Task Manager and retry',
+        );
+      }
+      return VpnServiceResultError(
+        'port $port is occupied by $who, please close it or change the proxy port in settings and retry',
+      );
+    }
+    return null;
+  }
+
   static Future<VpnServiceWaitResult> restart(Duration timeout) async {
     if (!Platform.isWindows) {
       return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    }
+    // karing-v2：先等正在进行的 start() 落定再停/起，避免 restart
+    // 的 stop() 把正在启动的进程杀掉、随后的 start() 又和它撞端口。
+    final ongoing = _startFuture;
+    if (ongoing != null) {
+      try {
+        await ongoing;
+      } catch (_) {}
     }
     await stop();
     return start(timeout);
   }
 
+  static Future<VpnServiceWaitResult>? _startFuture;
+
   static Future<VpnServiceWaitResult> start(Duration timeout) async {
+    if (!Platform.isWindows) {
+      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    }
+    // karing-v2：防并发重复拉起。两个 start() 同时跑时，await 之间
+    // 的空隙会让第二个也通过“未在跑/控制端口未通”的检查，两个
+    // karingService.exe 先后起来、第二个 bind 10808 失败 FATAL。
+    // 同一时刻只跑一个 _startImpl，后来的调用等同一个结果。
+    final ongoing = _startFuture;
+    if (ongoing != null) {
+      return ongoing;
+    }
+    final future = _startImpl(timeout);
+    _startFuture = future;
+    try {
+      return await future;
+    } finally {
+      _startFuture = null;
+    }
+  }
+
+  static Future<VpnServiceWaitResult> _startImpl(Duration timeout) async {
     if (!Platform.isWindows) {
       return VpnServiceWaitResult(VpnServiceWaitType.done, null);
     }
@@ -308,6 +502,18 @@ class FlutterVpnService {
       return VpnServiceWaitResult(
         VpnServiceWaitType.done,
         VpnServiceResultError('service config not found'),
+      );
+    }
+    // karing-v2：启动前探入站端口（10808/10809/10810 等）。残留进程
+    // 可能占着入站端口却没占控制端口 3057（别的代理软件、另一个
+    // KA-V2 的 core、或并发启动的 core），那时上面的控制端口检查
+    // 放行，core 一 bind 就 FATAL。被占时这里先处理（karingService.exe
+    // 杀掉、别的程序报明白话），处理不了就不拉起。
+    final blockedErr = await _clearBlockedInboundPorts();
+    if (blockedErr != null) {
+      return VpnServiceWaitResult(
+        VpnServiceWaitType.done,
+        blockedErr,
       );
     }
     final exeDir = File(exePath).parent.path;
@@ -409,6 +615,16 @@ class FlutterVpnService {
         return VpnServiceWaitResult(VpnServiceWaitType.done, null);
       }
       await Future.delayed(const Duration(milliseconds: 200));
+    }
+    // karing-v2：超时也要把刚拉起的进程杀掉，不留孤儿进程占着
+    // 10808/3057——否则下次启动会撞上“端口被占”再报 bind FATAL。
+    // 调用方（VPNService.start）超时后也会调 stop()，这里先杀是
+    // 兜底（不是每个调用方都会调 stop），重复杀无害。
+    final lingering = _serviceProcess;
+    if (lingering != null) {
+      try {
+        lingering.kill();
+      } catch (_) {}
     }
     return VpnServiceWaitResult(VpnServiceWaitType.timeout, null);
   }
