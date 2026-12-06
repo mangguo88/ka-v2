@@ -140,6 +140,8 @@
         "portSettingRule": "Regelbaserad",
         "portSettingDirectAll": "Alla direkt",
         "portSettingProxyAll": "Alla proxy",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Kontroll och synkronisering",
         "portSettingCluster": "Kluster-tjänst",
         "modifyPort": "Ändra port",

@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$pt implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Baseado em Regras';
 	@override String get portSettingDirectAll => 'Direto para Todos';
 	@override String get portSettingProxyAll => 'Proxy para Todos';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Controlo e Sincronização';
 	@override String get portSettingCluster => 'Serviço de Cluster';
 	@override String get modifyPort => 'Modificar Porta';
@@ -1094,6 +1096,8 @@ extension on TranslationsPt {
 			'SettingsScreen.portSettingRule' => 'Baseado em Regras',
 			'SettingsScreen.portSettingDirectAll' => 'Direto para Todos',
 			'SettingsScreen.portSettingProxyAll' => 'Proxy para Todos',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Controlo e Sincronização',
 			'SettingsScreen.portSettingCluster' => 'Serviço de Cluster',
 			'SettingsScreen.modifyPort' => 'Modificar Porta',
@@ -1496,10 +1500,10 @@ extension on TranslationsPt {
 			'meta.profileEditTestLatencyAutoRemove' => 'Remover automaticamente servidores que falhem nos testes de latência',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Tentar até 3 vezes',
 			'meta.profileImport' => 'Importar Ficheiro de Perfil',
-			'meta.profileAddUrlOrContent' => 'Adicionar Link de Perfil',
-			'meta.profileExists' => 'O Perfil já existe, por favor não o adicione repetidamente',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Adicionar Link de Perfil',
+			'meta.profileExists' => 'O Perfil já existe, por favor não o adicione repetidamente',
 			'meta.profileUrlOrContent' => 'Link/Conteúdo do Perfil',
 			'meta.profileUrlOrContentHit' => 'Link/Conteúdo do Perfil [Obrigatório] (Suporta links de Perfil Clash, V2ray(suportado em lote), Stash, Karing, Sing-box, Shadowsocks, Sub)',
 			'meta.profileUrlOrContentCannotEmpty' => 'O link do Perfil não pode estar vazio',

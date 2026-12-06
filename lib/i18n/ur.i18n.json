@@ -140,6 +140,8 @@
         "portSettingRule": "رول پر مبنی",
         "portSettingDirectAll": "تمام براہ راست",
         "portSettingProxyAll": "تمام پراکسی",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "کنٹرول اور سنکرونائزیشن",
         "portSettingCluster": "کلسٹر سروس",
         "modifyPort": "پورٹ تبدیل کریں",

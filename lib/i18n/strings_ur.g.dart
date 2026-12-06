@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$ur implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'رول پر مبنی';
 	@override String get portSettingDirectAll => 'تمام براہ راست';
 	@override String get portSettingProxyAll => 'تمام پراکسی';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'کنٹرول اور سنکرونائزیشن';
 	@override String get portSettingCluster => 'کلسٹر سروس';
 	@override String get modifyPort => 'پورٹ تبدیل کریں';
@@ -1094,6 +1096,8 @@ extension on TranslationsUr {
 			'SettingsScreen.portSettingRule' => 'رول پر مبنی',
 			'SettingsScreen.portSettingDirectAll' => 'تمام براہ راست',
 			'SettingsScreen.portSettingProxyAll' => 'تمام پراکسی',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'کنٹرول اور سنکرونائزیشن',
 			'SettingsScreen.portSettingCluster' => 'کلسٹر سروس',
 			'SettingsScreen.modifyPort' => 'پورٹ تبدیل کریں',
@@ -1496,10 +1500,10 @@ extension on TranslationsUr {
 			'meta.profileEditTestLatencyAutoRemove' => 'تاخیر کے ٹیسٹ میں ناکام ہونے والے سرورز کو خود بخود ہٹا دیں',
 			'meta.profileEditTestLatencyAutoRemoveTips' => '3 بار تک کوشش کریں',
 			'meta.profileImport' => 'پروفائل فائل درآمد کریں',
-			'meta.profileAddUrlOrContent' => 'پروفائل لنک شامل کریں',
-			'meta.profileExists' => 'پروفائل پہلے سے موجود ہے، براہ کرم اسے بار بار شامل نہ کریں',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'پروفائل لنک شامل کریں',
+			'meta.profileExists' => 'پروفائل پہلے سے موجود ہے، براہ کرم اسے بار بار شامل نہ کریں',
 			'meta.profileUrlOrContent' => 'پروفائل لنک/مواد',
 			'meta.profileUrlOrContentHit' => 'پروفائل لنک/مواد [ضروری] (Clash, V2ray (بیچ سپورٹڈ), Stash, Karing, Sing-box, Shadowsocks, Sub پروفائل لنکس کو سپورٹ کرتا ہے)',
 			'meta.profileUrlOrContentCannotEmpty' => 'پروفائل لنک خالی نہیں ہو سکتا',

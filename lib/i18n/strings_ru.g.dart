@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$ru implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Действуют все правила';
 	@override String get portSettingDirectAll => 'Всё подключено напрямую';
 	@override String get portSettingProxyAll => 'Всё идёт через прокси';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Управление и синхронизация';
 	@override String get portSettingCluster => 'Кластерный сервис';
 	@override String get modifyPort => 'Изменить порт';
@@ -1094,6 +1096,8 @@ extension on TranslationsRu {
 			'SettingsScreen.portSettingRule' => 'Действуют все правила',
 			'SettingsScreen.portSettingDirectAll' => 'Всё подключено напрямую',
 			'SettingsScreen.portSettingProxyAll' => 'Всё идёт через прокси',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Управление и синхронизация',
 			'SettingsScreen.portSettingCluster' => 'Кластерный сервис',
 			'SettingsScreen.modifyPort' => 'Изменить порт',
@@ -1496,10 +1500,10 @@ extension on TranslationsRu {
 			'meta.profileEditTestLatencyAutoRemove' => 'Автоматически удалять серверы, не прошедшие тесты на задержку',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'До 3 попыток',
 			'meta.profileImport' => 'Импорт файла конфигурации',
-			'meta.profileAddUrlOrContent' => 'Добавление подписки',
-			'meta.profileExists' => 'Профиль уже существует. Пожалуйста, не добавляйте его повторно',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Добавление подписки',
+			'meta.profileExists' => 'Профиль уже существует. Пожалуйста, не добавляйте его повторно',
 			'meta.profileUrlOrContent' => 'Ссылка на подписку/содержание',
 			'meta.profileUrlOrContentHit' => 'Ссылка на подписку/содержание [обязательно] (Поддерживаются Clash, V2ray(пакетом), Stash, Karing, Sing-box, Shadowsocks, Sub, ссылки на конфигурацию).',
 			'meta.profileUrlOrContentCannotEmpty' => 'Ссылка на подписку не может быть пустой',

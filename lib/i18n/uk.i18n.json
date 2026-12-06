@@ -140,6 +140,8 @@
         "portSettingRule": "На основі правил",
         "portSettingDirectAll": "Напряму для всіх",
         "portSettingProxyAll": "Проксі для всіх",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Керування та синхронізація",
         "portSettingCluster": "Кластерна служба",
         "modifyPort": "Змінити порт",

@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$tr implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Kural Tabanlı';
 	@override String get portSettingDirectAll => 'Hepsini Doğrudan Bağla';
 	@override String get portSettingProxyAll => 'Hepsini Proxy ile Bağla';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Kontrol ve Senkronizasyon';
 	@override String get portSettingCluster => 'Küme Servisi';
 	@override String get modifyPort => 'Bağlantı Noktasını Değiştir';
@@ -1094,6 +1096,8 @@ extension on TranslationsTr {
 			'SettingsScreen.portSettingRule' => 'Kural Tabanlı',
 			'SettingsScreen.portSettingDirectAll' => 'Hepsini Doğrudan Bağla',
 			'SettingsScreen.portSettingProxyAll' => 'Hepsini Proxy ile Bağla',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Kontrol ve Senkronizasyon',
 			'SettingsScreen.portSettingCluster' => 'Küme Servisi',
 			'SettingsScreen.modifyPort' => 'Bağlantı Noktasını Değiştir',
@@ -1496,10 +1500,10 @@ extension on TranslationsTr {
 			'meta.profileEditTestLatencyAutoRemove' => 'Gecikme testlerinde başarısız olan sunucuları otomatik olarak kaldır',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'En fazla 3 kez dene',
 			'meta.profileImport' => 'Profil Dosyasını İçe Aktar',
-			'meta.profileAddUrlOrContent' => 'Profil Bağlantısı Ekle',
-			'meta.profileExists' => 'Profil zaten mevcut, lütfen tekrar eklemeyin',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Profil Bağlantısı Ekle',
+			'meta.profileExists' => 'Profil zaten mevcut, lütfen tekrar eklemeyin',
 			'meta.profileUrlOrContent' => 'Profil Bağlantısı/İçeriği',
 			'meta.profileUrlOrContentHit' => 'Profil Bağlantısı/İçeriği [Gerekli] (Clash, V2ray (toplu destekli), Stash, Karing, Sing-box, Shadowsocks, Sub Profil bağlantılarını destekler)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Profil Bağlantısı boş olamaz',

@@ -140,6 +140,8 @@
         "portSettingRule": "Kural Tabanlı",
         "portSettingDirectAll": "Hepsini Doğrudan Bağla",
         "portSettingProxyAll": "Hepsini Proxy ile Bağla",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Kontrol ve Senkronizasyon",
         "portSettingCluster": "Küme Servisi",
         "modifyPort": "Bağlantı Noktasını Değiştir",

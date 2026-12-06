@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$vi implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Dựa trên quy tắc';
 	@override String get portSettingDirectAll => 'Trực tiếp tất cả';
 	@override String get portSettingProxyAll => 'Proxy tất cả';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Điều khiển và Đồng bộ';
 	@override String get portSettingCluster => 'Dịch vụ cụm';
 	@override String get modifyPort => 'Sửa đổi cổng';
@@ -1094,6 +1096,8 @@ extension on TranslationsVi {
 			'SettingsScreen.portSettingRule' => 'Dựa trên quy tắc',
 			'SettingsScreen.portSettingDirectAll' => 'Trực tiếp tất cả',
 			'SettingsScreen.portSettingProxyAll' => 'Proxy tất cả',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Điều khiển và Đồng bộ',
 			'SettingsScreen.portSettingCluster' => 'Dịch vụ cụm',
 			'SettingsScreen.modifyPort' => 'Sửa đổi cổng',
@@ -1496,10 +1500,10 @@ extension on TranslationsVi {
 			'meta.profileEditTestLatencyAutoRemove' => 'Tự động loại bỏ máy chủ kiểm tra độ trễ thất bại',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Thử tối đa 3 lần',
 			'meta.profileImport' => 'Nhập tệp cấu hình',
-			'meta.profileAddUrlOrContent' => 'Thêm liên kết cấu hình',
-			'meta.profileExists' => 'Cấu hình đã tồn tại, vui lòng không thêm lặp lại',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Thêm liên kết cấu hình',
+			'meta.profileExists' => 'Cấu hình đã tồn tại, vui lòng không thêm lặp lại',
 			'meta.profileUrlOrContent' => 'Liên kết/Nội dung cấu hình',
 			'meta.profileUrlOrContentHit' => 'Liên kết/Nội dung cấu hình [Bắt buộc] (Hỗ trợ Clash, V2ray (hỗ trợ hàng loạt), Stash, Karing, Sing-box, Shadowsocks, liên kết Sub)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Liên kết cấu hình không được để trống',

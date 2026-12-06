@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$uk implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'На основі правил';
 	@override String get portSettingDirectAll => 'Напряму для всіх';
 	@override String get portSettingProxyAll => 'Проксі для всіх';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Керування та синхронізація';
 	@override String get portSettingCluster => 'Кластерна служба';
 	@override String get modifyPort => 'Змінити порт';
@@ -1094,6 +1096,8 @@ extension on TranslationsUk {
 			'SettingsScreen.portSettingRule' => 'На основі правил',
 			'SettingsScreen.portSettingDirectAll' => 'Напряму для всіх',
 			'SettingsScreen.portSettingProxyAll' => 'Проксі для всіх',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Керування та синхронізація',
 			'SettingsScreen.portSettingCluster' => 'Кластерна служба',
 			'SettingsScreen.modifyPort' => 'Змінити порт',
@@ -1496,10 +1500,10 @@ extension on TranslationsUk {
 			'meta.profileEditTestLatencyAutoRemove' => 'Автоматично видаляти сервери, які не пройшли тести затримки',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Спробуйте до 3 разів',
 			'meta.profileImport' => 'Імпортувати файл профілю',
-			'meta.profileAddUrlOrContent' => 'Додати посилання на профіль',
-			'meta.profileExists' => 'Профіль вже існує, будь ласка, не додавайте його повторно',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Додати посилання на профіль',
+			'meta.profileExists' => 'Профіль вже існує, будь ласка, не додавайте його повторно',
 			'meta.profileUrlOrContent' => 'Посилання/вміст профілю',
 			'meta.profileUrlOrContentHit' => 'Посилання/вміст профілю [Обов\'язково] (Підтримує посилання на профілі Clash, V2ray (підтримується пакетно), Stash, Karing, Sing-box, Shadowsocks, Sub)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Посилання на профіль не може бути порожнім',

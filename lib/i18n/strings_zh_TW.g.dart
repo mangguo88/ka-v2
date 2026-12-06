@@ -391,6 +391,8 @@ class Translations$SettingsScreen$zh_TW implements Translations$SettingsScreen$e
 	@override String get portSettingRule => '基於規則';
 	@override String get portSettingDirectAll => '全直連';
 	@override String get portSettingProxyAll => '全代理';
+	@override String get portSettingSocks => 'SOCKS 連接埠';
+	@override String get portSettingHttp => 'HTTP 連接埠';
 	@override String get portSettingControl => '控制與同步';
 	@override String get portSettingCluster => '集群服務';
 	@override String get modifyPort => '修改連接埠';
@@ -1094,6 +1096,8 @@ extension on TranslationsZhTw {
 			'SettingsScreen.portSettingRule' => '基於規則',
 			'SettingsScreen.portSettingDirectAll' => '全直連',
 			'SettingsScreen.portSettingProxyAll' => '全代理',
+			'SettingsScreen.portSettingSocks' => 'SOCKS 連接埠',
+			'SettingsScreen.portSettingHttp' => 'HTTP 連接埠',
 			'SettingsScreen.portSettingControl' => '控制與同步',
 			'SettingsScreen.portSettingCluster' => '集群服務',
 			'SettingsScreen.modifyPort' => '修改連接埠',
@@ -1496,10 +1500,10 @@ extension on TranslationsZhTw {
 			'meta.profileEditTestLatencyAutoRemove' => '自動移除延遲檢測失敗的伺服器',
 			'meta.profileEditTestLatencyAutoRemoveTips' => '最多嘗試 3 次',
 			'meta.profileImport' => '匯入設定檔',
-			'meta.profileAddUrlOrContent' => '新增配置連結',
-			'meta.profileExists' => '配置已存在, 請勿重複新增',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => '新增配置連結',
+			'meta.profileExists' => '配置已存在, 請勿重複新增',
 			'meta.profileUrlOrContent' => '配置連結/內容',
 			'meta.profileUrlOrContentHit' => '配置連結/內容 [必填] (支援 Clash, V2ray(支援批量), Stash, Karing, Sing-box, Shadowsocks, Sub, Github 配置連結)',
 			'meta.profileUrlOrContentCannotEmpty' => '配置連結不能為空',

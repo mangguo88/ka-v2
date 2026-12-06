@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$sv implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'Regelbaserad';
 	@override String get portSettingDirectAll => 'Alla direkt';
 	@override String get portSettingProxyAll => 'Alla proxy';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'Kontroll och synkronisering';
 	@override String get portSettingCluster => 'Kluster-tjänst';
 	@override String get modifyPort => 'Ändra port';
@@ -1094,6 +1096,8 @@ extension on TranslationsSv {
 			'SettingsScreen.portSettingRule' => 'Regelbaserad',
 			'SettingsScreen.portSettingDirectAll' => 'Alla direkt',
 			'SettingsScreen.portSettingProxyAll' => 'Alla proxy',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'Kontroll och synkronisering',
 			'SettingsScreen.portSettingCluster' => 'Kluster-tjänst',
 			'SettingsScreen.modifyPort' => 'Ändra port',
@@ -1496,10 +1500,10 @@ extension on TranslationsSv {
 			'meta.profileEditTestLatencyAutoRemove' => 'Ta automatiskt bort servrar som misslyckas med latenstester',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'Upp till 3 försök',
 			'meta.profileImport' => 'Importera profilfil',
-			'meta.profileAddUrlOrContent' => 'Lägg till profillänk',
-			'meta.profileExists' => 'Profilen finns redan, lägg inte till den flera gånger',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'Lägg till profillänk',
+			'meta.profileExists' => 'Profilen finns redan, lägg inte till den flera gånger',
 			'meta.profileUrlOrContent' => 'Profillänk/Innehåll',
 			'meta.profileUrlOrContentHit' => 'Profillänk/Innehåll [Krävs] (Stöder Clash, V2ray (batch-stöd), Stash, Karing, Sing-box, Shadowsocks, Sub-profillänkar)',
 			'meta.profileUrlOrContentCannotEmpty' => 'Profillänk får inte vara tomt',

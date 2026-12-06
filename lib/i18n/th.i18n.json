@@ -140,6 +140,8 @@
         "portSettingRule": "ตามกฎ",
         "portSettingDirectAll": "โดยตรงทั้งหมด",
         "portSettingProxyAll": "พร็อกซีทั้งหมด",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "ควบคุมและซิงค์",
         "portSettingCluster": "บริการคลัสเตอร์",
         "modifyPort": "แก้ไขพอร์ต",

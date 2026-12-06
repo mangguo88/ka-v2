@@ -140,6 +140,8 @@
         "portSettingRule": "基於規則",
         "portSettingDirectAll": "全直連",
         "portSettingProxyAll": "全代理",
+        "portSettingSocks": "SOCKS 連接埠",
+        "portSettingHttp": "HTTP 連接埠",
         "portSettingControl": "控制與同步",
         "portSettingCluster": "集群服務",
         "modifyPort": "修改連接埠",

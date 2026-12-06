@@ -391,6 +391,8 @@ class _Translations$SettingsScreen$th implements Translations$SettingsScreen$en 
 	@override String get portSettingRule => 'ตามกฎ';
 	@override String get portSettingDirectAll => 'โดยตรงทั้งหมด';
 	@override String get portSettingProxyAll => 'พร็อกซีทั้งหมด';
+	@override String get portSettingSocks => 'SOCKS Port';
+	@override String get portSettingHttp => 'HTTP Port';
 	@override String get portSettingControl => 'ควบคุมและซิงค์';
 	@override String get portSettingCluster => 'บริการคลัสเตอร์';
 	@override String get modifyPort => 'แก้ไขพอร์ต';
@@ -1094,6 +1096,8 @@ extension on TranslationsTh {
 			'SettingsScreen.portSettingRule' => 'ตามกฎ',
 			'SettingsScreen.portSettingDirectAll' => 'โดยตรงทั้งหมด',
 			'SettingsScreen.portSettingProxyAll' => 'พร็อกซีทั้งหมด',
+			'SettingsScreen.portSettingSocks' => 'SOCKS Port',
+			'SettingsScreen.portSettingHttp' => 'HTTP Port',
 			'SettingsScreen.portSettingControl' => 'ควบคุมและซิงค์',
 			'SettingsScreen.portSettingCluster' => 'บริการคลัสเตอร์',
 			'SettingsScreen.modifyPort' => 'แก้ไขพอร์ต',
@@ -1496,10 +1500,10 @@ extension on TranslationsTh {
 			'meta.profileEditTestLatencyAutoRemove' => 'ลบเซิร์ฟเวอร์ที่ไม่ผ่านการทดสอบความล่าช้าโดยอัตโนมัติ',
 			'meta.profileEditTestLatencyAutoRemoveTips' => 'ลองสูงสุด 3 ครั้ง',
 			'meta.profileImport' => 'นำเข้าไฟล์โปรไฟล์',
-			'meta.profileAddUrlOrContent' => 'เพิ่มลิงก์โปรไฟล์',
-			'meta.profileExists' => 'โปรไฟล์มีอยู่แล้ว โปรดห้ามเพิ่มซ้ำ',
 			_ => null,
 		} ?? switch (path) {
+			'meta.profileAddUrlOrContent' => 'เพิ่มลิงก์โปรไฟล์',
+			'meta.profileExists' => 'โปรไฟล์มีอยู่แล้ว โปรดห้ามเพิ่มซ้ำ',
 			'meta.profileUrlOrContent' => 'ลิงก์/เนื้อหาโปรไฟล์',
 			'meta.profileUrlOrContentHit' => 'ลิงก์/เนื้อหาโปรไฟล์ [จำเป็น] (รองรับ Clash,V2ray(สนับสนุนแบบชุด),Stash,Karing,Sing-box,Shadowsocks,ลิงก์โปรไฟล์ย่อย)',
 			'meta.profileUrlOrContentCannotEmpty' => 'ลิงก์โปรไฟล์ไม่สามารถว่างเปล่า',

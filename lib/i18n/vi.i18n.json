@@ -140,6 +140,8 @@
         "portSettingRule": "Dựa trên quy tắc",
         "portSettingDirectAll": "Trực tiếp tất cả",
         "portSettingProxyAll": "Proxy tất cả",
+        "portSettingSocks": "SOCKS Port",
+        "portSettingHttp": "HTTP Port",
         "portSettingControl": "Điều khiển và Đồng bộ",
         "portSettingCluster": "Dịch vụ cụm",
         "modifyPort": "Sửa đổi cổng",
