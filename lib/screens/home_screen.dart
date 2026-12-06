@@ -8,7 +8,6 @@ import 'dart:math';
 import 'package:after_layout/after_layout.dart';
 import 'package:fast_cached_network_image/fast_cached_network_image.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,7 +30,6 @@ import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
 import 'package:karing/app/utils/app_scheme_actions.dart';
 import 'package:karing/app/utils/app_utils.dart';
 import 'package:karing/app/utils/clash_api.dart';
-import 'package:karing/app/utils/convert_utils.dart';
 import 'package:karing/app/utils/diversion_custom_utils.dart';
 import 'package:karing/app/utils/emoji_utils.dart';
 import 'package:karing/app/utils/error_reporter_utils.dart';
@@ -53,7 +51,6 @@ import 'package:karing/app/utils/url_launcher_utils.dart';
 import 'package:karing/app/utils/vpn_action_handler.dart';
 import 'package:karing/i18n/strings.g.dart';
 import 'package:karing/screens/accessibility_screen.dart';
-import 'package:ant_icons_plus/ant_icons_plus.dart';
 import 'package:karing/screens/common_dialog.dart';
 import 'package:karing/screens/dialog_utils.dart';
 import 'package:karing/screens/diversion_rules_custom_set_screen.dart';
@@ -77,40 +74,19 @@ import 'package:karing/screens/themes.dart';
 import 'package:karing/screens/tv_mode_screen.dart';
 import 'package:karing/screens/user_agreement_screen.dart';
 import 'package:karing/screens/webview_helper.dart';
-import 'package:karing/screens/widgets/fab2.dart';
 import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/grid.dart';
 import 'package:karing/screens/widgets/num.dart';
 import 'package:karing/screens/widgets/rotation.dart';
 import 'package:karing/screens/widgets/sheet.dart';
-import 'package:karing/screens/widgets/super_grid.dart';
 import 'package:path/path.dart' as path;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:protocol_handler/protocol_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:quick_actions/quick_actions.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:tuple/tuple.dart';
 import 'package:vpn_service/state.dart';
 import 'package:vpn_service/vpn_service.dart';
 import 'package:window_manager/window_manager.dart';
-
-class WidgetImportExport {
-  List<String> widgets = [];
-
-  void fromJson(Map<String, dynamic>? map) {
-    if (map == null) {
-      return;
-    }
-    widgets = ConvertUtils.getListStringFromDynamic(map["widgets"], false, [])!;
-  }
-
-  Map<String, dynamic> toJson() {
-    Map<String, dynamic> ret = {};
-    ret['widgets'] = widgets;
-    return ret;
-  }
-}
 
 class HomeScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -126,7 +102,6 @@ class HomeScreen extends LasyRenderingStatefulWidget {
 
 class _HomeScreenState extends LasyRenderingState<HomeScreen>
     with WidgetsBindingObserver, ProtocolListener, AfterLayoutMixin {
-  final _superGridKey = GlobalKey<SuperGridState>();
   String? _invalidBackgroundImageUrl;
 
   // karing-v2：右侧栏显示开关（宽屏默认打开），关闭后顶栏按钮可重新打开。
@@ -136,7 +111,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   static const String userAgreementAgreedIdKey = 'userAgreementAgreedKey';
 
   final FocusNode _focusNodeSwitch = FocusNode(debugLabel: "switch");
-  final FocusNode _focusNodeEdit = FocusNode(debugLabel: "edit");
 
   final FocusNode _focusNodeRuntimeInfo = FocusNode(
     debugLabel: "scroll.${RunTimeInfoCard.id()}",
@@ -243,14 +217,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   // 点分组胶囊后固定显示该分组，只改表格显示，不改当前节点/订阅。
   String _tableGroupId = "";
 
+  // karing-v2：节点表格的 GlobalKey（顶栏/状态栏调测延迟用）。
+  final _tableKey = GlobalKey<ServerTableCardState>();
+  // karing-v2：九宫格视图开关（顶栏切换，存设置里下次还用）。
+  bool _isGridView = false;
+  // karing-v2：表格正在测延迟（顶栏测延迟按钮据此禁用）。
+  bool _tableTesting = false;
+
   bool _onInitAllFinished = false;
   String _initUrl = "";
-  bool _edit = false;
   QuickActions? _quickActions;
   bool _quickActionWorking = false;
   @override
   void initState() {
     super.initState();
+    _isGridView = SettingManager.getConfig().ui.serverTableGridView;
 
     WidgetsBinding.instance.addObserver(this);
 
@@ -1444,7 +1425,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
     _showNotify();
     var setting = SettingManager.getConfig();
-    if (!_edit && setting.ui.tvMode) {
+    if (setting.ui.tvMode) {
       _focusNodeSwitch.requestFocus();
     }
   }
@@ -1807,220 +1788,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
 
     showSheetWidgets(context: context, widgets: widgets);
-  }
-
-  void onTapAddWidget(BuildContext context) async {
-    final children = _superGridKey.currentState?.children;
-    if (children == null) {
-      return;
-    }
-
-    final exist = children.map((item) => item.id).toList();
-
-    final ids = HomeWidgets.getAllWidgetIds();
-    ids.removeWhere((value) {
-      return exist.contains(value);
-    });
-
-    var widgets = [];
-    for (var id in ids) {
-      final name = HomeWidgets.getWidgetNameById(context, id);
-      widgets.add(
-        ListTile(
-          leading: Icon(HomeWidgets.getWidgetIconById(context, id)),
-          title: Text(name),
-          onTap: () async {
-            Navigator.pop(context);
-            final item = HomeWidgets.createWidget(id, _widgetOptions);
-            if (item != null) {
-              _superGridKey.currentState?.handleAdd(item);
-              setState(() {});
-            }
-          },
-        ),
-      );
-    }
-
-    showSheetWidgets(context: context, widgets: widgets);
-  }
-
-  static Future<ReturnResult<WidgetImportExport>> getWidgetsFromFile(
-    String path,
-  ) async {
-    try {
-      var file = File(path);
-      if (!await file.exists()) {
-        return ReturnResult(error: ReturnResultError("$path not exists"));
-      }
-      String content = await file.readAsString();
-      if (content.isEmpty) {
-        return ReturnResult(error: ReturnResultError("$path content is empty"));
-      }
-      var config = jsonDecode(content);
-      WidgetImportExport data = WidgetImportExport();
-      data.fromJson(config);
-      return ReturnResult(data: data);
-    } catch (err) {
-      return ReturnResult(error: ReturnResultError(err.toString()));
-    }
-  }
-
-  void onTapWidgetImport(BuildContext context) async {
-    final tcontext = Translations.of(context);
-    List<String> extensions = ['json'];
-    try {
-      FilePickerResult? fresult = await FilePicker.pickFiles(
-        type: Platform.isAndroid ? FileType.any : FileType.custom,
-        allowedExtensions: Platform.isAndroid ? null : extensions,
-      );
-      if (fresult != null) {
-        String ext = path
-            .extension(fresult.files.first.name)
-            .replaceAll('.', '')
-            .toLowerCase();
-        if (!extensions.contains(ext)) {
-          if (!mounted) {
-            return;
-          }
-          DialogUtils.showAlertDialog(
-            context,
-            tcontext.meta.fileTypeInvalid(p: ext),
-          );
-          return;
-        }
-        ReturnResult<WidgetImportExport> result = await getWidgetsFromFile(
-          fresult.files.first.path!,
-        );
-        if (result.error != null) {
-          if (!mounted) {
-            return;
-          }
-          DialogUtils.showAlertDialog(
-            context,
-            result.error!.message,
-            showCopy: true,
-            showFAQ: true,
-            withVersion: true,
-          );
-          return;
-        }
-        if (result.data!.widgets.isEmpty) {
-          if (!mounted) {
-            return;
-          }
-          DialogUtils.showAlertDialog(
-            context,
-            tcontext.SettingsScreen.widgetsEmpty,
-            showCopy: true,
-            showFAQ: true,
-            withVersion: true,
-          );
-          return;
-        }
-        SettingManager.getConfig().uiScreen.widgets = result.data!.widgets;
-        SettingManager.save();
-        _edit = false;
-
-        setState(() {});
-      }
-    } catch (err, stacktrace) {
-      if (!mounted) {
-        return;
-      }
-      DialogUtils.showExceptionDialog(context, err, stacktrace);
-    }
-  }
-
-  void onTapWidgetExport(BuildContext context) async {
-    try {
-      String fileName = "home_widgets_custom.json";
-      String? filePath;
-      if (PlatformUtils.isMobile()) {
-        String dir = await PathUtils.cacheDir();
-        filePath = path.join(dir, fileName);
-      } else {
-        filePath = await FilePicker.saveFile(
-          fileName: fileName,
-          lockParentWindow: true,
-        );
-      }
-
-      if (filePath != null) {
-        File file = File(filePath);
-        final children = _superGridKey.currentState?.children ?? [];
-        WidgetImportExport data = WidgetImportExport();
-        data.widgets = children.map((item) => item.id).toList();
-
-        const JsonEncoder encoder = JsonEncoder.withIndent('  ');
-        String content = encoder.convert(data);
-        try {
-          await file.writeAsString(content, flush: true);
-        } catch (err) {
-          ErrorReporterUtils.tryReportNoSpace(err.toString());
-          return;
-        }
-
-        if (PlatformUtils.isMobile()) {
-          try {
-            if (!mounted) {
-              return;
-            }
-            final box = context.findRenderObject() as RenderBox?;
-            final rect = box != null
-                ? box.localToGlobal(Offset.zero) & box.size
-                : null;
-            await SharePlus.instance.share(
-              ShareParams(files: [XFile(filePath)], sharePositionOrigin: rect),
-            );
-          } catch (err, stacktrace) {
-            if (!mounted) {
-              return;
-            }
-            DialogUtils.showExceptionDialog(context, err, stacktrace);
-          }
-        }
-      }
-    } catch (err, stacktrace) {
-      if (!mounted) {
-        return;
-      }
-      DialogUtils.showExceptionDialog(context, err, stacktrace);
-    }
-  }
-
-  void handleWidgetChanged(List<String> added, List<String> removed) {
-    if (added.contains(OutletIpByCurrentSelectedInfoCard.id())) {
-      _updateWanIP();
-    }
-  }
-
-  void onTapEditWidget() async {
-    if (_edit) {
-      final children = _superGridKey.currentState?.children;
-      if (children == null) {
-        return;
-      }
-      final oldWidgetIds = SettingManager.getConfig().uiScreen.widgets;
-      final newWidgetIds = children.map((item) => item.id).toList();
-      SettingManager.getConfig().uiScreen.widgets = newWidgetIds;
-      List<String> addedWidgetIds = [];
-      List<String> removedWidgetIds = [];
-      for (var id in newWidgetIds) {
-        if (!oldWidgetIds.contains(id)) {
-          addedWidgetIds.add(id);
-        }
-      }
-      for (var id in oldWidgetIds) {
-        if (!newWidgetIds.contains(id)) {
-          removedWidgetIds.add(id);
-        }
-      }
-      handleWidgetChanged(addedWidgetIds, removedWidgetIds);
-      SettingManager.save();
-    }
-
-    _edit = !_edit;
-    setState(() {});
   }
 
   void onTapNotice(NoticeItem noticeItem) async {
@@ -2482,7 +2249,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   @override
   void dispose() {
     _focusNodeSwitch.dispose();
-    _focusNodeEdit.dispose();
     _widgetOptions.focusToKeys.clear();
     _focusNodeRuntimeInfo.dispose();
     _focusNodeMemoryInfo.dispose();
@@ -2532,9 +2298,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tcontext = Translations.of(context);
     Size windowSize = MediaQuery.of(context).size;
-    var settingConfig = SettingManager.getConfig();
     AutoUpdateCheckVersion checkVersion = AutoUpdateManager.getVersionCheck();
     final notices = NoticeManager.getNotices();
     final providerNotices = BoardProviderNoticeManager.getNotices();
@@ -2555,6 +2319,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         }
       }
     }
+    final hasSettingBadge =
+        checkVersion.newVersion ||
+        noticeItem != null ||
+        providerNoticeItem != null;
 
     var themes = Provider.of<Themes>(context, listen: false);
     Color? color = theme.colorScheme.surface;
@@ -2575,27 +2343,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       }
     }
 
-    final columns = max(4 * (((windowSize.width - 50) / 320).ceil()), 8);
-    final spacing = 10.ap;
-    List<GridItem> widgets = HomeWidgets.getWidgets(_widgetOptions);
-
-    final working =
-        _working ||
-        _state == FlutterVpnServiceState.connecting ||
-        _state == FlutterVpnServiceState.disconnecting ||
-        _state == FlutterVpnServiceState.reasserting;
-    String stateTooltip = "";
-    if (working) {
-      stateTooltip = tcontext.meta.connecting;
-    } else if (_state == FlutterVpnServiceState.connected) {
-      stateTooltip = tcontext.meta.connected;
-    } else {
-      stateTooltip = tcontext.meta.disconnected;
-    }
-    const double convexHeight = 80;
-    const double convexIconSize = 50;
     final decoration = getBackgroundDecoration();
-    int alpha = SettingManager.getConfig().uiScreen.getWidgetAlpha();
     return Focus(
       onKeyEvent: onKeyEvent,
       canRequestFocus: false,
@@ -2629,303 +2377,361 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           child: SafeArea(
             child: Column(
               children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(0, 20, 0, 0),
+                // karing-v2：v2rayN 风格顶栏（品牌图标 + 视图切换 + 测延迟 +
+                // 代理/TUN 开关 + 代理模式 + 主题切换 + 设置）。
+                _buildTopBar(hasSettingBadge),
+                Expanded(
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!_edit) ...[
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.start,
-                          children: [
-                            Tooltip(
-                              message: tcontext.meta.setting,
-                              child: InkWell(
-                                //autofocus: settingConfig.ui.tvMode,
-                                //focusNode: _focusNodeSettings,
-                                onTap: () async {
-                                  onTapSetting();
-                                },
-                                child: Stack(
-                                  children: [
-                                    const SizedBox(
-                                      width: 50,
-                                      height: 30,
-                                      child: Icon(
-                                        Icons.settings_outlined,
-                                        size: 26,
-                                      ),
-                                    ),
-                                    if (checkVersion.newVersion ||
-                                        noticeItem != null ||
-                                        providerNoticeItem != null) ...[
-                                      Positioned(
-                                        left: 10,
-                                        top: 0,
-                                        child: Container(
-                                          width: 8,
-                                          height: 8,
-                                          decoration: const BoxDecoration(
-                                            color: Colors.red,
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (_edit) ...[
-                        Tooltip(
-                          message: tcontext.meta.add,
-                          child: InkWell(
-                            onTap: () async {
-                              onTapAddWidget(context);
-                            },
-                            child: const SizedBox(
-                              width: 50,
-                              height: 30,
-                              child: Icon(Icons.add, size: 26),
-                            ),
-                          ),
-                        ),
-                        Tooltip(
-                          message: tcontext.meta.import,
-                          child: InkWell(
-                            onTap: () async {
-                              onTapWidgetImport(context);
-                            },
-                            child: const SizedBox(
-                              width: 50,
-                              height: 30,
-                              child: Icon(AntIcons.importOutlined, size: 26),
-                            ),
-                          ),
-                        ),
-                        Tooltip(
-                          message: tcontext.meta.export,
-                          child: InkWell(
-                            onTap: () async {
-                              onTapWidgetExport(context);
-                            },
-                            child: const SizedBox(
-                              width: 50,
-                              height: 30,
-                              child: Icon(AntIcons.exportOutlined, size: 26),
-                            ),
-                          ),
-                        ),
-                      ],
-                      Tooltip(
-                        message: _edit
-                            ? tcontext.meta.save
-                            : tcontext.meta.edit,
-                        child: InkWell(
-                          focusNode: _focusNodeEdit,
-                          onTap: () async {
-                            onTapEditWidget();
-                          },
-                          child: SizedBox(
-                            width: 50,
-                            height: 30,
-                            child: Icon(
-                              _edit ? Icons.done_outlined : Icons.edit_outlined,
-                              size: 26,
-                            ),
-                          ),
-                        ),
-                      ),
-                      // karing-v2：右侧栏关闭后，用这个按钮重新打开。
-                      if (!_showRightPanel && !_edit) ...[
-                        Tooltip(
-                          message: "右侧栏",
-                          child: InkWell(
-                            onTap: () {
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                          controller: _scrollController,
+                          child: ServerTableCard(
+                            key: _tableKey,
+                            servers: tableServers,
+                            groups: tableGroups,
+                            currentGroupId: tableGroupId,
+                            currentTag: _currentServer.tag,
+                            isGridView: _isGridView,
+                            onTestingChanged: (value) {
                               setState(() {
-                                _showRightPanel = true;
+                                _tableTesting = value;
                               });
                             },
-                            child: const SizedBox(
-                              width: 50,
-                              height: 30,
-                              child: Icon(Icons.info_outline, size: 26),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                SizedBox(height: 20),
-                Expanded(
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        // karing-v2：右侧栏打开时给它留 320 宽度。
-                        right:
-                            (_showRightPanel &&
-                                    !_edit &&
-                                    windowSize.width >= 900)
-                                ? 320
-                                : 0,
-                        bottom: (_edit ? 0 : 60),
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                          controller: _scrollController,
-                          child: Column(
-                            children: [
-                              // karing-v2：v2rayN 风格节点表格（宽屏、非编辑模式）。
-                              // 不加主题栏、不加任何教学提示横条。
-                              if (!_edit && windowSize.width >= 700) ...[
-                                ServerTableCard(
-                                  servers: tableServers,
-                                  groups: tableGroups,
-                                  currentGroupId: tableGroupId,
-                                  currentTag: _currentServer.tag,
-                                  onOpenServerSelect: () async {
-                                    await onTapServerSelect();
-                                  },
-                                  onSelectServer: _onTableSelectServer,
-                                  onSelectGroup: (gid) {
-                                    setState(() {
-                                      _tableGroupId = gid;
-                                    });
-                                  },
-                                ),
-                                const SizedBox(height: 10),
-                              ],
-                              _edit
-                                  ? SuperGrid(
-                                      key: _superGridKey,
-                                      crossAxisCount: columns,
-                                      crossAxisSpacing: spacing,
-                                      mainAxisSpacing: spacing,
-                                      onUpdate: () {},
-                                      deleteOnTap: settingConfig.ui.tvMode,
-                                      children: widgets,
-                                    )
-                                  : Grid(
-                                      key: _superGridKey,
-                                      crossAxisCount: columns,
-                                      crossAxisSpacing: spacing,
-                                      mainAxisSpacing: spacing,
-                                      children: widgets,
-                                    ),
-                              if (!_edit) ...[SizedBox(height: convexIconSize)],
-                            ],
+                            onSelectServer: _onTableSelectServer,
+                            onSelectGroup: (gid) {
+                              setState(() {
+                                _tableGroupId = gid;
+                              });
+                            },
                           ),
                         ),
                       ),
-                      // karing-v2：右侧栏（宽屏、非编辑模式），右上角 × 可关闭。
-                      if (_showRightPanel &&
-                          !_edit &&
-                          windowSize.width >= 900)
-                        Positioned(
-                          right: 0,
-                          top: 0,
-                          bottom: 60,
-                          width: 320,
-                          child: _buildRightPanel(),
-                        ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: Column(
-                          children: [
-                            if (!_edit) ...[
-                              ConvexButton2.fab2(
-                                thickness: 60,
-                                top: 60,
-                                size: convexHeight,
-                                color:
-                                    _state == FlutterVpnServiceState.connected
-                                    ? Colors.green
-                                    : Colors.red,
-                                backgroundColor: theme
-                                    .colorScheme
-                                    .surfaceContainerLow
-                                    .withAlpha(alpha),
-                                thicknessChild: ServerSelectCard(
-                                  server: _currentServer,
-                                  serverUrltest: _currentServerForUrltest,
-                                  onTap: () async {
-                                    await onTapServerSelect();
-                                  },
-                                ),
-                                child: SizedBox(
-                                  height: convexIconSize,
-                                  width: convexIconSize,
-                                  child: Tooltip(
-                                    message: stateTooltip,
-                                    child: Semantics(
-                                      label: stateTooltip,
-                                      button: true,
-                                      enabled: !working,
-                                      toggled:
-                                          _state ==
-                                          FlutterVpnServiceState.connected,
-                                      child: IconButton(
-                                        tooltip: stateTooltip,
-                                        focusNode: _focusNodeSwitch,
-                                        iconSize: 32,
-                                        onPressed: working
-                                            ? null
-                                            : () async {
-                                                _working = true;
-                                                await onTapToggle("switch");
-                                                _working = false;
-                                                setState(() {});
-                                              },
-                                        icon: working
-                                            ? RepaintBoundary(
-                                                child: Rotation(
-                                                  child: Icon(
-                                                    CupertinoIcons
-                                                        .checkmark_shield,
-                                                    color: Colors.red,
-                                                  ),
-                                                ),
-                                              )
-                                            : Icon(
-                                                _state ==
-                                                        FlutterVpnServiceState
-                                                            .connected
-                                                    ? CupertinoIcons
-                                                          .checkmark_shield
-                                                    : CupertinoIcons
-                                                          .xmark_shield,
-                                                color:
-                                                    _state ==
-                                                        FlutterVpnServiceState
-                                                            .connected
-                                                    ? Colors.green
-                                                    : Colors.red,
-                                              ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                      // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
+                      if (_showRightPanel && windowSize.width >= 900)
+                        SizedBox(width: 320, child: _buildRightPanel()),
                     ],
                   ),
                 ),
+                // karing-v2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
+                // 测当前节点延迟）。
+                _buildStatusBar(),
               ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  /// karing-v2：v2rayN 风格顶栏（网页版效果图）。
+  /// 窄屏时自动换行（品牌一行、开关一行、模式下拉一行，与效果图一致）。
+  Widget _buildTopBar(bool hasSettingBadge) {
+    final theme = Theme.of(context);
+    final windowSize = MediaQuery.of(context).size;
+    final connected = _state == FlutterVpnServiceState.connected;
+    final isDark = theme.brightness == Brightness.dark;
+    final mode = SettingManager.getConfig().proxyAll ? Mode.global : Mode.rule;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border(bottom: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
+          const Text(
+            "karing-v2",
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(width: 6),
+          _topIconButton(
+            icon: _isGridView ? Icons.view_list : Icons.grid_view,
+            tooltip: _isGridView ? "列表视图" : "九宫格视图",
+            onPressed: _toggleViewMode,
+          ),
+          _topIconButton(
+            icon: Icons.bolt,
+            tooltip: "测试全部延迟",
+            onPressed: _tableTesting
+                ? null
+                : () => _tableKey.currentState?.testAll(),
+          ),
+          _topIconButton(
+            icon: Icons.speed,
+            tooltip: "测当前分组延迟",
+            onPressed: _tableTesting
+                ? null
+                : () => _tableKey.currentState?.testCurrentGroup(),
+          ),
+          _TopBarSwitch(
+            label: "代理",
+            getValue: VPNService.getSystemProxyEnable,
+            onChanged: _onSystemProxyToggle,
+            pollOnWindows: true,
+            onLabelTap: onSystemProxyPressed,
+          ),
+          _TopBarSwitch(
+            label: "TUN",
+            getValue: VPNService.getTunMode,
+            onChanged: _onTunToggle,
+          ),
+          DropdownButton<Mode>(
+            value: mode,
+            underline: const SizedBox.shrink(),
+            style: const TextStyle(fontSize: 13),
+            items: const [
+              DropdownMenuItem(
+                value: Mode.rule,
+                child: Text("规则模式", style: TextStyle(fontSize: 13)),
+              ),
+              DropdownMenuItem(
+                value: Mode.global,
+                child: Text("全局代理", style: TextStyle(fontSize: 13)),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) {
+                _setOutboundMode(value);
+              }
+            },
+          ),
+          _topIconButton(
+            icon: isDark ? Icons.light_mode : Icons.dark_mode,
+            tooltip: isDark ? "浅色模式" : "深色模式",
+            onPressed: _toggleTheme,
+          ),
+          if (windowSize.width >= 900)
+            _topIconButton(
+              icon: _showRightPanel ? Icons.info : Icons.info_outline,
+              tooltip: "右侧栏",
+              onPressed: () {
+                setState(() {
+                  _showRightPanel = !_showRightPanel;
+                });
+              },
+            ),
+          Tooltip(
+            message: "设置",
+            child: InkWell(
+              onTap: onTapSetting,
+              borderRadius: BorderRadius.circular(18),
+              child: Stack(
+                children: [
+                  const SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(Icons.settings_outlined, size: 22),
+                  ),
+                  if (hasSettingBadge)
+                    Positioned(
+                      left: 8,
+                      top: 4,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// karing-v2：顶栏用的紧凑图标按钮（32px，网页版效果图里是 28px 高）。
+  Widget _topIconButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: IconButton(
+        icon: Icon(icon, size: 20),
+        padding: const EdgeInsets.all(6),
+        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
+  /// karing-v2：底部状态栏（网页版效果图）——连接开关 + 当前节点与延迟 +
+  /// 本地端口 + 测当前节点延迟。点节点文字打开选节点页。
+  Widget _buildStatusBar() {
+    final theme = Theme.of(context);
+    final tcontext = Translations.of(context);
+    final working =
+        _working ||
+        _state == FlutterVpnServiceState.connecting ||
+        _state == FlutterVpnServiceState.disconnecting ||
+        _state == FlutterVpnServiceState.reasserting;
+    String stateTooltip = "";
+    if (working) {
+      stateTooltip = tcontext.meta.connecting;
+    } else if (_state == FlutterVpnServiceState.connected) {
+      stateTooltip = tcontext.meta.connected;
+    } else {
+      stateTooltip = tcontext.meta.disconnected;
+    }
+    final mixedPort = SettingManager.getConfig().proxy.mixedRulePort;
+    final (latencyText, latencyColor) =
+        ServerTableCard.latencyStyleOf(_currentServer.latency);
+    final serverText = _currentServer.tag.isEmpty
+        ? "未选择节点"
+        : "[${_currentServer.getShowType()}] ${_currentServer.tag} "
+              "(${_currentServer.server}:${_currentServer.serverport})";
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow,
+        border: Border(top: BorderSide(color: theme.dividerColor)),
+      ),
+      child: Row(
+        children: [
+          Tooltip(
+            message: stateTooltip,
+            child: Semantics(
+              label: stateTooltip,
+              button: true,
+              enabled: !working,
+              toggled: _state == FlutterVpnServiceState.connected,
+              child: IconButton(
+                tooltip: stateTooltip,
+                focusNode: _focusNodeSwitch,
+                iconSize: 28,
+                onPressed: working
+                    ? null
+                    : () async {
+                        _working = true;
+                        await onTapToggle("switch");
+                        _working = false;
+                        setState(() {});
+                      },
+                icon: working
+                    ? RepaintBoundary(
+                        child: Rotation(
+                          child: Icon(
+                            CupertinoIcons.checkmark_shield,
+                            color: Colors.red,
+                          ),
+                        ),
+                      )
+                    : Icon(
+                        _state == FlutterVpnServiceState.connected
+                            ? CupertinoIcons.checkmark_shield
+                            : CupertinoIcons.xmark_shield,
+                        color: _state == FlutterVpnServiceState.connected
+                            ? Colors.green
+                            : Colors.red,
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: InkWell(
+              onTap: () async {
+                await onTapServerSelect();
+              },
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: serverText),
+                    if (_currentServer.tag.isNotEmpty)
+                      TextSpan(
+                        text: " 延迟：$latencyText",
+                        style: TextStyle(color: latencyColor),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            "本地端口：混合 $mixedPort",
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, color: Colors.grey),
+          ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: "测当前节点延迟",
+            child: IconButton(
+              icon: const Icon(Icons.bolt, size: 18),
+              padding: const EdgeInsets.all(6),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              onPressed: () => _tableKey.currentState?.testCurrentServer(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// karing-v2：列表/九宫格切换（顶栏），选择记下来下次打开还是它。
+  void _toggleViewMode() {
+    setState(() {
+      _isGridView = !_isGridView;
+    });
+    SettingManager.getConfig().ui.serverTableGridView = _isGridView;
+    SettingManager.save();
+  }
+
+  /// karing-v2：浅色/深色切换（顶栏）。深色用默认的深色青。
+  void _toggleTheme() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final next = isDark ? ThemeDefine.kThemeLight : ThemeDefine.kThemeDarkTeal;
+    if (next == SettingManager.getConfig().ui.theme) {
+      return;
+    }
+    SettingManager.getConfig().ui.theme = next;
+    SettingManager.save();
+    Provider.of<Themes>(context, listen: false).setTheme(next, true);
+    setState(() {});
+  }
+
+  /// karing-v2：代理模式切换（顶栏下拉），逻辑与原 OutboundModeCard 一致。
+  Future<void> _setOutboundMode(Mode mode) async {
+    final state = await VPNService.getState();
+    if (state == FlutterVpnServiceState.invalid ||
+        state == FlutterVpnServiceState.connected ||
+        state == FlutterVpnServiceState.disconnected) {
+      final proxyAll = mode == Mode.global;
+      if (proxyAll == SettingManager.getConfig().proxyAll) {
+        return;
+      }
+      SettingManager.getConfig().proxyAll = proxyAll;
+      SettingManager.save();
+      onOutboundModeChanged(mode);
+    }
+    setState(() {});
+  }
+
+  /// karing-v2：顶栏 TUN 开关，复用 TunCard 的完整逻辑。
+  Future<void> _onTunToggle(bool value) async {
+    await TunCard.setEnabled(context, value, onValueChanged: onTunChanged);
+  }
+
+  /// karing-v2：顶栏系统代理开关（原 SystemProxyCard 的开关逻辑）。
+  Future<void> _onSystemProxyToggle(bool value) async {
+    await VPNService.setSystemProxy(value);
   }
 
   /// karing-v2：右侧栏。
@@ -3111,7 +2917,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
     final focus = FocusScope.of(context).focusedChild;
     if (event.logicalKey == LogicalKeyboardKey.contextMenu) {
-      var focus = _edit ? _focusNodeEdit : _focusNodeSwitch;
+      var focus = _focusNodeSwitch;
       focus.requestFocus();
       return KeyEventResult.handled;
     }
@@ -3237,6 +3043,181 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       onTap: () {
         InAppNotifications.dismiss();
       },
+    );
+  }
+}
+
+/// karing-v2：顶栏品牌图标（4 号图标 + 离子圈）。
+/// 离子圈只在代理开启且有节点生效时转动（网页版效果图），平时静止。
+class _BrandIcon extends StatefulWidget {
+  const _BrandIcon({required this.spinning});
+
+  final bool spinning;
+
+  @override
+  State<_BrandIcon> createState() => _BrandIconState();
+}
+
+class _BrandIconState extends State<_BrandIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    duration: const Duration(seconds: 7),
+    vsync: this,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.spinning) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_BrandIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.spinning && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!widget.spinning && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          RotationTransition(
+            turns: _controller,
+            child: CustomPaint(
+              size: const Size(44, 44),
+              painter: _IonRingPainter(),
+            ),
+          ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.asset(
+              "assets/images/app_icon_128.png",
+              width: 34,
+              height: 34,
+              fit: BoxFit.cover,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// karing-v2：离子圈——一圈轨道圆 + 5 个小圆点（网页版效果图）。
+class _IonRingPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 3;
+    final orbitPaint = Paint()
+      ..color = Colors.green.withAlpha(90)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawCircle(center, radius, orbitPaint);
+    final dotPaint = Paint()..color = ThemeDefine.kColorGreenBright;
+    for (int i = 0; i < 5; i++) {
+      final angle = (i / 5) * 2 * pi - pi / 2;
+      final pos = center + Offset(cos(angle) * radius, sin(angle) * radius);
+      canvas.drawCircle(pos, 2.2, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// karing-v2：顶栏用的紧凑开关（代理/TUN），直接读真实状态，不经过首页卡片。
+class _TopBarSwitch extends StatefulWidget {
+  const _TopBarSwitch({
+    required this.label,
+    required this.getValue,
+    required this.onChanged,
+    this.pollOnWindows = false,
+    this.onLabelTap,
+  });
+
+  final String label;
+  final Future<bool> Function() getValue;
+  final Future<void> Function(bool value) onChanged;
+  final bool pollOnWindows;
+  final void Function()? onLabelTap;
+
+  @override
+  State<_TopBarSwitch> createState() => _TopBarSwitchState();
+}
+
+class _TopBarSwitchState extends State<_TopBarSwitch> {
+  bool _value = false;
+  bool _loaded = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    // karing-v2：Windows 上系统代理可能被外部改掉，每秒轮询一次保持同步
+    // （与原 SystemProxyCard 的做法一致）。
+    if (widget.pollOnWindows && Platform.isWindows) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
+    }
+  }
+
+  Future<void> _refresh() async {
+    final value = await widget.getValue();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _value = value;
+      _loaded = true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: widget.onLabelTap,
+          borderRadius: BorderRadius.circular(4),
+          child: Text(widget.label, style: const TextStyle(fontSize: 13)),
+        ),
+        const SizedBox(width: 2),
+        Switch.adaptive(
+          value: _value,
+          activeTrackColor: ThemeDefine.accentColor(context),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          onChanged: _loaded
+              ? (value) async {
+                  await widget.onChanged(value);
+                  await _refresh();
+                }
+              : null,
+        ),
+      ],
     );
   }
 }

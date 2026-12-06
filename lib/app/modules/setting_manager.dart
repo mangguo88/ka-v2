@@ -156,9 +156,15 @@ class SettingConfigItemUI {
   // karing-v2：首页节点表格各列宽度（JSON 字符串），拖动表头分隔线后保存。
   String serverTableColumnWidths = "";
 
+  // karing-v2：首页节点表格视图模式（false=列表，true=九宫格）与九宫格卡片宽度。
+  bool serverTableGridView = false;
+  int serverGridCardWidth = 164;
+
   Map<String, dynamic> toJson() => {
     'theme': theme,
     'server_table_column_widths': serverTableColumnWidths,
+    'server_table_grid_view': serverTableGridView,
+    'server_grid_card_width': serverGridCardWidth,
     'auto_orientation': autoOrientation,
     'hide_dock_icon': hideDockIcon,
     'exclude_from_recent': excludeFromRecent,
@@ -177,6 +183,8 @@ class SettingConfigItemUI {
     }
     theme = map["theme"] ?? "";
     serverTableColumnWidths = map["server_table_column_widths"] ?? "";
+    serverTableGridView = map["server_table_grid_view"] ?? false;
+    serverGridCardWidth = map["server_grid_card_width"] ?? 164;
     autoOrientation = map["auto_orientation"] ?? false; // Default value
     hideDockIcon = map["hide_dock_icon"] ?? false;
     excludeFromRecent = map["exclude_from_recent"] ?? false;

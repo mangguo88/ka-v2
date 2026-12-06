@@ -1010,53 +1010,67 @@ class TunCard extends FutureSwitchCard {
            onAfterPressed?.call();
          },
          onChanged: (context, value) async {
-           if (value) {
-             if (Platform.isWindows) {
-               bool admin = VPNService.isRunAsAdmin();
-               if (!admin) {
-                 final tcontext = Translations.of(context);
-                 await DialogUtils.showAlertDialog(
-                   context,
-                   tcontext.SettingsScreen.needRunAsAdmin,
-                 );
-                 return;
-               }
-             } else if (Platform.isLinux) {
-               final servicePath = PathUtils.serviceExePath();
-               if (!await FlutterVpnService.isServiceAuthorized(servicePath)) {
-                 String? password = await DialogUtils.showPasswordInputDialog(
-                   context,
-                 );
-                 if (password == null || password.isEmpty) {
-                   return;
-                 }
-                 final result = await FlutterVpnService.authorizeService(
-                   servicePath,
-                   password,
-                 );
-                 if (result != null) {
-                   await DialogUtils.showAlertDialog(
-                     context,
-                     "authorizeService: ${result.message}",
-                   );
-                   return;
-                 }
-               }
-             }
-           }
-           final state = await VPNService.getState();
-           if (state == FlutterVpnServiceState.invalid ||
-               state == FlutterVpnServiceState.connected ||
-               state == FlutterVpnServiceState.disconnected) {
-             SettingManager.getConfig().tun.enable = value;
-             SettingManager.setDirty(true);
-             SettingManager.save();
-             onValueChanged?.call(value);
-           }
+           await TunCard.setEnabled(
+             context,
+             value,
+             onValueChanged: onValueChanged,
+           );
          },
        );
   final Function()? onAfterPressed;
   final Function(bool value)? onValueChanged;
+
+  /// karing-v2：TUN 开关的完整逻辑抽出来，首页顶栏的 TUN 开关复用同一份
+  /// （Windows 管理员检查、Linux 服务授权、只在可切换状态下写配置）。
+  static Future<void> setEnabled(
+    BuildContext context,
+    bool value, {
+    Function(bool value)? onValueChanged,
+  }) async {
+    if (value) {
+      if (Platform.isWindows) {
+        bool admin = VPNService.isRunAsAdmin();
+        if (!admin) {
+          final tcontext = Translations.of(context);
+          await DialogUtils.showAlertDialog(
+            context,
+            tcontext.SettingsScreen.needRunAsAdmin,
+          );
+          return;
+        }
+      } else if (Platform.isLinux) {
+        final servicePath = PathUtils.serviceExePath();
+        if (!await FlutterVpnService.isServiceAuthorized(servicePath)) {
+          String? password = await DialogUtils.showPasswordInputDialog(
+            context,
+          );
+          if (password == null || password.isEmpty) {
+            return;
+          }
+          final result = await FlutterVpnService.authorizeService(
+            servicePath,
+            password,
+          );
+          if (result != null) {
+            await DialogUtils.showAlertDialog(
+              context,
+              "authorizeService: ${result.message}",
+            );
+            return;
+          }
+        }
+      }
+    }
+    final state = await VPNService.getState();
+    if (state == FlutterVpnServiceState.invalid ||
+        state == FlutterVpnServiceState.connected ||
+        state == FlutterVpnServiceState.disconnected) {
+      SettingManager.getConfig().tun.enable = value;
+      SettingManager.setDirty(true);
+      SettingManager.save();
+      onValueChanged?.call(value);
+    }
+  }
 
   @override
   State<TunCard> createState() => _TunSwitchCardState();
@@ -2039,18 +2053,22 @@ class ServerTableCard extends StatefulWidget {
     required this.groups,
     required this.currentGroupId,
     required this.currentTag,
-    required this.onOpenServerSelect,
+    required this.isGridView,
     required this.onSelectServer,
     required this.onSelectGroup,
+    this.onTestingChanged,
   });
 
   final List<ProxyConfig> servers;
   final List<ServerConfigGroupItem> groups;
   final String currentGroupId;
   final String currentTag;
-  final Future<void> Function() onOpenServerSelect;
+  // karing-v2：九宫格视图开关（顶栏列表/九宫格切换，状态由首页持有）。
+  final bool isGridView;
   final Future<void> Function(ProxyConfig server) onSelectServer;
   final void Function(String groupid) onSelectGroup;
+  // karing-v2：测延迟进行中状态变化时通知首页（顶栏测延迟按钮据此禁用）。
+  final ValueChanged<bool>? onTestingChanged;
 
   static String id() {
     return "server_table";
@@ -2064,11 +2082,28 @@ class ServerTableCard extends StatefulWidget {
     return 8;
   }
 
+  /// karing-v2：延迟文字与颜色（列表/九宫格/首页状态栏共用）。
+  /// 低延迟绿、偏高黄（>=300ms）、失败/-1 红，选中行里延迟也不变色。
+  static (String, Color) latencyStyleOf(String latency) {
+    final value = int.tryParse(latency);
+    if (latency.isEmpty) {
+      return ("—", Colors.grey);
+    }
+    if (value == null || value < 0) {
+      return ("-1", Colors.red);
+    }
+    if (value >= 300) {
+      return ("$latency ms", Colors.amber[700]!);
+    }
+    return ("$latency ms", ThemeDefine.kColorGreenBright);
+  }
+
   @override
-  State<ServerTableCard> createState() => _ServerTableCardState();
+  State<ServerTableCard> createState() => ServerTableCardState();
 }
 
-class _ServerTableCardState extends State<ServerTableCard> {
+// karing-v2：状态类公开，首页通过 GlobalKey 调测延迟（顶栏/状态栏按钮）。
+class ServerTableCardState extends State<ServerTableCard> {
   static const List<(String, String, double)> _columns = [
     ("type", "类型", 64),
     ("alias", "别名", 150),
@@ -2093,6 +2128,37 @@ class _ServerTableCardState extends State<ServerTableCard> {
   final FocusNode _tableFocusNode = FocusNode();
   // karing-v2：右键点分组胶囊时的屏幕坐标（分组右键菜单锚点）。
   Offset _groupTapPosition = Offset.zero;
+  // karing-v2：九宫格卡片宽度（默认 164，紧凑 120，宽松 198，自定义滑块 105–340）。
+  double _gridCardWidth = ThemeDefine.kGridCardWidthDefault;
+
+  /// karing-v2：测延迟进行中状态变化时同步给首页（顶栏按钮据此禁用）。
+  void _setTestingAll(bool value) {
+    if (_testingAll == value) {
+      return;
+    }
+    _testingAll = value;
+    widget.onTestingChanged?.call(value);
+  }
+
+  /// karing-v2：顶栏/状态栏调测延迟的公开入口（首页经 GlobalKey 调用）。
+  Future<void> testAll() => _testAll();
+
+  Future<void> testCurrentGroup() => _testCurrentGroup();
+
+  Future<void> testCurrentServer() async {
+    ProxyConfig? server;
+    for (final item in _orderedServers) {
+      if (item.tag == widget.currentTag) {
+        server = item;
+        break;
+      }
+    }
+    server ??= _orderedServers.isEmpty ? null : _orderedServers.first;
+    if (server == null) {
+      return;
+    }
+    await _testOne(server);
+  }
 
   @override
   void initState() {
@@ -2113,6 +2179,14 @@ class _ServerTableCardState extends State<ServerTableCard> {
         }
       }
     } catch (_) {}
+    try {
+      _gridCardWidth = SettingManager.getConfig().ui.serverGridCardWidth
+          .toDouble()
+          .clamp(
+            ThemeDefine.kGridCardWidthMin,
+            ThemeDefine.kGridCardWidthMax,
+          );
+    } catch (_) {}
     _groupOrder = widget.groups.map((e) => e.groupid).toList();
     _orderedServers = List.of(widget.servers);
     _selectedTag = widget.currentTag;
@@ -2124,9 +2198,18 @@ class _ServerTableCardState extends State<ServerTableCard> {
         if (finish && _testingTag == tag) {
           _testingTag = "";
         }
-        _testingAll = ServerManager.isTestLatency(widget.currentGroupId);
       });
+      _setTestingAll(ServerManager.isTestLatency(widget.currentGroupId));
     });
+  }
+
+  /// karing-v2：九宫格卡片宽度改完保存（滑块拖完才写一次）。
+  void _saveGridCardWidth() {
+    try {
+      SettingManager.getConfig().ui.serverGridCardWidth =
+          _gridCardWidth.round();
+      SettingManager.setDirty(true);
+    } catch (_) {}
   }
 
   @override
@@ -2226,21 +2309,21 @@ class _ServerTableCardState extends State<ServerTableCard> {
       return;
     }
     setState(() {
-      _testingAll = true;
+      _setTestingAll(true);
     });
     for (final group in ServerManager.getConfig().items) {
       ServerManager.testOutboundLatencyForGroup(group.groupid);
     }
   }
 
-  /// 测当前分组延迟：只测当前显示分组的节点（表头“测当前分组延迟”按钮）。
+  /// 测当前分组延迟：只测当前显示分组的节点（顶栏“测当前分组延迟”按钮）。
   Future<void> _testCurrentGroup() async {
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
     if (!ok || !mounted) {
       return;
     }
     setState(() {
-      _testingAll = true;
+      _setTestingAll(true);
     });
     final err = await ServerManager.testOutboundLatencyForGroup(
       widget.currentGroupId,
@@ -2250,7 +2333,7 @@ class _ServerTableCardState extends State<ServerTableCard> {
     }
     if (err != null) {
       setState(() {
-        _testingAll = false;
+        _setTestingAll(false);
       });
       DialogUtils.showAlertDialog(
         context,
@@ -3463,20 +3546,7 @@ class _ServerTableCardState extends State<ServerTableCard> {
   }
 
   Widget _latencyCell(ProxyConfig server) {
-    final latency = server.latency;
-    final value = int.tryParse(latency);
-    final Color color;
-    final String text;
-    if (latency.isEmpty) {
-      color = Colors.grey;
-      text = "—";
-    } else if (value == null || value < 0) {
-      color = Colors.red;
-      text = "-1";
-    } else {
-      color = ThemeDefine.kColorGreenBright;
-      text = "$latency ms";
-    }
+    final (text, color) = ServerTableCard.latencyStyleOf(server.latency);
     final isTesting = _testingTag == server.tag;
     return Row(
       children: [
@@ -3504,21 +3574,26 @@ class _ServerTableCardState extends State<ServerTableCard> {
 
   Widget _row(ProxyConfig server) {
     final theme = Theme.of(context);
+    // karing-v2：选中行实心主题色底（网页版效果图）；浅色下深字、深色下白字，
+    // 延迟数字保持绿/黄/红不变色。
     final selected = server.tag == widget.currentTag;
+    final accent = ThemeDefine.accentColor(context);
+    final Color? textColor = selected
+        ? (theme.brightness == Brightness.light
+              ? theme.colorScheme.onSurface
+              : Colors.white)
+        : null;
     return Builder(
       builder: (rowContext) {
         return Material(
-          color: selected
-              ? ThemeDefine.kColorGreenBright.withAlpha(36)
-              : Colors.transparent,
+          color: selected ? accent : Colors.transparent,
           child: InkWell(
             onTap: () {
-              // karing-v2：点行即让表格获得焦点，Ctrl+C/Ctrl+V 快捷键才生效。
+              // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
               _tableFocusNode.requestFocus();
               setState(() {
                 _selectedTag = server.tag;
               });
-              widget.onOpenServerSelect();
             },
             onDoubleTap: () => widget.onSelectServer(server),
             onSecondaryTapDown: (details) {
@@ -3539,12 +3614,21 @@ class _ServerTableCardState extends State<ServerTableCard> {
               ),
               child: Row(
                 children: [
-                  _cell('type', _cellText(server.getShowType())),
-                  _cell('alias', _cellText(server.tag)),
-                  _cell('address', _cellText(server.server)),
-                  _cell('port', _cellText(server.serverport.toString())),
-                  _cell('transport', _cellText(_transportOf(server))),
-                  _cell('group', _cellText(_groupRemark(server.groupid))),
+                  _cell('type', _cellText(server.getShowType(), color: textColor)),
+                  _cell('alias', _cellText(server.tag, color: textColor)),
+                  _cell('address', _cellText(server.server, color: textColor)),
+                  _cell(
+                    'port',
+                    _cellText(server.serverport.toString(), color: textColor),
+                  ),
+                  _cell(
+                    'transport',
+                    _cellText(_transportOf(server), color: textColor),
+                  ),
+                  _cell(
+                    'group',
+                    _cellText(_groupRemark(server.groupid), color: textColor),
+                  ),
                   _cell('latency', _latencyCell(server), isLast: true),
                 ],
               ),
@@ -3559,7 +3643,7 @@ class _ServerTableCardState extends State<ServerTableCard> {
     final theme = Theme.of(context);
     final selected = groupid == widget.currentGroupId;
     // karing-v2：点分组胶囊直接切换表格显示的分组（只改显示，不改当前节点/订阅）。
-    // 右键点胶囊弹出改名/删除/新建分组菜单。
+    // 右键点胶囊弹出改名/删除/新建分组菜单。选中胶囊实心主题色底。
     return InkWell(
       onTap: () {
         _tableFocusNode.requestFocus();
@@ -3576,7 +3660,7 @@ class _ServerTableCardState extends State<ServerTableCard> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: selected
-            ? ThemeDefine.kColorGreenBright
+            ? ThemeDefine.accentColor(context)
             : theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: theme.dividerColor),
@@ -3616,66 +3700,110 @@ class _ServerTableCardState extends State<ServerTableCard> {
       child: Focus(
         focusNode: _tableFocusNode,
         autofocus: true,
-        child: Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: theme.dividerColor),
-        borderRadius: BorderRadius.circular(8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.maxWidth;
+            final tableWidth =
+                24.0 +
+                _widths.values.fold<double>(0.0, (a, b) => a + b);
+            // karing-v2：窄屏（安卓手机）表格 7 列总宽超屏时横向可滑，不溢出。
+            final narrowTable = availableWidth < tableWidth;
+            // karing-v2：很窄时表头按钮只留图标，避免溢出。
+            final compactHeader = availableWidth < 480;
+            return Container(
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.dividerColor),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(compactHeader),
+                  const SizedBox(height: 8),
+                  _buildGroupRow(),
+                  const SizedBox(height: 8),
+                  if (widget.isGridView) ...[
+                    _buildGridBar(),
+                    const SizedBox(height: 8),
+                    _buildGrid(),
+                  ] else
+                    _buildTable(narrowTable, tableWidth),
+                ],
+              ),
+            );
+          },
+        ),
       ),
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                "节点",
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: ThemeConfig.kFontWeightTitle,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                "共 ${_orderedServers.length} 个",
-                style: const TextStyle(fontSize: 13, color: Colors.grey),
-              ),
-              const Spacer(),
-              if (_testingAll) ...[
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 8),
-              ],
-              TextButton.icon(
-                icon: const Icon(Icons.content_paste, size: 16),
-                label: const Text("粘贴节点"),
-                onPressed: _pasteServers,
-              ),
-              const SizedBox(width: 4),
-              TextButton.icon(
-                icon: const Icon(Icons.create_new_folder, size: 16),
-                label: const Text("新建分组"),
-                onPressed: _createGroup,
-              ),
-              const SizedBox(width: 4),
-              TextButton.icon(
-                icon: const Icon(Icons.bolt, size: 16),
-                label: const Text("测当前分组延迟"),
-                onPressed: _testingAll ? null : _testCurrentGroup,
-              ),
-              const SizedBox(width: 4),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.bolt, size: 16),
-                label: const Text("测试全部延迟"),
-                onPressed: _testingAll ? null : _testAll,
-              ),
-            ],
+    );
+  }
+
+  /// karing-v2：表头——节点数 + 粘贴节点 + 新建分组。
+  /// 测延迟按钮已移到首页顶栏（网页版效果图），这里只留进行中的转圈。
+  Widget _buildHeader(bool compact) {
+    return Row(
+      children: [
+        const Text(
+          "节点",
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: ThemeConfig.kFontWeightTitle,
           ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 34,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          "共 ${_orderedServers.length} 个",
+          style: const TextStyle(fontSize: 13, color: Colors.grey),
+        ),
+        const Spacer(),
+        if (_testingAll) ...[
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 8),
+        ],
+        if (compact) ...[
+          Tooltip(
+            message: "粘贴节点",
+            child: IconButton(
+              icon: const Icon(Icons.content_paste, size: 18),
+              onPressed: _pasteServers,
+            ),
+          ),
+          Tooltip(
+            message: "新建分组",
+            child: IconButton(
+              icon: const Icon(Icons.create_new_folder, size: 18),
+              onPressed: _createGroup,
+            ),
+          ),
+        ] else ...[
+          TextButton.icon(
+            icon: const Icon(Icons.content_paste, size: 16),
+            label: const Text("粘贴节点"),
+            onPressed: _pasteServers,
+          ),
+          const SizedBox(width: 4),
+          TextButton.icon(
+            icon: const Icon(Icons.create_new_folder, size: 16),
+            label: const Text("新建分组"),
+            onPressed: _createGroup,
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// karing-v2：分组胶囊行（可点切换、拖动排序、右键菜单），末尾 + 新建分组。
+  Widget _buildGroupRow() {
+    final theme = Theme.of(context);
+    return SizedBox(
+      height: 34,
+      child: Row(
+        children: [
+          Expanded(
             child: ReorderableListView(
               scrollDirection: Axis.horizontal,
               buildDefaultDragHandles: false,
@@ -3697,59 +3825,325 @@ class _ServerTableCardState extends State<ServerTableCard> {
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: theme.dividerColor),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: "新建分组",
+            child: InkWell(
+              onTap: _createGroup,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: theme.dividerColor),
+                ),
+                child: const Icon(Icons.add, size: 18),
               ),
             ),
-            child: Row(
-              children: [
-                const SizedBox(width: 24),
-                for (int i = 0; i < _columns.length; i++)
-                  _headerCell(
-                    _columns[i].$1,
-                    _columns[i].$2,
-                    isLast: i == _columns.length - 1,
-                  ),
-              ],
-            ),
-          ),
-          ReorderableListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
-            itemCount: _orderedServers.length,
-            onReorderItem: (oldIndex, newIndex) {
-              setState(() {
-                final server = _orderedServers.removeAt(oldIndex);
-                _orderedServers.insert(newIndex, server);
-              });
-              // karing-v2：行拖完把新顺序写回当前分组的 servers 列表并保存。
-              _saveServerOrder();
-            },
-            itemBuilder: (context, index) {
-              final server = _orderedServers[index];
-              return Container(
-                key: ValueKey(server.tag),
-                child: Row(
-                  children: [
-                    ReorderableDelayedDragStartListener(
-                      index: index,
-                      child: const Icon(
-                        Icons.drag_indicator,
-                        size: 16,
-                      ),
-                    ),
-                    Expanded(child: _row(server)),
-                  ],
-                ),
-              );
-            },
           ),
         ],
       ),
+    );
+  }
+
+  /// karing-v2：列表视图——表头 + 节点行（拖动排序）。窄屏时整体横向可滑。
+  Widget _buildTable(bool narrowTable, double tableWidth) {
+    final theme = Theme.of(context);
+    final header = Container(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: theme.dividerColor),
+        ),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 24),
+          for (int i = 0; i < _columns.length; i++)
+            _headerCell(
+              _columns[i].$1,
+              _columns[i].$2,
+              isLast: i == _columns.length - 1,
+            ),
+        ],
+      ),
+    );
+    final rows = ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: _orderedServers.length,
+      onReorderItem: (oldIndex, newIndex) {
+        setState(() {
+          final server = _orderedServers.removeAt(oldIndex);
+          _orderedServers.insert(newIndex, server);
+        });
+        // karing-v2：行拖完把新顺序写回当前分组的 servers 列表并保存。
+        _saveServerOrder();
+      },
+      itemBuilder: (context, index) {
+        final server = _orderedServers[index];
+        return Container(
+          key: ValueKey(server.tag),
+          child: Row(
+            children: [
+              ReorderableDelayedDragStartListener(
+                index: index,
+                child: const Icon(
+                  Icons.drag_indicator,
+                  size: 16,
+                ),
+              ),
+              Expanded(child: _row(server)),
+            ],
+          ),
+        );
+      },
+    );
+    if (!narrowTable) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [header, rows],
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SizedBox(
+        width: tableWidth,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [header, rows],
+        ),
+      ),
+    );
+  }
+
+  /// karing-v2：九宫格显示方式栏——紧凑 120 / 宽松 198 / 自定义（滑块 105–340）。
+  Widget _buildGridBar() {
+    final accent = ThemeDefine.accentColor(context);
+    Widget sizeButton(String label, double width) {
+      final active = _gridCardWidth == width;
+      return SizedBox(
+        height: 24,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            backgroundColor: active ? accent : null,
+            foregroundColor: active ? Colors.white : null,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: () {
+            setState(() {
+              _gridCardWidth = width;
+            });
+            _saveGridCardWidth();
+          },
+          child: Text(label, style: const TextStyle(fontSize: 12)),
+        ),
+      );
+    }
+
+    final customActive =
+        _gridCardWidth != ThemeDefine.kGridCardWidthCompact &&
+        _gridCardWidth != ThemeDefine.kGridCardWidthLoose;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
+          const SizedBox(width: 4),
+          sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
+          const SizedBox(width: 4),
+          Container(
+            height: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: customActive ? accent : null,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              "自定义",
+              style: TextStyle(
+                fontSize: 12,
+                color: customActive ? Colors.white : null,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 110,
+            child: Slider(
+              value: _gridCardWidth,
+              min: ThemeDefine.kGridCardWidthMin,
+              max: ThemeDefine.kGridCardWidthMax,
+              onChanged: (value) {
+                setState(() {
+                  _gridCardWidth = value;
+                });
+              },
+              onChangeEnd: (_) => _saveGridCardWidth(),
+            ),
+          ),
+          Text(
+            "${_gridCardWidth.round()}",
+            style: const TextStyle(fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// karing-v2：九宫格视图（网页版效果图）。
+  Widget _buildGrid() {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: _gridCardWidth,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: _gridCardWidth / 92,
+      ),
+      itemCount: _orderedServers.length,
+      itemBuilder: (context, index) => _gridCard(_orderedServers[index]),
+    );
+  }
+
+  /// karing-v2：九宫格卡片——旗帜+别名 / 类型标签+IP 同行底部对齐 / 延迟+测延迟。
+  /// 没有地区旗帜资源时显示地球图标（网页版同款 fallback）。
+  Widget _gridCard(ProxyConfig server) {
+    final theme = Theme.of(context);
+    final selected = server.tag == widget.currentTag;
+    final accent = ThemeDefine.accentColor(context);
+    final (latencyText, latencyColor) =
+        ServerTableCard.latencyStyleOf(server.latency);
+    final isTesting = _testingTag == server.tag;
+    final isLight = theme.brightness == Brightness.light;
+    final Color? textColor = selected
+        ? (isLight ? theme.colorScheme.onSurface : Colors.white)
+        : null;
+    return Material(
+      color: selected ? accent : theme.colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: () {
+          // karing-v2：单击卡片只高亮，双击才设为当前节点并开代理（与列表一致）。
+          _tableFocusNode.requestFocus();
+          setState(() {
+            _selectedTag = server.tag;
+          });
+        },
+        onDoubleTap: () => widget.onSelectServer(server),
+        onSecondaryTapDown: (details) {
+          _secondaryTapPosition = details.globalPosition;
+          // karing-v2：九宫格没有行矩形，编辑框回落到右键点坐标。
+          _rowRect = Rect.zero;
+        },
+        onSecondaryTap: () => _showRowMenu(server),
+        onLongPress: () => _showRowMenu(server),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+          decoration: BoxDecoration(
+            border: Border.all(color: theme.dividerColor),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.public,
+                    size: 16,
+                    color:
+                        textColor ??
+                        theme.colorScheme.onSurface.withAlpha(180),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      server.tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: ThemeConfig.kFontWeightTitle,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? Colors.white.withAlpha(36)
+                          : accent.withAlpha(28),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      server.getShowType(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: selected ? Colors.white : accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      server.server,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: textColor),
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Text(
+                    latencyText,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: ThemeConfig.kFontWeightTitle,
+                      color: latencyColor,
+                    ),
+                  ),
+                  const Spacer(),
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      tooltip: "测延迟",
+                      iconSize: 16,
+                      icon: isTesting
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.bolt, color: Colors.amber),
+                      onPressed: isTesting ? null : () => _testOne(server),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
