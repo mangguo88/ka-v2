@@ -1780,6 +1780,26 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     setState(() {});
   }
 
+  /// karing-v2：把 Duration 转成字符串下拉框的 selected 值；命中备选项秒数时
+  /// 返回秒数字符串（下拉框会显示对应的中文标签），否则返回人类可读的时长文字。
+  String _durationPickerSelected(Duration d, Set<int> optionSeconds) {
+    if (optionSeconds.contains(d.inSeconds)) {
+      return d.inSeconds.toString();
+    }
+    if (d.inSeconds == 0) {
+      return "默认（8小时）";
+    }
+    if (d.inMinutes >= 60) {
+      final h = d.inHours;
+      final m = d.inMinutes % 60;
+      return m == 0 ? "$h小时" : "$h小时$m分钟";
+    }
+    if (d.inSeconds >= 60) {
+      return "${d.inMinutes}分钟";
+    }
+    return "${d.inSeconds}秒";
+  }
+
   Future<void> onTapLatencyTest() async {
     final tcontext = Translations.of(context);
     Future<List<GroupItem>> getOptions(
@@ -1805,6 +1825,36 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   builder: (context) => const UrlTestSettingsScreen(),
                 ),
               );
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          stringPickerOptions: GroupItemStringPickerOptions(
+            // karing-v2：延迟测试间隔（即 urltest interval，接 timerInterval）。
+            name: "检测间隔",
+            selected: _durationPickerSelected(
+              settingConfig.autoSelect.timerInterval,
+              {0, 60, 300, 600, 1800},
+            ),
+            tupleStrings: [
+              Tuple2("0", "默认（8小时）"),
+              Tuple2("60", "1分钟"),
+              Tuple2("300", "5分钟"),
+              Tuple2("600", "10分钟"),
+              Tuple2("1800", "30分钟"),
+            ],
+            onPicker: (String? selected) async {
+              if (selected == null) {
+                return;
+              }
+              final seconds = int.tryParse(selected);
+              if (seconds == null) {
+                return;
+              }
+              settingConfig.autoSelect.timerInterval =
+                  Duration(seconds: seconds);
+              SettingManager.setDirty(true);
               setState(() {});
             },
           ),
@@ -2249,6 +2299,29 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   },
           ),
         ),
+        GroupItemOptions(
+          stringPickerOptions: GroupItemStringPickerOptions(
+            // karing-v2：NTP 同步间隔。
+            name: "同步间隔",
+            selected: settingConfig.ntp.interval,
+            tupleStrings: [
+              Tuple2("1h", "1小时"),
+              Tuple2("6h", "6小时"),
+              Tuple2("12h", "12小时"),
+              Tuple2("24h", "24小时"),
+            ],
+            onPicker: !settingConfig.ntp.enable
+                ? null
+                : (String? selected) async {
+                    if (selected == null || selected.isEmpty) {
+                      return;
+                    }
+                    settingConfig.ntp.interval = selected;
+                    SettingManager.setDirty(true);
+                    setState(() {});
+                  },
+          ),
+        ),
       ];
 
       return [GroupItem(options: options)];
@@ -2286,6 +2359,28 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             switchValue: settingConfig.tls.enableInsecure,
             onSwitch: (bool value) async {
               settingConfig.tls.enableInsecure = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          stringPickerOptions: GroupItemStringPickerOptions(
+            // karing-v2：全局 TLS 最低版本（写进全部出站的 tls.min_version）。
+            name: "最低版本",
+            selected: settingConfig.tls.minVersion,
+            tupleStrings: [
+              Tuple2("", "默认"),
+              Tuple2("1.0", "TLS 1.0"),
+              Tuple2("1.1", "TLS 1.1"),
+              Tuple2("1.2", "TLS 1.2"),
+              Tuple2("1.3", "TLS 1.3"),
+            ],
+            onPicker: (String? selected) async {
+              if (selected == null) {
+                return;
+              }
+              settingConfig.tls.minVersion = selected;
               SettingManager.setDirty(true);
               setState(() {});
             },
@@ -2674,31 +2769,42 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       var settingConfig = SettingManager.getConfig();
       List<GroupItemOptions> options = [
         GroupItemOptions(
-          timerIntervalPickerOptions: GroupItemTimerIntervalPickerOptions(
+          switchOptions: GroupItemSwitchOptions(
+            // karing-v2：自动选择总开关（关时 urltest 不自动复测）。
+            name: tcontext.meta.enable,
+            switchValue: settingConfig.autoSelect.enable,
+            onSwitch: (bool value) async {
+              settingConfig.autoSelect.enable = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          stringPickerOptions: GroupItemStringPickerOptions(
+            // karing-v2：检测间隔 3/5/10 三档，接真正生效的 timerInterval
+            //（原来这里绑的是死字段 interval，底层从不读）。
             name: tcontext.SettingsScreen.autoSelectServerInterval,
             tips: tcontext.SettingsScreen.autoSelectServerIntervalTips,
-            duration: settingConfig.autoSelect.interval,
-            showSeconds: false,
-            showMilliSeconds: false,
-            showDisable: false,
-            onPicker: (bool canceled, Duration? duration) async {
-              if (canceled) {
+            selected: _durationPickerSelected(
+              settingConfig.autoSelect.timerInterval,
+              {180, 300, 600},
+            ),
+            tupleStrings: [
+              Tuple2("180", "3分钟"),
+              Tuple2("300", "5分钟"),
+              Tuple2("600", "10分钟"),
+            ],
+            onPicker: (String? selected) async {
+              if (selected == null) {
                 return;
               }
-              if (duration == null) {
+              final seconds = int.tryParse(selected);
+              if (seconds == null) {
                 return;
               }
-              if (duration.inDays > 365) {
-                duration = const Duration(days: 365);
-              }
-              if (duration.inMinutes < 3) {
-                duration = const Duration(minutes: 3);
-              }
-              if (duration == settingConfig.autoSelect.interval) {
-                return;
-              }
-
-              settingConfig.autoSelect.interval = duration;
+              settingConfig.autoSelect.timerInterval =
+                  Duration(seconds: seconds);
               SettingManager.setDirty(true);
               setState(() {});
             },
@@ -2721,8 +2827,9 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               if (duration == null) {
                 return;
               }
-              if (duration.inSeconds > 5) {
-                duration = const Duration(seconds: 5);
+              // karing-v2：延迟容差上限 1000ms（原来是 5 秒）。
+              if (duration.inMilliseconds > 1000) {
+                duration = const Duration(milliseconds: 1000);
               }
               if (duration.inMilliseconds < 0) {
                 duration = const Duration(milliseconds: 0);
@@ -2885,6 +2992,54 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         Tuple2("255", tcontext.meta.disable),
       ];
       List<GroupItemOptions> options = [
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            // karing-v2：首页显示开关——当前节点。
+            name: "当前节点",
+            switchValue: settingConfig.ui.showCurrentServer,
+            onSwitch: (bool value) async {
+              settingConfig.ui.showCurrentServer = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            // karing-v2：首页显示开关——实时速度。
+            name: "实时速度",
+            switchValue: settingConfig.ui.showSpeed,
+            onSwitch: (bool value) async {
+              settingConfig.ui.showSpeed = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            // karing-v2：首页显示开关——延迟。
+            name: "延迟",
+            switchValue: settingConfig.ui.showLatency,
+            onSwitch: (bool value) async {
+              settingConfig.ui.showLatency = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            // karing-v2：首页显示开关——分流分组（节点表格上方的分组胶囊行）。
+            name: "分流分组",
+            switchValue: settingConfig.ui.showDiversionGroup,
+            onSwitch: (bool value) async {
+              settingConfig.ui.showDiversionGroup = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
             name: tcontext.SettingsScreen.backgroundImage,

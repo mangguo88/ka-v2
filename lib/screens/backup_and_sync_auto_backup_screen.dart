@@ -15,6 +15,7 @@ import 'package:karing/screens/theme_config.dart';
 import 'package:karing/screens/theme_define.dart';
 import 'package:karing/screens/widgets/framework.dart';
 import 'package:path/path.dart' as path;
+import 'package:tuple/tuple.dart';
 
 class BackupAndSyncAutoBackupScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -276,6 +277,17 @@ class _BackupAndSyncAutoBackupScreenState
     List<GroupItemOptions> options = [
       GroupItemOptions(
         switchOptions: GroupItemSwitchOptions(
+          // karing-v2：自动备份总开关。
+          name: tcontext.meta.enable,
+          switchValue: settingConfig.autoBackup.enable,
+          onSwitch: (bool value) async {
+            settingConfig.autoBackup.enable = value;
+            setState(() {});
+          },
+        ),
+      ),
+      GroupItemOptions(
+        switchOptions: GroupItemSwitchOptions(
           name: tcontext.meta.autoBackupAddProfile,
           switchValue: settingConfig.autoBackup.addProfile,
           onSwitch: (bool value) async {
@@ -294,11 +306,27 @@ class _BackupAndSyncAutoBackupScreenState
           },
         ),
       ),
+      GroupItemOptions(
+        stringPickerOptions: GroupItemStringPickerOptions(
+          // karing-v2：备份按天保留（7/30/90 天），替代原来的按份数保留。
+          name: "保留天数",
+          selected: settingConfig.autoBackup.retentionDays.toString(),
+          tupleStrings: [
+            Tuple2("7", "7天"),
+            Tuple2("30", "30天"),
+            Tuple2("90", "90天"),
+          ],
+          onPicker: (String? selected) async {
+            if (selected == null) {
+              return;
+            }
+            settingConfig.autoBackup.retentionDays =
+                int.tryParse(selected) ?? 30;
+            setState(() {});
+          },
+        ),
+      ),
     ];
-    List<String> strings = [];
-    for (int i = 1; i <= SettingConfigItemAutobackup.kMaxCount; ++i) {
-      strings.add(i.toString());
-    }
 
     return [GroupItem(options: options)];
   }

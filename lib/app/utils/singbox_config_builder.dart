@@ -750,7 +750,8 @@ class SingboxConfigBuilder {
         enabled: !setting.novice ? setting.ntp.enable : false,
         server: setting.ntp.server,
         server_port: setting.ntp.port,
-        interval: "12h",
+        // karing-v2：同步间隔走设置（默认 12h），原来写死 "12h"。
+        interval: setting.ntp.interval.isEmpty ? "12h" : setting.ntp.interval,
         detour: kOutboundTagDirect);
   }
 
@@ -1020,7 +1021,11 @@ class SingboxConfigBuilder {
     //String tagCurrent =
     //getOutboundFromCurrentSelector(proxyAll, selectOubbound, outbounds);
     List<dynamic> newoutbounds = [];
-    String interval = durationTo(setting.autoSelect.timerInterval, "8h");
+    // karing-v2：自动选择总开关关时，urltest interval 写 "-1s"（本仓库约定：
+    // 不自动复测），出站本身保留在配置里，手动测延迟与 urltest 分组不受影响。
+    String interval = setting.autoSelect.enable
+        ? durationTo(setting.autoSelect.timerInterval, "8h")
+        : "-1s";
 
     SingboxOutboundUrltest urltest = SingboxOutboundUrltest();
     urltest.type = kOutboundTypeUrltest;
@@ -1031,6 +1036,10 @@ class SingboxConfigBuilder {
     urltest.method = null;
     urltest.interval = interval;
     urltest.idle_timeout = urltest.interval;
+    // karing-v2：延迟容差写进 urltest.tolerance（单位毫秒；0 不写，保持默认）。
+    if (setting.autoSelect.tolerance.inMilliseconds > 0) {
+      urltest.tolerance = setting.autoSelect.tolerance.inMilliseconds;
+    }
     urltest.outbounds = selectOutboundTags.isNotEmpty
         ? selectOutboundTags.toList()
         : [kOutboundTagDirect];
@@ -1128,7 +1137,8 @@ class SingboxConfigBuilder {
         (setting.tls.enableInsecure ||
             setting.tls.enableFragment ||
             setting.tls.enableMixedCaseSNI ||
-            setting.tls.enablePadding)) {
+            setting.tls.enablePadding ||
+            setting.tls.minVersion.isNotEmpty)) {
       for (var outbound in outbounds) {
         var tls = outbound["tls"];
         var type = outbound["type"];
@@ -1147,6 +1157,10 @@ class SingboxConfigBuilder {
         }
         if (setting.tls.enableInsecure) {
           tls["insecure"] = true;
+        }
+        // karing-v2：全局 TLS 最低版本，写进全部出站的 tls.min_version。
+        if (setting.tls.minVersion.isNotEmpty) {
+          tls["min_version"] = setting.tls.minVersion;
         }
         if (type != "vless" &&
             type != "vmess" &&

@@ -78,20 +78,26 @@ class SettingConfigItemUITailscale {
 }
 
 class SettingConfigItemAutobackup {
-  static const int kMaxCount = 5;
+  // karing-v2：总开关（默认开）与按天保留（默认 30 天），替代原来的按份数保留。
+  bool enable = true;
   bool addProfile = true;
   bool removeProfile = false;
+  int retentionDays = 30;
 
   Map<String, dynamic> toJson() => {
+    'enable': enable,
     'add_profile': addProfile,
     'remove_profile': removeProfile,
+    'retention_days': retentionDays,
   };
   void fromJson(Map<String, dynamic>? map) {
     if (map == null) {
       return;
     }
+    enable = map["enable"] ?? true;
     addProfile = map["add_profile"] ?? true;
     removeProfile = map["remove_profile"] ?? false;
+    retentionDays = map["retention_days"] ?? 30;
   }
 
   static SettingConfigItemAutobackup fromJsonStatic(Map<String, dynamic>? map) {
@@ -162,12 +168,22 @@ class SettingConfigItemUI {
   bool serverTableGridView = false;
   int serverGridCardWidth = 164;
 
+  // karing-v2：首页显示开关（当前节点/实时速度/延迟/分流分组），默认全显。
+  bool showCurrentServer = true;
+  bool showSpeed = true;
+  bool showLatency = true;
+  bool showDiversionGroup = true;
+
   Map<String, dynamic> toJson() => {
     'theme': theme,
     'theme_accent': themeAccent,
     'server_table_column_widths': serverTableColumnWidths,
     'server_table_grid_view': serverTableGridView,
     'server_grid_card_width': serverGridCardWidth,
+    'show_current_server': showCurrentServer,
+    'show_speed': showSpeed,
+    'show_latency': showLatency,
+    'show_diversion_group': showDiversionGroup,
     'auto_orientation': autoOrientation,
     'hide_dock_icon': hideDockIcon,
     'exclude_from_recent': excludeFromRecent,
@@ -189,6 +205,10 @@ class SettingConfigItemUI {
     serverTableColumnWidths = map["server_table_column_widths"] ?? "";
     serverTableGridView = map["server_table_grid_view"] ?? false;
     serverGridCardWidth = map["server_grid_card_width"] ?? 164;
+    showCurrentServer = map["show_current_server"] ?? true;
+    showSpeed = map["show_speed"] ?? true;
+    showLatency = map["show_latency"] ?? true;
+    showDiversionGroup = map["show_diversion_group"] ?? true;
     autoOrientation = map["auto_orientation"] ?? false; // Default value
     hideDockIcon = map["hide_dock_icon"] ?? false;
     excludeFromRecent = map["exclude_from_recent"] ?? false;
@@ -526,12 +546,18 @@ class SettingConfigItemNTP {
     "ntp.aliyun.com",
     "ntp.iranet.ir",
   ];
-  bool enable = false;
+  // karing-v2：NTP 默认开启、默认服务器 aliyun、同步间隔默认 12h。
+  bool enable = true;
   String server = getServer();
   int port = 123;
+  String interval = "12h";
 
   Map<String, dynamic> toJson() {
-    Map<String, dynamic> ret = {'enable': enable, 'server': server};
+    Map<String, dynamic> ret = {
+      'enable': enable,
+      'server': server,
+      'interval': interval,
+    };
     return ret;
   }
 
@@ -540,8 +566,9 @@ class SettingConfigItemNTP {
       return;
     }
 
-    enable = map["enable"] ?? false;
+    enable = map["enable"] ?? true;
     server = map["server"] ?? getServer();
+    interval = map["interval"] ?? "12h";
   }
 
   static SettingConfigItemNTP fromJsonStatic(Map<String, dynamic>? map) {
@@ -551,9 +578,7 @@ class SettingConfigItemNTP {
   }
 
   static String getServer() {
-    return Platform.isIOS || Platform.isMacOS
-        ? "time.apple.com"
-        : "time.windows.com";
+    return "ntp.aliyun.com";
   }
 }
 
@@ -1129,8 +1154,8 @@ class SettingConfigItemDNS {
     if (!Platform.isAndroid) {
       _direct.add(SettingConfigItemDNS.kDNSDHCP);
     }
-    _direct.add("udp://8.8.8.8");
-    _direct.add("udp://8.8.4.4");
+    // karing-v2：直连 DNS 默认改成阿里 223.5.5.5（原来是 8.8.8.8/8.8.4.4）。
+    _direct.add("udp://223.5.5.5");
     if (regioncode.toLowerCase() == "cn") {
       _direct.add("udp://223.6.6.6");
     }
@@ -1192,6 +1217,8 @@ class SettingConfigItemTLS {
   bool enablePadding = false;
   String paddingSize = SettingConfigItemTLS.kPaddingSize;
   bool removeRealityX25519MLKEM768 = true;
+  // karing-v2：全局 TLS 最低版本（""=默认，写进全部出站的 tls.min_version）。
+  String minVersion = "";
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {
@@ -1203,6 +1230,7 @@ class SettingConfigItemTLS {
       'enable_padding': enablePadding,
       'padding_size': paddingSize,
       'remove_reality_x25519mlkem768': removeRealityX25519MLKEM768,
+      'min_version': minVersion,
     };
     return ret;
   }
@@ -1221,6 +1249,7 @@ class SettingConfigItemTLS {
     enablePadding = map["enable_padding"] ?? false;
     paddingSize = map["padding_size"] ?? SettingConfigItemTLS.kPaddingSize;
     removeRealityX25519MLKEM768 = map["remove_reality_x25519mlkem768"] ?? true;
+    minVersion = map["min_version"] ?? "";
   }
 
   static SettingConfigItemTLS fromJsonStatic(Map<String, dynamic>? map) {
@@ -1286,32 +1315,12 @@ class SettingConfigItemMux {
   }
 }
 
-// 2026-12-03 补：proxyBypassDoaminsDefault（注意原名就是 Doamins 这个拼写，
-// 调用方用的就是这个名字）的定义从未推上来，setting_manager.dart:1283/1382
-// 调 .toList() 当系统代理绕过域名的默认值。原值未能考证，这里按常规
-// 系统代理绕过列表补：本机名、回环、私网段与 <local>，待核对。
+// karing-v2：系统代理绕过域名默认值，按网页版效果图对齐为本机三项。
+// 只改默认值，已有用户配置里存的值不动。
 const List<String> proxyBypassDoaminsDefault = [
   "localhost",
-  "127.*",
-  "10.*",
-  "172.16.*",
-  "172.17.*",
-  "172.18.*",
-  "172.19.*",
-  "172.20.*",
-  "172.21.*",
-  "172.22.*",
-  "172.23.*",
-  "172.24.*",
-  "172.25.*",
-  "172.26.*",
-  "172.27.*",
-  "172.28.*",
-  "172.29.*",
-  "172.30.*",
-  "172.31.*",
-  "192.168.*",
-  "<local>",
+  "127.0.0.1",
+  "*.local",
 ];
 
 class SettingConfigItemProxy {
@@ -1637,8 +1646,11 @@ class SettingConfigItemPerapp {
 }
 
 class SettingConfigItemAutoSelect {
+  // karing-v2：总开关（默认开；关时 urltest 出站 interval 写 "-1s"，即不自动复测）。
+  bool enable = true;
   Duration interval = const Duration(hours: 8);
-  Duration tolerance = const Duration(milliseconds: 0);
+  // karing-v2：延迟容差默认 50ms、上限 1000ms（写进 urltest.tolerance）。
+  Duration tolerance = const Duration(milliseconds: 50);
   bool prioritizeMyFav = false;
   bool filter = false;
   int limitedNum = 2000;
@@ -1650,6 +1662,7 @@ class SettingConfigItemAutoSelect {
 
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = {
+      'enable': enable,
       'interval': interval.inSeconds,
       'tolerance': tolerance.inMilliseconds,
       'prioritize_my_fav': prioritizeMyFav,
@@ -1669,6 +1682,7 @@ class SettingConfigItemAutoSelect {
     if (map == null) {
       return;
     }
+    enable = map["enable"] ?? true;
     if (map["interval"] != null) {
       interval = Duration(seconds: map["interval"]);
       if (interval.inDays > 365) {
@@ -1680,8 +1694,8 @@ class SettingConfigItemAutoSelect {
     }
     if (map["tolerance"] != null) {
       tolerance = Duration(milliseconds: map["tolerance"]);
-      if (tolerance.inSeconds > 5) {
-        tolerance = const Duration(seconds: 5);
+      if (tolerance.inMilliseconds > 1000) {
+        tolerance = const Duration(milliseconds: 1000);
       }
       if (tolerance.inMilliseconds < 0) {
         tolerance = const Duration(milliseconds: 0);
@@ -1796,7 +1810,8 @@ class SettingConfig {
   static int htmlBoardPortDefault = 3072;
   static const String kCoreVersion = "1.14.0";
   static const List<String> kSpeedTestList = [
-    "https://speed.cloudflare.com/",
+    // karing-v2：测速地址补下载参数（10MB），与网页版一致。
+    "https://speed.cloudflare.com/__down?bytes=10485760",
     "https://speedtest.net/",
     "https://ipcheck.ing/",
     "https://web1.cachefly.net/speedtest/index.html",

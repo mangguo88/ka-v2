@@ -3756,8 +3756,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                 children: [
                   _buildHeader(compactHeader),
                   const SizedBox(height: 8),
-                  _buildGroupRow(),
-                  const SizedBox(height: 8),
+                  // karing-v2：首页显示开关——分流分组（分组胶囊行）。
+                  if (SettingManager.getConfig().ui.showDiversionGroup) ...[
+                    _buildGroupRow(),
+                    const SizedBox(height: 8),
+                  ],
                   if (widget.isGridView) ...[
                     _buildGridBar(),
                     const SizedBox(height: 8),

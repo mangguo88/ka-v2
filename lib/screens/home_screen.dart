@@ -1212,7 +1212,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       ServerManager.saveUse();
     }
     var settingConfig = SettingManager.getConfig();
-    if (settingConfig.autoBackup.addProfile) {
+    if (settingConfig.autoBackup.enable && settingConfig.autoBackup.addProfile) {
       _autoBackup();
     }
   }
@@ -1268,7 +1268,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   ) async {
     bool noConfig = ServerManager.getConfig().getServersCount(false) == 0;
     var settingConfig = SettingManager.getConfig();
-    if (settingConfig.autoBackup.removeProfile && !noConfig) {
+    if (settingConfig.autoBackup.enable &&
+        settingConfig.autoBackup.removeProfile &&
+        !noConfig) {
       _autoBackup();
     }
     /*if (!enable) {
@@ -1455,14 +1457,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     var files = FileUtils.recursionFile(dir, extensionFilter: {".zip"});
-    if (files.length < SettingConfigItemAutobackup.kMaxCount) {
-      return;
-    }
-
-    files.sort((a, b) => b.compareTo(a));
-    files.removeRange(0, SettingConfigItemAutobackup.kMaxCount);
+    // karing-v2：按天保留（默认 30 天），删掉超过保留天数的旧备份。
+    final retentionDays = SettingManager.getConfig().autoBackup.retentionDays;
+    final cutoff = now.subtract(Duration(days: retentionDays));
     for (var file in files) {
-      await FileUtils.deletePath(file);
+      if (file == filePath) {
+        continue;
+      }
+      try {
+        final modified = await File(file).lastModified();
+        if (modified.isBefore(cutoff)) {
+          await FileUtils.deletePath(file);
+        }
+      } catch (_) {}
     }
   }
 
@@ -2568,6 +2575,34 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
+  // karing-v2：首页状态栏的实时速度（"↑ X/s ↓ Y/s"，数据来自 trafficSpeedInfo）。
+  Widget _buildSpeedText() {
+    final speed = _widgetOptions.trafficSpeedInfo;
+    if (speed == null) {
+      return const SizedBox.shrink();
+    }
+    return ValueListenableBuilder<String>(
+      valueListenable: speed.notifier,
+      builder: (context, up, _) {
+        return ValueListenableBuilder<String>(
+          valueListenable: speed.notifier2,
+          builder: (context, down, _) {
+            final text = "$up $down".trim();
+            if (text.isEmpty) {
+              return const SizedBox.shrink();
+            }
+            return Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: Colors.grey),
+            );
+          },
+        );
+      },
+    );
+  }
+
   /// karing-v2：底部状态栏（网页版效果图）——连接开关 + 当前节点与延迟 +
   /// 本地端口 + 测当前节点延迟。点节点文字打开选节点页。
   Widget _buildStatusBar() {
@@ -2586,6 +2621,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     } else {
       stateTooltip = tcontext.meta.disconnected;
     }
+    final ui = SettingManager.getConfig().ui;
     final mixedPort = SettingManager.getConfig().proxy.mixedRulePort;
     final (latencyText, latencyColor) =
         ServerTableCard.latencyStyleOf(_currentServer.latency);
@@ -2641,28 +2677,35 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(
-            child: InkWell(
-              onTap: () async {
-                await onTapServerSelect();
-              },
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: serverText),
-                    if (_currentServer.tag.isNotEmpty)
-                      TextSpan(
-                        text: " 延迟：$latencyText",
-                        style: TextStyle(color: latencyColor),
-                      ),
-                  ],
+          // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
+          if (ui.showCurrentServer || ui.showLatency)
+            Expanded(
+              child: InkWell(
+                onTap: () async {
+                  await onTapServerSelect();
+                },
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      if (ui.showCurrentServer) TextSpan(text: serverText),
+                      if (ui.showLatency && _currentServer.tag.isNotEmpty)
+                        TextSpan(
+                          text: " 延迟：$latencyText",
+                          style: TextStyle(color: latencyColor),
+                        ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13),
               ),
             ),
-          ),
+          // karing-v2：首页显示开关——实时速度。
+          if (ui.showSpeed) ...[
+            const SizedBox(width: 8),
+            _buildSpeedText(),
+          ],
           const SizedBox(width: 8),
           Text(
             "本地端口：混合 $mixedPort",
@@ -2805,13 +2848,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   List<Widget> _buildRightPanelBody() {
     if (_rightTabIndex == 1) {
+      // karing-v2：首页显示开关——当前节点/延迟。
+      final ui = SettingManager.getConfig().ui;
       return [
-        Text("当前节点：${_currentServer.tag}"),
-        const SizedBox(height: 8),
-        Text(
-          "延迟：${_currentServer.latency.isEmpty ? "—" : "${_currentServer.latency} ms"}",
-        ),
-        const SizedBox(height: 12),
+        if (ui.showCurrentServer) Text("当前节点：${_currentServer.tag}"),
+        if (ui.showCurrentServer) const SizedBox(height: 8),
+        if (ui.showLatency)
+          Text(
+            "延迟：${_currentServer.latency.isEmpty ? "—" : "${_currentServer.latency} ms"}",
+          ),
+        if (ui.showLatency) const SizedBox(height: 12),
         ServerSelectCard(
           server: _currentServer,
           serverUrltest: _currentServerForUrltest,
