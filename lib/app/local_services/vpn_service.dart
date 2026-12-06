@@ -130,7 +130,10 @@ class VPNService {
   }
 
   static Future<bool> getSystemProxyEnable() async {
-    return false;
+    // karing-v2：之前写死 false，顶栏“代理”开关和系统代理卡片永远
+    // 显示“关”，即使注册表里代理已启用。改成读真实值
+    //（Windows 读注册表，见 getSystemProxy；其余平台仍走占位）。
+    return getSystemProxy();
   }
 
   static Future<void> initABI() async {}
@@ -214,7 +217,10 @@ class VPNService {
     config.time_connect = durationToString(setting.timeConnect);
     config.time_disconnect = durationToString(setting.timeDisconnect);
     config.sentry_minversion = RemoteConfigManager.getConfig().sentryMinVersion;
-    FlutterVpnService.prepareConfig(
+    // karing-v2：prepareConfig 必须 await——之前 fire-and-forget，
+    // 体里现在全是同步赋值所以无害，但后续一旦加了异步工作就会与
+    // 末尾的写文件、start() 的读文件竞态。
+    await FlutterVpnService.prepareConfig(
       config: config,
       tunnelServicePath: PathUtils.serviceExePath(),
       configFilePath: configFilePath,
@@ -351,16 +357,24 @@ class VPNService {
       await stop();
       return convertErr(result.err);
     }
+    // karing-v2：进程已活、控制端口已通，说明重启成功；stderr 里的内容
+    // 只是启动期警告（规则集/DNS/TUN 警告都走 stderr），不能当致命
+    // 错误把一次成功的重启杀掉。只记日志、不停服务（文件照常清掉，
+    // 避免残留内容误报下一次）。
     String errorPath = await PathUtils.serviceStdErrorFilePath();
     String? content = await FileUtils.readAndDelete(errorPath);
     if (content != null && content.isNotEmpty) {
-      await stop();
-      return ReturnResultError(content);
+      Log.w("VPNService.restart stderr warnings: $content");
     }
     if (Platform.isIOS || Platform.isMacOS) {
       if (setting.alwayOn) {
         await FlutterVpnService.setAlwaysOn(setting.alwayOn);
       }
+    }
+    // karing-v2：重载后也要补设系统代理（与 start() 一致）。之前
+    // restart() 不调 setSystemProxy，换节点重载后代理可能没设上。
+    if (setting.proxy.autoSetSystemProxy) {
+      await setSystemProxy(true);
     }
 
     return null;
@@ -419,11 +433,16 @@ class VPNService {
       await stop();
       return convertErr(result.err);
     }
+    // karing-v2：进程已活、控制端口已通，说明服务已起来；stderr 里的
+    // 内容只是启动期警告（规则集/DNS/TUN 警告都走 stderr），不能当
+    // 致命错误把一次成功的启动杀掉。只记日志、不停服务（文件照常清掉，
+    // 避免残留内容误报下一次）。真正的启动失败（进程退出）由
+    // FlutterVpnService.start() 的 _serviceProcessExited 分支返回，
+    // 不走这里。
     String errorPath = await PathUtils.serviceStdErrorFilePath();
     String? content = await FileUtils.readAndDelete(errorPath);
     if (content != null && content.isNotEmpty) {
-      await stop();
-      return ReturnResultError(content);
+      Log.w("VPNService.start stderr warnings: $content");
     }
     if (Platform.isIOS || Platform.isMacOS) {
       if (setting.alwayOn) {

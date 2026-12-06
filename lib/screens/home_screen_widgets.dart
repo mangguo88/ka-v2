@@ -2586,8 +2586,13 @@ class ServerTableCardState extends State<ServerTableCard> {
         break;
       }
     }
-    server ??= _orderedServers.isEmpty ? null : _orderedServers.first;
     if (server == null) {
+      // karing-v2：当前节点不在本分组时不要静默测列表第一个节点，
+      // 明确提示用户。
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "当前节点不在本分组");
       return;
     }
     await _testOne(server);
@@ -2756,8 +2761,29 @@ class ServerTableCardState extends State<ServerTableCard> {
     setState(() {
       _setTestingAll(true);
     });
-    for (final group in ServerManager.getConfig().items) {
-      ServerManager.testOutboundLatencyForGroup(group.groupid);
+    // karing-v2：并行排队各分组，收集立即失败的错误；全部失败时没有
+    // 测试事件能把转圈翻回来，这里显式复位并提示。至少一组排队成功时，
+    // onEventTestLatency 回调会把测试状态翻回来。
+    final results = await Future.wait(
+      ServerManager.getConfig().items.map(
+        (group) => ServerManager.testOutboundLatencyForGroup(group.groupid),
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    final errors = results.nonNulls.toList();
+    if (results.isNotEmpty && errors.length == results.length) {
+      setState(() {
+        _setTestingAll(false);
+      });
+      DialogUtils.showAlertDialog(
+        context,
+        errors.first.message,
+        showCopy: true,
+        showFAQ: true,
+        withVersion: true,
+      );
     }
   }
 

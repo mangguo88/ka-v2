@@ -440,6 +440,10 @@ class ServerManager {
   static final List<ServerConfigGroupItem> _updatedConfigs = [];
   static final Set<ServerConfigGroupItem> _latencyUpdatedConfigs = {};
   static final Map<String, TestOutboundPair> _testingOutboundServerLatency = {};
+  // karing-v2：手动测延迟的时间戳（tag → 测完时间）。选节点页每 3 秒
+  // 用 /group/delayhistory 的旧历史回填延迟，会把刚手动测出的新值盖
+  // 回去；60 秒内手动测过的节点不参与历史回填。
+  static final Map<String, DateTime> _manualLatencyAt = {};
   static final ServerConfig _serverConfig = ServerConfig();
   static final DiversionGroupConfig _diversionGroupConfig =
       DiversionGroupConfig();
@@ -1489,6 +1493,10 @@ class ServerManager {
       }
     }
 
+    // karing-v2：记下这次手动测试完成的时间（成功失败都记），供
+    // updateLatencyByHistory 跳过 60 秒内刚测过的节点。
+    _manualLatencyAt[tag] = DateTime.now();
+
     if (result.error != null) {
       updateByDelayResult({"err": result.error!.message}, config);
       _testingOutboundServerLatency.remove(tag);
@@ -1533,14 +1541,12 @@ class ServerManager {
     if ((value['delay'] != null) && (value['delay'] != 0)) {
       config.latency = value['delay'].toString();
     } else {
-      config.latency = value['err'] ?? "";
-      if (config.latency.contains("exceeded") ||
-          config.latency.contains("timeout")) {
-        config.latency = t.meta.connectTimeout;
-      }
-
-      config.latency.replaceAll("https://checkip.amazonaws.com", "").trim();
-      config.latency.replaceAll(SettingManager.getConfig().urlTest, "").trim();
+      // karing-v2：失败时入库固定 "-1"（测不通），不要存错误字符串。
+      // 之前存的是 "连接超时" 这类错误文本：一是数据层与显示层不一致
+      //（显示层把非数字映射成 -1，数据层却不是 -1）；二是
+      // removeLatencyError() 按 int.tryParse == null 删节点，一次超时
+      // 就把节点从分组里永久删除。现在失败只存 -1，错误文本只进日志。
+      config.latency = "-1";
     }
 
     if (config.raw != null) {
@@ -2846,6 +2852,13 @@ class ServerManager {
           for (var config in item.servers) {
             var value = history[config.tag];
             if (value != null) {
+              // karing-v2：60 秒内刚手动测过的节点不参与历史回填，
+              // 否则 urltest 的旧历史会把刚测出的新延迟盖回去。
+              final markedAt = _manualLatencyAt[config.tag];
+              if (markedAt != null &&
+                  DateTime.now().difference(markedAt).inSeconds < 60) {
+                continue;
+              }
               updateByDelayResult(value, config);
             }
           }

@@ -132,32 +132,36 @@ class RegionFlagUtils {
     return null;
   }
 
-  /// 识别顺序（用户要求）：① 别名/地址关键词匹配（现有同步逻辑）；
-  /// ② 地址是 IP 时查归属地（ip-api.com + 本地缓存）；
+  /// 识别顺序（用户要求 IP 优先）：① 地址是 IP 时先查 IP 归属
+  /// （ip-api.com + 本地缓存，查完通知重建）；IP 查不到（排队中或
+  /// 失败）时回落到关键词匹配；② 地址不是 IP 时用关键词匹配；
   /// ③ 域名兜底；④ 认不到返回 null（调用方显示地球）。
-  /// 注意：第 2 步是异步的，缓存未命中时先返回 null，查完后
-  /// IpCountryCache 会通知监听者，ServerFlag 收到后重建。
+  /// 注意：IP 归属是异步的，缓存未命中时先返回关键词结果顶着，
+  /// IP 查完后 IpCountryCache 会通知监听者，ServerFlag 收到后
+  /// 用 IP 结果覆盖关键词结果。
   static Future<String?> resolveCountryCodeAsync({
     required String tag,
     required String server,
     String outletRegion = '',
   }) async {
-    final sync = detectCountryCode(
+    final address = server.trim();
+    if (IpCountryCache.isIp(address)) {
+      final ipCode = await IpCountryCache.lookup(address);
+      if (ipCode != null && _isKnownCode(ipCode)) {
+        return ipCode;
+      }
+      // IP 还没查到（排队中或失败）：先用关键词顶着。
+      return detectCountryCode(
+        tag: tag,
+        server: server,
+        outletRegion: outletRegion,
+      );
+    }
+    return detectCountryCode(
       tag: tag,
       server: server,
       outletRegion: outletRegion,
     );
-    if (sync != null) {
-      return sync;
-    }
-    final address = server.trim();
-    if (IpCountryCache.isIp(address)) {
-      final code = await IpCountryCache.lookup(address);
-      if (code != null && _isKnownCode(code)) {
-        return code;
-      }
-    }
-    return null;
   }
 
   /// 全文关键词匹配（按 FLAG_RULES 顺序，大小写不敏感的子串匹配）。
@@ -244,8 +248,9 @@ class RegionFlagUtils {
 }
 
 /// karing-v2：节点国旗 widget（列表/九宫格共用）。
-/// 先同步匹配关键词（别名/地址），匹配不到且地址是 IP 时触发
-/// IP 归属查询，查完缓存更新后自动重建显示国旗；始终认不到显示地球。
+/// 地址是 IP 时 IP 归属优先（查完缓存更新后自动重建、用 IP 结果
+/// 覆盖关键词结果），IP 查不到时回落关键词；地址不是 IP 时只用
+/// 关键词；始终认不到显示地球。
 class ServerFlag extends StatefulWidget {
   const ServerFlag({
     super.key,
@@ -296,15 +301,14 @@ class _ServerFlagState extends State<ServerFlag> {
   }
 
   void _resolve() {
+    // 先同步算一个初始值（关键词），避免首帧全是地球。
     _code = RegionFlagUtils.detectCountryCode(
       tag: widget.tag,
       server: widget.server,
       outletRegion: widget.outletRegion,
     );
-    if (_code != null) {
-      return;
-    }
-    // 同步匹配不到且地址是 IP：触发异步归属查询，查完重建。
+    // 地址是 IP：IP 归属优先——即使关键词已命中也触发 IP 查询，
+    // 查到后用 IP 结果覆盖关键词结果。
     if (!IpCountryCache.isIp(widget.server.trim())) {
       return;
     }
@@ -327,15 +331,16 @@ class _ServerFlagState extends State<ServerFlag> {
   }
 
   void _onCacheUpdate() {
-    if (!mounted || _code != null) {
+    if (!mounted) {
       return;
     }
+    // 缓存更新后重新解析：IP 归属优先，查到了就覆盖关键词结果。
     RegionFlagUtils.resolveCountryCodeAsync(
       tag: widget.tag,
       server: widget.server,
       outletRegion: widget.outletRegion,
     ).then((code) {
-      if (!mounted || code == null) {
+      if (!mounted || code == null || code == _code) {
         return;
       }
       setState(() {

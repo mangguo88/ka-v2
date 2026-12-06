@@ -19,6 +19,7 @@ import 'package:karing/app/utils/proxy_conf_utils.dart';
 import 'package:karing/app/utils/singbox_json_utils.dart';
 import 'package:karing/app/utils/url_launcher_utils.dart';
 import 'package:karing/i18n/strings.g.dart';
+import 'package:karing/screens/brand_icon.dart';
 import 'package:karing/screens/dialog_utils.dart';
 import 'package:karing/screens/file_content_viewer_screen.dart';
 import 'package:karing/screens/group_item_creator.dart';
@@ -107,11 +108,9 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
                 },
                 child: Stack(
                   children: [
-                    Image.asset(
-                      "assets/images/app_icon_128.png",
-                      width: 128,
-                      height: 128,
-                    ),
+                    // karing-v2：关于页图标也用代码画的 4 号图标，不读
+                    // assets/images/app_icon_128.png（旧紫蓝图标，二进制推不上 GitHub）。
+                    const BrandIconCore(size: 128),
                     if (SettingManager.getConfig().dev.devMode) ...[
                       Positioned(
                         left: 100,

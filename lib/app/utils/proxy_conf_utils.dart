@@ -651,7 +651,11 @@ class ServerConfigGroupItem {
     }
     for (int i = 0; i < servers.length; ++i) {
       if (servers[i].latency.isNotEmpty) {
-        if (int.tryParse(servers[i].latency) == null) {
+        // karing-v2：只删真正测不通的节点（latency == "-1"）。
+        // 之前是 int.tryParse == null 就删，失败时入库的是 "连接超时"
+        // 这类错误字符串，一次超时就把节点永久删除。
+        // 现在失败统一入库 "-1"，这里只认 -1。
+        if (servers[i].latency == "-1") {
           changed = true;
           String? detour = servers[i].raw["detour"];
           if (detour != null && detour.isNotEmpty) {

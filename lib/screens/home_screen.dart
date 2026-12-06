@@ -51,6 +51,7 @@ import 'package:karing/app/utils/url_launcher_utils.dart';
 import 'package:karing/app/utils/vpn_action_handler.dart';
 import 'package:karing/i18n/strings.g.dart';
 import 'package:karing/screens/accessibility_screen.dart';
+import 'package:karing/screens/brand_icon.dart';
 import 'package:karing/screens/common_dialog.dart';
 import 'package:karing/screens/dialog_utils.dart';
 import 'package:karing/screens/diversion_rules_custom_set_screen.dart';
@@ -1919,7 +1920,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             result.type != kOutboundTypeUrltest) {
           use.selectDefault = result.tag;
         }
-        await setServerAndReload("ServerSelectScreen");
+        // karing-v2：状态栏换节点，未连接时也要启动代理（与双击同逻辑）。
+        // setServerAndReload 在未连接时直接 return，只改内存里的
+        // _currentServer，配置文件不重新生成、服务也不启动。
+        if (_state == FlutterVpnServiceState.connected) {
+          await setServerAndReload("ServerSelectScreen");
+        } else if (_state == FlutterVpnServiceState.disconnected ||
+            _state == FlutterVpnServiceState.invalid) {
+          await start("ServerSelectScreen");
+        } else {
+          // 连接/断开进行中：节点已换，先提示用户稍候，不静默丢单。
+          await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
+        }
       } else {
         _currentServer = result;
       }
@@ -1947,9 +1959,28 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           server.type != kOutboundTypeUrltest) {
         use.selectDefault = server.tag;
       }
-      await setServerAndReload("ServerTableCard");
+      // karing-v2：双击选节点后要启动代理。setServerAndReload 在未连接时
+      // 直接 return，之前双击只换了当前节点、代理没开、图标也不转；
+      // 未连接时改调 start()（内部先 setServer 再启动服务，起来后
+      // 离子圈转、系统代理按设置自动开）。
+      if (_state == FlutterVpnServiceState.connected) {
+        await setServerAndReload("ServerTableCard");
+      } else if (_state == FlutterVpnServiceState.disconnected ||
+          _state == FlutterVpnServiceState.invalid) {
+        await start("ServerTableCard");
+      } else {
+        // 连接/断开进行中：节点已换，先提示用户稍候，不静默丢单。
+        await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
+      }
     } else {
       _currentServer = server;
+      // karing-v2：双击已是当前的节点、未连接时同样启动代理。
+      if (_state == FlutterVpnServiceState.disconnected ||
+          _state == FlutterVpnServiceState.invalid) {
+        await start("ServerTableCard");
+      } else if (_state != FlutterVpnServiceState.connected) {
+        await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
+      }
     }
     VPNService.setCurrent(_currentServer);
     ServerManager.setDirty(false);
@@ -2499,10 +2530,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final tableGroupId = _tableGroupId.isEmpty
         ? getCurrentGroupId()
         : _tableGroupId;
-    // karing-v2：右侧栏按钮只在宽屏显示（与控件宽度估算共用同一条件）。
+    // karing-v2：右侧栏按钮只在宽屏显示。
     final showRightPanelButton = windowSize.width >= 900;
-    // karing-v2：顶栏后半段控件（视图切换起），宽/窄屏共用同一份。
-    List<Widget> buildControls() {
+    // karing-v2：顶栏中间控件（视图切换起，到深色切换止）。右侧栏开关和
+    // 设置齿轮固定在顶栏最右、不参与横向滚动——之前它们排在可滚动 Row
+    // 的末尾，窗口一窄就被挤出可视区，用户以为被删了。
+    // 测延迟进行中时在按钮旁显示小转圈（之前表头栏里的转圈，栏删了后
+    // 指示也没了，这里补回来）。
+    List<Widget> buildMiddleControls() {
       return [
         _topIconButton(
           icon: _isGridView ? Icons.view_list : Icons.grid_view,
@@ -2523,6 +2558,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               ? null
               : () => _tableKey.currentState?.testCurrentGroup(),
         ),
+        if (_tableTesting)
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
         _TopBarSwitch(
           label: "代理",
           getValue: VPNService.getSystemProxyEnable,
@@ -2572,51 +2613,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           tooltip: isDark ? "浅色模式" : "深色模式",
           onPressed: _toggleTheme,
         ),
-        if (showRightPanelButton)
-          _topIconButton(
-            icon: _showRightPanel ? Icons.info : Icons.info_outline,
-            tooltip: "右侧栏",
-            onPressed: () {
-              setState(() {
-                _showRightPanel = !_showRightPanel;
-              });
-            },
-          ),
-        Tooltip(
-          message: "设置",
-          child: InkWell(
-            onTap: onTapSetting,
-            borderRadius: BorderRadius.circular(14),
-            child: Stack(
-              children: [
-                SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: Icon(Icons.settings_outlined, size: 12),
-                ),
-                if (hasSettingBadge)
-                  Positioned(
-                    left: 6,
-                    top: 3,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.red,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ];
     }
 
-    // karing-v2：分组胶囊（网页版效果图：顶栏品牌右侧一行胶囊，
-    // “所有” + “分组名[节点数]”，点胶囊切换表格显示的分组）。
-    final pills = SettingManager.getConfig().ui.showDiversionGroup
+    // karing-v2：分组胶囊单独一行，显示在置顶栏下面（之前跟顶栏挤在
+    // 同一行，窗口一窄就把后面的齿轮/右侧栏开关挤出可视区）。
+    final showPills = SettingManager.getConfig().ui.showDiversionGroup;
+    final pills = showPills
         ? GroupPillsBar(
             groups: tableGroups,
             currentGroupId: tableGroupId,
@@ -2628,94 +2631,89 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             onGroupsChanged: () => setState(() {}),
           )
         : const SizedBox.shrink();
+    final titleStyle = TextStyle(
+      fontSize: ThemeDefine.scaledFontSize(22),
+      fontWeight: ThemeDefine.kFontWeightBody,
+      color: ThemeDefine.bodyTextColor(context),
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
         border: Border(bottom: BorderSide(color: ThemeDefine.webBorder(context))),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // karing-v2：置顶栏固定单行、不换行——品牌 + 分组胶囊 + 控件同一栏，
-          // 窗口缩小时整栏横向滚动，控件位置不变、不错位。
-          // 胶囊区宽度 = 可用宽 - 固定部分宽（下限 140，保证“所有”+“+”能看见）；
-          // 固定部分宽用 TextPainter 实测标题/下拉文字 + 控件常量算出，
-          // 再留 16px 余量（宁可胶囊窄一点，也不要整栏多出几像素滚动）。
-          final titleStyle = TextStyle(
-            fontSize: ThemeDefine.scaledFontSize(22),
-            fontWeight: ThemeDefine.kFontWeightBody,
-            color: ThemeDefine.bodyTextColor(context),
-          );
-          final titleWidth = _measureTextWidth("KA-V2", titleStyle);
-          final dropdownStyle = TextStyle(
-            fontSize: ThemeDefine.scaledFontSize(14),
-            fontWeight: ThemeDefine.kFontWeightBody,
-          );
-          double dropdownWidth = 0;
-          for (final label in ["全局代理", "绕过大陆", "规则模式", "直连"]) {
-            final w = _measureTextWidth(label, dropdownStyle);
-            if (w > dropdownWidth) {
-              dropdownWidth = w;
-            }
-          }
-          dropdownWidth += 40; // 下拉箭头 + 内边距。
-          const switchWidth = 61.0; // Switch.adaptive 本体宽。
-          final proxyLabelWidth = _measureTextWidth(
-            "代理",
-            const TextStyle(fontSize: 13),
-          );
-          final tunLabelWidth = _measureTextWidth(
-            "TUN",
-            const TextStyle(fontSize: 13),
-          );
-          final showPills =
-              SettingManager.getConfig().ui.showDiversionGroup;
-          final controlsWidth =
-              28.0 * 3 + // 视图切换、测全部延迟、测当前分组延迟。
-              (proxyLabelWidth + 2 + switchWidth) +
-              (tunLabelWidth + 2 + switchWidth) +
-              dropdownWidth +
-              28.0 + // 深色切换。
-              (showRightPanelButton ? 28.0 : 0.0) +
-              28.0 + // 设置齿轮。
-              16.0; // 余量。
-          final fixedWidth = 44.0 +
-              8.0 +
-              titleWidth +
-              10.0 +
-              (showPills ? 10.0 : 0.0) +
-              controlsWidth;
-          final pillsWidth = showPills
-              ? max(constraints.maxWidth - fixedWidth, 140.0)
-              : 0.0;
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
-                const SizedBox(width: 8),
-                Text("KA-V2", style: titleStyle),
-                const SizedBox(width: 10),
-                if (showPills) ...[
-                  SizedBox(width: pillsWidth, child: pills),
-                  const SizedBox(width: 10),
-                ],
-                ...buildControls(),
-              ],
-            ),
-          );
-        },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 第一行：置顶栏——品牌 + 中间控件，右侧栏开关和设置齿轮固定
+          // 在最右（不参与横向滚动），任何窗口宽度下都可见。
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _BrandIcon(
+                          spinning:
+                              connected && _currentServer.tag.isNotEmpty),
+                      const SizedBox(width: 8),
+                      Text("KA-V2", style: titleStyle),
+                      const SizedBox(width: 10),
+                      ...buildMiddleControls(),
+                    ],
+                  ),
+                ),
+              ),
+              if (showRightPanelButton)
+                _topIconButton(
+                  icon: _showRightPanel ? Icons.info : Icons.info_outline,
+                  tooltip: "右侧栏",
+                  onPressed: () {
+                    setState(() {
+                      _showRightPanel = !_showRightPanel;
+                    });
+                  },
+                ),
+              Tooltip(
+                message: "设置",
+                child: InkWell(
+                  onTap: onTapSetting,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Icon(Icons.settings_outlined, size: 12),
+                      ),
+                      if (hasSettingBadge)
+                        Positioned(
+                          left: 6,
+                          top: 3,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Colors.red,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // 第二行：分组胶囊单独一行，在置顶栏下面显示。
+          if (showPills) ...[
+            const SizedBox(height: 8),
+            pills,
+          ],
+        ],
       ),
     );
-  }
-
-  /// karing-v2：实测一段文字在给定样式下的宽度（顶栏算固定部分宽用）。
-  double _measureTextWidth(String text, TextStyle style) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    return tp.width;
   }
 
   /// karing-v2：顶栏用的紧凑图标按钮（网页版：最小高 28px、图标 12px）。
@@ -3286,103 +3284,28 @@ class _BrandIconState extends State<_BrandIcon>
 
   @override
   Widget build(BuildContext context) {
+    // karing-v2：品牌图标改小（之前外框 44、核心 34，顶栏里显得太大）。
     return SizedBox(
-      width: 44,
-      height: 44,
+      width: 32,
+      height: 32,
       child: Stack(
         alignment: Alignment.center,
         children: [
           RotationTransition(
             turns: _controller,
             child: CustomPaint(
-              size: const Size(44, 44),
+              size: const Size(32, 32),
               painter: _IonRingPainter(),
             ),
           ),
           // karing-v2：4 号图标（地球+K，深绿底）直接用代码画，不读
           // assets 里的 app_icon_128.png——那张图是二进制、推不上 GitHub，
           // CI 打出来的包里还是旧紫蓝图标，顶栏一直显示旧图。
-          const _BrandIconCore(),
+          const BrandIconCore(),
         ],
       ),
     );
   }
-}
-
-/// karing-v2：4 号图标核心（地球+K，深绿底）——代码画的，与 4 号图标一致：
-/// 深绿底圆 + 亮绿地球线框（外圈+经纬弧+联网节点小圆点）+ 中间粗体 K。
-class _BrandIconCore extends StatelessWidget {
-  const _BrandIconCore();
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(
-      width: 34,
-      height: 34,
-      child: CustomPaint(
-        painter: _BrandIconCorePainter(),
-      ),
-    );
-  }
-}
-
-class _BrandIconCorePainter extends CustomPainter {
-  const _BrandIconCorePainter();
-
-  static const _bg = Color(0xFF0B3D20);
-  static const _bright = Color(0xFF2FBF71);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    // 深绿底圆。
-    canvas.drawCircle(center, size.width / 2, Paint()..color = _bg);
-    // 亮绿地球线框：外圈 + 经纬弧。
-    final line = Paint()
-      ..color = _bright
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    canvas.drawCircle(center, 12.5, line);
-    canvas.drawOval(
-      Rect.fromCenter(center: center, width: 8, height: 25),
-      line,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: center, width: 25, height: 8),
-      line,
-    );
-    // 联网节点小圆点。
-    final dot = Paint()..color = _bright;
-    for (final p in [
-      center + const Offset(0, -12.5),
-      center + const Offset(0, 12.5),
-      center + const Offset(-12.5, 0),
-      center + const Offset(12.5, 0),
-      center + const Offset(8.8, -8.8),
-      center + const Offset(-8.8, 8.8),
-    ]) {
-      canvas.drawCircle(p, 1.3, dot);
-    }
-    // 中间粗体 K。
-    final tp = TextPainter(
-      text: const TextSpan(
-        text: "K",
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
-          color: _bright,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(
-      canvas,
-      center - Offset(tp.width / 2, tp.height / 2),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// karing-v2：离子圈——一圈轨道圆 + 五边形连线 + 5 个小圆点（网页版效果图）。

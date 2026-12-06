@@ -2,12 +2,18 @@
 // karing-v2：Windows 真实现——直接拉起 karingService.exe 子进程。
 // 占位包之前 start() 假装成功、currentState 恒为 disconnected，
 // 导致测延迟永远报 "service is not running"、节点永远连不上。
-// 现在：prepareConfig 存下控制端口/核心配置路径等，start() 用
-// Process.start 拉起 "karingService.exe run -c service_core.json"，
+// 现在：prepareConfig 存下控制端口/核心配置路径/service.json 路径等，
+// start() 用 Process.start 拉起
+// "karingService.exe run -c service_core.json -s service.json"，
 // 轮询 Clash API 控制端口直到通（或超时），currentState 按子进程
 // 存活状态返回，stop() 杀掉子进程。非 Windows 平台仍为空操作。
+// 注意：-s（service.json）必须传——run 命令的 karing 扩展启动时要
+// 读 service.json（控制端口/work_dir 等），不传它读空路径直接
+// FATAL "open : The system cannot find the file specified."，
+// 之前只传 -c 就是这么退的。
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:vpn_service/proxy_manager.dart';
@@ -98,8 +104,18 @@ class FlutterVpnService {
   // karing-v2：Windows 服务进程跟踪（见文件头注释）。
   static VpnServiceConfig? _preparedConfig;
   static String _tunnelServicePath = '';
+  // karing-v2：service.json（VpnServiceConfig 写盘后的路径），start()
+  // 要把它以 -s 传给 karingService.exe；之前 prepareConfig 收了
+  // configFilePath 却没存，run 只传了 -c，exe 读空路径直接 FATAL 退出。
+  static String _serviceConfigPath = '';
   static Process? _serviceProcess;
   static bool _serviceProcessExited = true;
+  // karing-v2：首页流量/速度统计用的上次快照（算速度）与服务启动时间
+  //（Connections.startTime）。stop() 时清掉，避免重启后速度乱跳。
+  static num _prevUploadTotal = 0;
+  static num _prevDownloadTotal = 0;
+  static DateTime? _prevTrafficAt;
+  static DateTime? _serviceStartTime;
   static void Function(FlutterVpnServiceState state, Map<String, String> params)?
       _stateCallback;
 
@@ -126,7 +142,66 @@ class FlutterVpnService {
     }
   }
 
-  static Future<bool> isRunAsAdmin() async => false;
+  /// Clash API 是否真的在响应（不只是 TCP 端口通）。
+  /// 只看 TCP 会误判：别的进程占着端口、或 core 只开了监听还没就绪，
+  /// 都会让“已连接”变假阳性。GET /version 带 secret，200 才算通；
+  /// 404 说明端点不存在（老版本核心），退回 TCP 判断，不恶化。
+  static Future<bool> _isClashApiReady() async {
+    final port = _preparedConfig?.control_port ?? 0;
+    final secret = _preparedConfig?.secret ?? '';
+    if (port <= 0) {
+      return false;
+    }
+    HttpClient? client;
+    try {
+      client = HttpClient();
+      client.connectionTimeout = const Duration(milliseconds: 500);
+      final request = await client.getUrl(
+        Uri.parse('http://127.0.0.1:$port/version'),
+      );
+      if (secret.isNotEmpty) {
+        request.headers.set('Authorization', 'Bearer $secret');
+      }
+      final response = await request.close().timeout(
+        const Duration(milliseconds: 500),
+      );
+      await response.drain().timeout(
+        const Duration(milliseconds: 500),
+      );
+      if (response.statusCode == 200) {
+        return true;
+      }
+      if (response.statusCode == 404) {
+        return await _isControlPortOpen();
+      }
+      return false;
+    } catch (_) {
+      return false;
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  // karing-v2：Windows 上真正判断当前进程是不是以管理员身份运行。
+  // 之前这里写死 false，所以 VPNService._runAsAdmin 恒为 false，
+  // TUN 开关每次都弹“需要系统管理员权限”，管理员身份重开也一样。
+  // IsUserAnAdmin（shell32.dll）是标准做法：UAC 开着时只有提权后的
+  // 进程才返回 true；调失败时回落 false（等于以前的行为，不恶化）。
+  static Future<bool> isRunAsAdmin() async {
+    if (!Platform.isWindows) {
+      return false;
+    }
+    try {
+      final shell32 = DynamicLibrary.open('shell32.dll');
+      final isUserAnAdmin =
+          shell32.lookupFunction<Int32 Function(), int Function()>(
+        'IsUserAnAdmin',
+      );
+      return isUserAnAdmin() != 0;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static Future<void> firewallAddApp(String path, String name) async {}
 
@@ -157,6 +232,8 @@ class FlutterVpnService {
   }) async {
     _preparedConfig = config;
     _tunnelServicePath = tunnelServicePath;
+    // karing-v2：service.json 路径必须存下来，start() 要以 -s 传给 exe。
+    _serviceConfigPath = configFilePath;
   }
 
   static Future<VpnServiceResultError?> installService() async => null;
@@ -183,10 +260,22 @@ class FlutterVpnService {
     }
     _serviceProcess = null;
     _serviceProcessExited = true;
-    // 上次崩溃残留的 core 还占着控制端口：直接认领，不再重复拉起。
+    // 上次崩溃残留的 core 还占着控制端口：先确认它真是我们的 core
+    //（Clash API 用同一个 secret 能通）再认领，不再重复拉起。
+    // 端口通但 API 不认——是别的进程占着端口，不要静默认领一个跑着
+    // 旧配置/别人配置的 core，直接报端口被占。
     if (await _isControlPortOpen()) {
-      _fireState(FlutterVpnServiceState.connected);
-      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+      if (await _isClashApiReady()) {
+        _serviceStartTime = DateTime.now();
+        _fireState(FlutterVpnServiceState.connected);
+        return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+      }
+      return VpnServiceWaitResult(
+        VpnServiceWaitType.done,
+        VpnServiceResultError(
+          'service control port ${_preparedConfig?.control_port ?? 0} is occupied by another process, please close it and retry',
+        ),
+      );
     }
     final exePath = _tunnelServicePath;
     if (exePath.isEmpty || !await File(exePath).exists()) {
@@ -200,6 +289,19 @@ class FlutterVpnService {
       return VpnServiceWaitResult(
         VpnServiceWaitType.done,
         VpnServiceResultError('service core config not found'),
+      );
+    }
+    // karing-v2：service.json 也必须存在且传给 exe（-s）。run 命令的
+    // karing 扩展启动时读 service.json 拿控制端口/work_dir 等；不传
+    // -s 时它读空路径，FATAL "open : The system cannot find the file
+    // specified."、exit code 1——就是这次用户报的错。先在这里拦掉，
+    // 缺文件时报明白话，不再拉起一个必退的进程。
+    final serviceConfigPath = _serviceConfigPath;
+    if (serviceConfigPath.isEmpty ||
+        !await File(serviceConfigPath).exists()) {
+      return VpnServiceWaitResult(
+        VpnServiceWaitType.done,
+        VpnServiceResultError('service config not found'),
       );
     }
     final exeDir = File(exePath).parent.path;
@@ -221,7 +323,7 @@ class FlutterVpnService {
     try {
       process = await Process.start(
         exePath,
-        ['run', '-c', corePath],
+        ['run', '-c', corePath, '-s', serviceConfigPath],
         workingDirectory: runDir,
         runInShell: false,
       );
@@ -292,7 +394,11 @@ class FlutterVpnService {
           ),
         );
       }
-      if (await _isControlPortOpen()) {
+      if (await _isClashApiReady()) {
+        // karing-v2：等 Clash API 真正响应才算成功，不只是 TCP 端口通。
+        // 这样 start() 返回后 getDelay / 流量统计立刻就能调，不会撞上
+        // “控制端口未就绪”、第一次测延迟变 -1。
+        _serviceStartTime = DateTime.now();
         _fireState(FlutterVpnServiceState.connected);
         return VpnServiceWaitResult(VpnServiceWaitType.done, null);
       }
@@ -323,6 +429,11 @@ class FlutterVpnService {
       } catch (_) {}
     }
     _serviceProcessExited = true;
+    // karing-v2：流量统计状态清掉，避免重启后拿旧快照算速度乱跳。
+    _prevUploadTotal = 0;
+    _prevDownloadTotal = 0;
+    _prevTrafficAt = null;
+    _serviceStartTime = null;
     _fireState(FlutterVpnServiceState.disconnected);
   }
 
@@ -330,7 +441,108 @@ class FlutterVpnService {
 
   static Future<String> getSystemVersion() async => '';
 
-  static Future<String> clashiApiConnections(bool flag) async => '';
+  /// karing-v2：首页流量/速度统计的真实数据来源。
+  /// 之前返回空串，jsonDecode 抛错被 _updateConnections 静默吞掉，
+  /// 首页流量总计、代理流量、上下行速度永远是 0。
+  /// 现在调 Clash API GET /connections 拿快照（sing-box 的
+  /// /connections 不带 Upgrade 头时返回单次 JSON 快照，含
+  /// downloadTotal/uploadTotal 与 connections 数组），速度用两次
+  /// 快照的差值 / 时间算，直连流量按 chains 含 direct_out 的连接
+  /// 汇总。任何失败都返回 ''（等于以前的行为，不恶化）。
+  static Future<String> clashiApiConnections(bool flag) async {
+    final port = _preparedConfig?.control_port ?? 0;
+    final secret = _preparedConfig?.secret ?? '';
+    if (port <= 0) {
+      return '';
+    }
+    HttpClient? client;
+    try {
+      client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 1);
+      final request = await client.getUrl(
+        Uri.parse('http://127.0.0.1:$port/connections'),
+      );
+      if (secret.isNotEmpty) {
+        request.headers.set('Authorization', 'Bearer $secret');
+      }
+      final response = await request.close().timeout(
+        const Duration(seconds: 1),
+      );
+      if (response.statusCode != 200) {
+        return '';
+      }
+      final body = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(const Duration(seconds: 1));
+      final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final downloadTotal = (decoded['downloadTotal'] as num?) ?? 0;
+      final uploadTotal = (decoded['uploadTotal'] as num?) ?? 0;
+      num downloadDirect = 0;
+      num uploadDirect = 0;
+      int inCount = 0;
+      final outTags = <String>{};
+      final connections = decoded['connections'];
+      if (connections is List) {
+        inCount = connections.length;
+        for (final item in connections) {
+          if (item is! Map<String, dynamic>) {
+            continue;
+          }
+          final chains = item['chains'];
+          final isDirect = chains is List &&
+              chains.any((c) => c.toString() == 'direct_out');
+          final down = (item['download'] as num?) ?? 0;
+          final up = (item['upload'] as num?) ?? 0;
+          if (isDirect) {
+            downloadDirect += down;
+            uploadDirect += up;
+          }
+          if (chains is List && chains.isNotEmpty) {
+            outTags.add(chains.last.toString());
+          }
+        }
+      }
+      final now = DateTime.now();
+      num downloadSpeed = 0;
+      num uploadSpeed = 0;
+      if (_prevTrafficAt != null) {
+        final elapsed = now.difference(_prevTrafficAt!).inMilliseconds / 1000;
+        if (elapsed > 0) {
+          downloadSpeed =
+              ((downloadTotal - _prevDownloadTotal) / elapsed).clamp(0, 1e18);
+          uploadSpeed =
+              ((uploadTotal - _prevUploadTotal) / elapsed).clamp(0, 1e18);
+        }
+      }
+      _prevDownloadTotal = downloadTotal;
+      _prevUploadTotal = uploadTotal;
+      _prevTrafficAt = now;
+      final result = <String, dynamic>{
+        'startTime': _serviceStartTime?.toIso8601String() ?? '',
+        'downloadTotal': downloadTotal,
+        'uploadTotal': uploadTotal,
+        'downloadTotalDirect': downloadDirect,
+        'uploadTotalDirect': uploadDirect,
+        'downloadSpeed': downloadSpeed,
+        'uploadSpeed': uploadSpeed,
+        'memory': 0,
+        'memoryTotal': 0,
+        'connectionsOutCount': outTags.length,
+        'connectionsInCount': inCount,
+        'goroutines': 0,
+        'threadCount': 0,
+      };
+      if (flag) {
+        result['connections'] = connections;
+      }
+      return jsonEncode(result);
+    } catch (_) {
+      return '';
+    } finally {
+      client?.close(force: true);
+    }
+  }
 
   static Future<String?> setExcludeFromRecents(bool value) async => null;
 
