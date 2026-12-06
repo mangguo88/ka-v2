@@ -2542,20 +2542,35 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // 测延迟进行中时在按钮旁显示小转圈（之前表头栏里的转圈，栏删了后
     // 指示也没了，这里补回来）。
     List<Widget> buildMiddleControls() {
-      // karing-v2：视图切换两个图标分开排，是两个独立按钮、中间留空隙
+      // karing-v2：代理/TUN 两个开关放最前面、列表图标前面（aa 2026-12-07 定）。
+      // 视图切换两个图标分开排，是两个独立按钮、中间留空隙
       // （原来两个紧挨着、像一个整体；aa 2026-12-06 要求分开）。
       // 列表放前面、九宫格放后面（aa 2026-12-06 定）。
       // 当前激活的那个用主题色高亮；点哪个切哪个。
       final accent = ThemeDefine.accentColor(context);
       final inactiveColor = ThemeDefine.bodyTextColor(context);
       return [
+        _TopBarSwitch(
+          label: "代理",
+          getValue: VPNService.getSystemProxyEnable,
+          onChanged: _onSystemProxyToggle,
+          pollOnWindows: true,
+          onLabelTap: onSystemProxyPressed,
+        ),
+        const SizedBox(width: 8),
+        _TopBarSwitch(
+          label: "TUN",
+          getValue: VPNService.getTunMode,
+          onChanged: _onTunToggle,
+        ),
+        const SizedBox(width: 8),
         _topIconButton(
           icon: Icons.view_list,
           tooltip: "列表视图",
           color: !_isGridView ? accent : inactiveColor,
           onPressed: !_isGridView ? null : () => _setViewMode(false),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 4),
         _topIconButton(
           icon: Icons.grid_view,
           tooltip: "九宫格视图",
@@ -2582,18 +2597,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             height: 16,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-        _TopBarSwitch(
-          label: "代理",
-          getValue: VPNService.getSystemProxyEnable,
-          onChanged: _onSystemProxyToggle,
-          pollOnWindows: true,
-          onLabelTap: onSystemProxyPressed,
-        ),
-        _TopBarSwitch(
-          label: "TUN",
-          getValue: VPNService.getTunMode,
-          onChanged: _onTunToggle,
-        ),
         DropdownButton<Mode>(
           value: mode,
           underline: const SizedBox.shrink(),
@@ -2705,19 +2708,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 message: "设置",
                 child: InkWell(
                   onTap: onTapSetting,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   child: Stack(
                     children: [
-                      // karing-v2：设置齿轮 28px 框、16px 图标（原来 32px 框，
-                      // aa 2026-12-06 说背景框太大、改小一圈；图标本身不动）。
+                      // karing-v2：设置齿轮 24px 框、16px 图标（跟顶栏
+                      // 图标按钮同尺寸；原来 28px 框）。
                       const SizedBox(
-                        width: 28,
-                        height: 28,
+                        width: 24,
+                        height: 24,
                         child: Icon(Icons.settings_outlined, size: 16),
                       ),
                       if (hasSettingBadge)
                         Positioned(
-                          left: 6,
+                          left: 5,
                           top: 2,
                           child: Container(
                             width: 8,
@@ -2744,8 +2747,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：顶栏用的图标按钮——图标 16px 不动、背景框收小到 28px
-  /// （原来最小 32px，aa 2026-12-06 说背景框太大、改小一圈）。
+  /// karing-v2：顶栏用的图标按钮——图标 16px 不动、背景框 24px
+  /// （原来最小 28px，aa 2026-12-06 说图标间隔太宽）。
+  /// 注意：应用主题把 platform 写死成 TargetPlatform.iOS，
+  /// ThemeData 默认 materialTapTargetSize 就是 padded，IconButton
+  /// 会被 _InputPadding 强行撑到 48×48——之前只传 constraints
+  /// 改不掉它，图标之间才隔着 32px 空白。必须用 style 把
+  /// tapTargetSize 显式设成 shrinkWrap，按钮才真正是 24×24。
   /// [color] 为空时用默认图标色，传了就用该色（视图切换
   /// 用主题色标出当前激活的那个）。
   Widget _topIconButton({
@@ -2759,7 +2767,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       child: IconButton(
         icon: Icon(icon, size: 16, color: color),
         padding: const EdgeInsets.all(4),
-        constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+        style: IconButton.styleFrom(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         onPressed: onPressed,
       ),
     );
@@ -3448,30 +3459,87 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
           borderRadius: BorderRadius.circular(4),
           child: Text(widget.label, style: const TextStyle(fontSize: 13)),
         ),
-        const SizedBox(width: 2),
-        // karing-v2：开关改小到贴近字体高度（原来默认尺寸 36×20，顶栏里
-        // 显得太大）。0.7 缩放后约 25×14，高度贴近 13px 标签字，开绿/关
-        // 灰的状态照样一眼能看清；缩放不缩小点按判定，照样能点中。
-        SizedBox(
-          width: 26,
+        const SizedBox(width: 4),
+        // karing-v2：开关改成手绘迷你开关（原来 Switch.adaptive +
+        // Transform.scale(0.7) 是错的：M3 原生开关布局约 60×48、轨道
+        // 51×31，0.7 缩放后视觉仍约 42×34，塞在 26×20 的盒子里向左右
+        // 各溢出约 8px——Transform 只缩放绘制、不裁剪，溢出的开关就盖
+        // 住了左边的“代理/TUN”文字和右边的控件，这就是重叠的根因；之前
+        // 注释写的“默认 36×20、缩放后 25×14”是错的）。
+        // 迷你开关轨道 26×13，高度和 13px 标签字同高；点按区 30×20，
+        // 视觉本身不溢出；开是主题绿、关是灰。
+        _MiniSwitch(
+          value: _value,
+          enabled: _loaded,
+          onChanged: (value) async {
+            await widget.onChanged(value);
+            await _refresh();
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// karing-v2：顶栏用的迷你开关——轨道 26×13（和 13px 标签字同高），
+/// 白色圆点滑块，140ms 滑动动画；开是主题绿、关是灰。
+/// 点按区 30×20（比视觉大一圈、好点中），视觉本身不溢出、不盖文字。
+class _MiniSwitch extends StatelessWidget {
+  const _MiniSwitch({
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = ThemeDefine.accentColor(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final offColor = isDark ? Colors.white24 : Colors.black26;
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.5,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? () => onChanged(!value) : null,
+        child: SizedBox(
+          width: 30,
           height: 20,
-          child: Transform.scale(
-            scale: 0.7,
-            alignment: Alignment.center,
-            child: Switch.adaptive(
-              value: _value,
-              activeTrackColor: ThemeDefine.accentColor(context),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              onChanged: _loaded
-                  ? (value) async {
-                      await widget.onChanged(value);
-                      await _refresh();
-                    }
-                  : null,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              width: 26,
+              height: 13,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(7),
+                color: value ? accent : offColor,
+              ),
+              child: Stack(
+                children: [
+                  AnimatedAlign(
+                    duration: const Duration(milliseconds: 140),
+                    alignment: value
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

@@ -4642,7 +4642,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         height: 24,
         child: TextButton(
           style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            // karing-v2：调整栏间距收紧（aa 2026-12-06：这一行空隙太大），
+            // 按钮横向内边距 10 → 6。
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             backgroundColor: active ? accent : null,
             foregroundColor: active
                 ? ThemeDefine.selectedTextColor(context)
@@ -4673,12 +4675,12 @@ class ServerTableCardState extends State<ServerTableCard> {
       child: Row(
         children: [
           sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           Container(
             height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: customActive ? accent : null,
@@ -4689,9 +4691,9 @@ class ServerTableCardState extends State<ServerTableCard> {
               style: customActive ? barActiveTextStyle : barTextStyle,
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           SizedBox(
-            width: 110,
+            width: 96,
             child: Slider(
               value: _gridCardWidth,
               min: ThemeDefine.kGridCardWidthMin,
@@ -4704,13 +4706,27 @@ class ServerTableCardState extends State<ServerTableCard> {
               onChangeEnd: (_) => _saveGridCardWidth(),
             ),
           ),
-          Text(
-            "${_gridCardWidth.round()}",
-            style: barTextStyle,
+          // karing-v2：数字框加回背景框（aa 2026-12-06：光秃秃的不好看）。
+          // 查过 git：数字从 ee5c5f64 建九宫格栏起就是光秃秃的 Text，
+          // Flutter 代码里从来没给过它背景框，用户记得的框是网页预览
+          // 那边的输入框样式；现在按要求补上：面板底色 + 边框。
+          Container(
+            height: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: ThemeDefine.webPanel(context),
+              border: Border.all(color: ThemeDefine.webBorder(context)),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              "${_gridCardWidth.round()}",
+              style: barTextStyle,
+            ),
           ),
           // karing-v2：自定义滑条右旁边的排序图标，点一下按延迟从低
           // 到高排（-1 垫底）；排过之后图标变主题色。
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           _latencySortButton(),
         ],
       ),
