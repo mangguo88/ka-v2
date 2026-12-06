@@ -1838,7 +1838,9 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
       sitecodesHashCode,
       ipcodesHashCode,
       aclcodesHashCode,
-      tunMode,
+      // karing-v2：导出配置恒为规则模式（之前这里传的是恒为 false 的 tunMode，
+      // 即 proxyAll=false，行为不变）。
+      SettingConfig.proxyModeRule,
       allOutBounds,
       <String>{},
       selectOutbound,

@@ -477,7 +477,37 @@ class HomeWidgetProfileSubTrafficOptions {
   HomeWidgetProfileSubTrafficOptions(this.focusNode);
 }
 
-enum Mode { rule, global }
+/// karing-v2：代理模式（与 SettingConfig.proxyMode* 四值对应）。
+/// 枚举顺序即界面上的显示顺序：全局代理、绕过大陆、规则模式、直连。
+enum Mode { global, bypass, rule, direct }
+
+/// setting.proxyMode（字符串）→ Mode；非法/缺失默认规则模式。
+Mode proxyModeFromSetting() {
+  switch (SettingManager.getConfig().proxyMode) {
+    case SettingConfig.proxyModeGlobal:
+      return Mode.global;
+    case SettingConfig.proxyModeBypass:
+      return Mode.bypass;
+    case SettingConfig.proxyModeDirect:
+      return Mode.direct;
+    default:
+      return Mode.rule;
+  }
+}
+
+/// Mode → setting.proxyMode 字符串。
+String proxyModeName(Mode mode) {
+  switch (mode) {
+    case Mode.global:
+      return SettingConfig.proxyModeGlobal;
+    case Mode.bypass:
+      return SettingConfig.proxyModeBypass;
+    case Mode.direct:
+      return SettingConfig.proxyModeDirect;
+    case Mode.rule:
+      return SettingConfig.proxyModeRule;
+  }
+}
 
 class HomeWidgetOutboundModeOptions {
   final GlobalKey key = GlobalKey();
@@ -1421,7 +1451,7 @@ class _OutboundModeCardState extends State<OutboundModeCard> {
     if (thumbColorAlpha > 255) {
       thumbColorAlpha = 255;
     }
-    final mode = SettingManager.getConfig().proxyAll ? Mode.global : Mode.rule;
+    final mode = proxyModeFromSetting();
     return SizedBox(
       height: height,
       child: CommonCard(
@@ -1465,11 +1495,10 @@ class _OutboundModeCardState extends State<OutboundModeCard> {
               if (state == FlutterVpnServiceState.invalid ||
                   state == FlutterVpnServiceState.connected ||
                   state == FlutterVpnServiceState.disconnected) {
-                final proxyAll = value == Mode.global;
-                if (proxyAll == SettingManager.getConfig().proxyAll) {
+                if (value == proxyModeFromSetting()) {
                   return;
                 }
-                SettingManager.getConfig().proxyAll = proxyAll;
+                SettingManager.getConfig().setProxyMode(proxyModeName(value));
                 SettingManager.save();
                 widget.onChanged?.call(value);
               }
@@ -1487,7 +1516,17 @@ class _OutboundModeCardState extends State<OutboundModeCard> {
 
   String getModeName(BuildContext context, Mode mode) {
     final tcontext = Translations.of(context);
-    return mode == Mode.global ? tcontext.meta.global : tcontext.meta.rule;
+    switch (mode) {
+      case Mode.global:
+        return tcontext.meta.global;
+      case Mode.bypass:
+        // 硬编码：i18n 暂无“绕过大陆”词条，沿用顶栏下拉的硬编码写法。
+        return "绕过大陆";
+      case Mode.rule:
+        return tcontext.meta.rule;
+      case Mode.direct:
+        return tcontext.outboundRuleMode.direct;
+    }
   }
 }
 

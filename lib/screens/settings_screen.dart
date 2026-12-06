@@ -630,6 +630,30 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               ),
             ),
             GroupItemOptions(
+              stringPickerOptions: GroupItemStringPickerOptions(
+                // karing-v2：测速间隔：仅手动/每小时/每天，默认手动不自动跑。
+                name: "测速间隔",
+                selected: settingConfig.speedTestInterval,
+                tupleStrings: [
+                  Tuple2(SettingConfig.speedTestIntervalManual, "手动"),
+                  Tuple2(SettingConfig.speedTestIntervalHourly, "每小时"),
+                  Tuple2(SettingConfig.speedTestIntervalDaily, "每天"),
+                ],
+                onPicker: (String? selected) async {
+                  if (selected == null) {
+                    return;
+                  }
+                  settingConfig.speedTestInterval = selected;
+                  SettingManager.setDirty(true);
+                  await SettingManager.save();
+                  if (!mounted) {
+                    return;
+                  }
+                  setState(() {});
+                },
+              ),
+            ),
+            GroupItemOptions(
               pushOptions: GroupItemPushOptions(
                 name: tcontext.meta.latencyTest,
                 textWidthPercent: 0.4,
@@ -839,17 +863,59 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       ),
     );
 
+    // karing-v2：WARP 组：启用开关 + 模式下拉 + License 入口。
     groupOptions.add(
       GroupItem(
         options: [
           GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
+            switchOptions: GroupItemSwitchOptions(
               name: "WARP",
+              switchValue: settingConfig.warp.enable,
+              onSwitch: (bool value) async {
+                await onSwitchWarp(value);
+              },
+            ),
+          ),
+          GroupItemOptions(
+            stringPickerOptions: GroupItemStringPickerOptions(
+              name: "模式",
+              selected: settingConfig.warp.mode,
+              tupleStrings: [
+                Tuple2(
+                  SettingConfigItemUICloudflareWarp.modeWarp,
+                  "WARP",
+                ),
+                Tuple2(
+                  SettingConfigItemUICloudflareWarp.modeWarpDoh,
+                  "WARP+DoH",
+                ),
+              ],
+              onPicker: (String? selected) async {
+                if (selected == null ||
+                    selected == settingConfig.warp.mode) {
+                  return;
+                }
+                settingConfig.warp.mode = selected;
+                SettingManager.setDirty(true);
+                setState(() {});
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "License",
               onPush: () async {
                 onTapWarp();
               },
             ),
           ),
+        ],
+      ),
+    );
+
+    groupOptions.add(
+      GroupItem(
+        options: [
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: "Tailscale",
@@ -1675,6 +1741,39 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     GroupHelper.showAddProfile(context, false);
   }
 
+  // karing-v2：WARP 启用开关：开时确保有一个 WARP 出站节点可用（没有就现场注册生成，
+  // 注册要联网，失败就保持关闭并弹错）；关时把正在用的 WARP 节点切走并停用该分组。
+  Future<void> onSwitchWarp(bool value) async {
+    var settingConfig = SettingManager.getConfig();
+    if (value) {
+      DialogUtils.showLoadingDialog(context, text: "");
+      var result = await ServerManager.ensureCustomWarpServer();
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context);
+      if (result.error != null || result.data == null) {
+        DialogUtils.showAlertDialog(
+          context,
+          "WARP: ${result.error?.message ?? "create warp server failed"}",
+          showCopy: true,
+          showFAQ: true,
+          withVersion: true,
+        );
+        setState(() {});
+        return;
+      }
+      settingConfig.warp.enable = true;
+      SettingManager.setDirty(true);
+      ServerManager.setDirty(true);
+    } else {
+      settingConfig.warp.enable = false;
+      SettingManager.setDirty(true);
+      await ServerManager.disableCustomWarpServer();
+    }
+    setState(() {});
+  }
+
   Future<void> onTapWarp() async {
     var settingConfig = SettingManager.getConfig();
     String license = settingConfig.warp.license;
@@ -1725,12 +1824,24 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
 
   Future<void> onTapTailscale() async {
     var settingConfig = SettingManager.getConfig();
+    bool enable = settingConfig.tailscale.enable;
     String authKey = settingConfig.tailscale.authKey;
+    String hostname = settingConfig.tailscale.hostname;
     Future<List<GroupItem>> getOptions(
       BuildContext context,
       SetStateCallback? setstate,
     ) async {
       List<GroupItemOptions> options = [
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: "启用",
+            switchValue: enable,
+            onSwitch: (bool value) async {
+              enable = value;
+              setstate?.call();
+            },
+          ),
+        ),
         GroupItemOptions(
           textFormFieldOptions: GroupItemTextFieldOptions(
             name: "Auth Key",
@@ -1738,6 +1849,17 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             textWidthPercent: 0.6,
             onChanged: (String value) {
               authKey = value.trim();
+            },
+          ),
+        ),
+        GroupItemOptions(
+          textFormFieldOptions: GroupItemTextFieldOptions(
+            name: "主机名",
+            hint: "默认 tailscaleDevice-<系统>",
+            text: hostname,
+            textWidthPercent: 0.6,
+            onChanged: (String value) {
+              hostname = value.trim();
             },
           ),
         ),
@@ -1757,19 +1879,32 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             if (!mounted) {
               return false;
             }
+            settingConfig.tailscale.enable = enable;
             settingConfig.tailscale.authKey = authKey;
-            if (ServerManager.getCustomTailscaleGroup() == null) {
-              final tcontext = Translations.of(context);
-              bool? ok = await DialogUtils.showConfirmDialog(
-                context,
-                tcontext.SettingsScreen.tailscaleCreateConfirm,
-              );
-              if (ok == true) {
-                ServerManager.createCustomTailscaleGroup();
-                SettingManager.setDirty(true);
+            settingConfig.tailscale.hostname = hostname;
+            SettingManager.setDirty(true);
+            if (enable) {
+              if (ServerManager.getCustomTailscaleGroup() == null) {
+                final tcontext = Translations.of(context);
+                bool? ok = await DialogUtils.showConfirmDialog(
+                  context,
+                  tcontext.SettingsScreen.tailscaleCreateConfirm,
+                );
+                if (ok == true) {
+                  await ServerManager.enableCustomTailscaleServer();
+                  ServerManager.setDirty(true);
+                } else {
+                  // 拒绝建节点：开关不生效，存回关闭。
+                  settingConfig.tailscale.enable = false;
+                  SettingManager.setDirty(true);
+                }
+              } else {
+                await ServerManager.enableCustomTailscaleServer();
+                ServerManager.setDirty(true);
               }
             } else {
-              SettingManager.setDirty(true);
+              await ServerManager.disableCustomTailscaleServer();
+              ServerManager.setDirty(true);
             }
 
             return true;
@@ -1953,6 +2088,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   //settingConfig.proxy.mixedRulePort,
                   settingConfig.proxy.mixedDirectPort,
                   settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.socksPort,
+                  settingConfig.proxy.httpPort,
                   settingConfig.proxy.mixedRuleNetSharePort,
                   settingConfig.proxy.mixedForwardNetSharePort,
                   settingConfig.proxy.controlPort,
@@ -1990,6 +2127,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   settingConfig.proxy.mixedRulePort,
                   //settingConfig.proxy.mixedDirectPort,
                   settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.socksPort,
+                  settingConfig.proxy.httpPort,
                   settingConfig.proxy.mixedRuleNetSharePort,
                   settingConfig.proxy.mixedForwardNetSharePort,
                   settingConfig.proxy.controlPort,
@@ -2026,6 +2165,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   settingConfig.proxy.mixedRulePort,
                   settingConfig.proxy.mixedDirectPort,
                   //settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.socksPort,
+                  settingConfig.proxy.httpPort,
                   settingConfig.proxy.mixedRuleNetSharePort,
                   settingConfig.proxy.mixedForwardNetSharePort,
                   settingConfig.proxy.controlPort,
@@ -2040,6 +2181,88 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   return;
                 }
                 settingConfig.proxy.mixedForwardPort = p;
+                SettingManager.setDirty(true);
+                setState(() {});
+              }
+            },
+          ),
+        ),
+        //独立 SOCKS 端口：0 表示不启用，1-65535 才启用。
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: tcontext.SettingsScreen.portSettingSocks,
+            text: settingConfig.proxy.socksPort.toString(),
+            onPush: () async {
+              int? p = await DialogUtils.showIntInputDialog(
+                context,
+                tcontext.SettingsScreen.modifyPort,
+                settingConfig.proxy.socksPort,
+                0,
+                maxPort,
+              );
+              if (p != null) {
+                List<int> ports = [
+                  settingConfig.proxy.mixedRulePort,
+                  settingConfig.proxy.mixedDirectPort,
+                  settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.mixedRuleNetSharePort,
+                  settingConfig.proxy.mixedForwardNetSharePort,
+                  settingConfig.proxy.controlPort,
+                  settingConfig.proxy.clusterPort,
+                  settingConfig.htmlBoardPort,
+                  //settingConfig.proxy.socksPort,
+                  if (settingConfig.proxy.httpPort > 0)
+                    settingConfig.proxy.httpPort,
+                ];
+                if (ports.contains(p)) {
+                  await DialogUtils.showAlertDialog(
+                    context,
+                    tcontext.SettingsScreen.modifyPortOccupied,
+                  );
+                  return;
+                }
+                settingConfig.proxy.socksPort = p;
+                SettingManager.setDirty(true);
+                setState(() {});
+              }
+            },
+          ),
+        ),
+        //独立 HTTP 端口：0 表示不启用，1-65535 才启用。
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: tcontext.SettingsScreen.portSettingHttp,
+            text: settingConfig.proxy.httpPort.toString(),
+            onPush: () async {
+              int? p = await DialogUtils.showIntInputDialog(
+                context,
+                tcontext.SettingsScreen.modifyPort,
+                settingConfig.proxy.httpPort,
+                0,
+                maxPort,
+              );
+              if (p != null) {
+                List<int> ports = [
+                  settingConfig.proxy.mixedRulePort,
+                  settingConfig.proxy.mixedDirectPort,
+                  settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.mixedRuleNetSharePort,
+                  settingConfig.proxy.mixedForwardNetSharePort,
+                  settingConfig.proxy.controlPort,
+                  settingConfig.proxy.clusterPort,
+                  settingConfig.htmlBoardPort,
+                  if (settingConfig.proxy.socksPort > 0)
+                    settingConfig.proxy.socksPort,
+                  //settingConfig.proxy.httpPort,
+                ];
+                if (ports.contains(p)) {
+                  await DialogUtils.showAlertDialog(
+                    context,
+                    tcontext.SettingsScreen.modifyPortOccupied,
+                  );
+                  return;
+                }
+                settingConfig.proxy.httpPort = p;
                 SettingManager.setDirty(true);
                 setState(() {});
               }
@@ -2066,6 +2289,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   settingConfig.proxy.mixedRulePort,
                   settingConfig.proxy.mixedDirectPort,
                   settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.socksPort,
+                  settingConfig.proxy.httpPort,
                   //settingConfig.proxy.mixedRuleNetSharePort,
                   settingConfig.proxy.mixedForwardNetSharePort,
                   settingConfig.proxy.controlPort,
@@ -2105,6 +2330,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   settingConfig.proxy.mixedRulePort,
                   settingConfig.proxy.mixedDirectPort,
                   settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.socksPort,
+                  settingConfig.proxy.httpPort,
                   settingConfig.proxy.mixedRuleNetSharePort,
                   //settingConfig.proxy.mixedForwardNetSharePort,
                   settingConfig.proxy.controlPort,
@@ -2146,6 +2373,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   settingConfig.proxy.mixedRulePort,
                   settingConfig.proxy.mixedDirectPort,
                   settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.socksPort,
+                  settingConfig.proxy.httpPort,
                   settingConfig.proxy.mixedRuleNetSharePort,
                   settingConfig.proxy.mixedForwardNetSharePort,
                   //settingConfig.proxy.controlPort,
@@ -2184,6 +2413,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                     settingConfig.proxy.mixedRulePort,
                     settingConfig.proxy.mixedDirectPort,
                     settingConfig.proxy.mixedForwardPort,
+                    settingConfig.proxy.socksPort,
+                    settingConfig.proxy.httpPort,
                     settingConfig.proxy.mixedRuleNetSharePort,
                     settingConfig.proxy.mixedForwardNetSharePort,
                     settingConfig.proxy.controlPort,
@@ -2222,6 +2453,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   settingConfig.proxy.mixedRulePort,
                   settingConfig.proxy.mixedDirectPort,
                   settingConfig.proxy.mixedForwardPort,
+                  settingConfig.proxy.socksPort,
+                  settingConfig.proxy.httpPort,
                   settingConfig.proxy.mixedRuleNetSharePort,
                   settingConfig.proxy.mixedForwardNetSharePort,
                   settingConfig.proxy.controlPort,

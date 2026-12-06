@@ -32,11 +32,21 @@ Map<String, dynamic> removeNotMap(Map<String, dynamic> object) {
 
 //UI
 class SettingConfigItemUICloudflareWarp {
+  // karing-v2：WARP 模式：warp（仅流量走 WARP 出站）/ warp+doh（DNS 也走 WARP 出站）。
+  static const String modeWarp = "warp";
+  static const String modeWarpDoh = "warp+doh";
+
   WarpAccount account = WarpAccount();
   String license = "";
+  // karing-v2：全局 WARP 启用开关，默认关。
+  bool enable = false;
+  // karing-v2：WARP 模式，默认 warp。
+  String mode = modeWarp;
   Map<String, dynamic> toJson() => {
     //'account': warpAccount,
     'license': license,
+    'enable': enable,
+    'mode': mode,
   };
   void fromJson(Map<String, dynamic>? map) {
     if (map == null) {
@@ -45,6 +55,11 @@ class SettingConfigItemUICloudflareWarp {
 
     // account.fromJson(map["account"]);
     license = map["license"] ?? "";
+    enable = map["enable"] ?? false;
+    mode = map["mode"] ?? modeWarp;
+    if (mode != modeWarp && mode != modeWarpDoh) {
+      mode = modeWarp;
+    }
   }
 
   static SettingConfigItemUICloudflareWarp fromJsonStatic(
@@ -58,14 +73,28 @@ class SettingConfigItemUICloudflareWarp {
 }
 
 class SettingConfigItemUITailscale {
+  // karing-v2：启用开关（默认关）、主机名（默认 "" 表示用自动生成的
+  // tailscaleDevice-<系统>）。
+  // 注意：没有 exitNode 字段——sing-box 出站形态没有 exit_node 字段，
+  // exit_node 是 1.12+ Endpoint 形态的 string 字段（填出口节点名/IP），
+  // 不是 bool 开关；本仓库的 my-tailscale 仍以出站 raw 发进 outbounds、
+  // SingboxConfigBuilder.endpoints() 恒返回 []，故不编造该开关。
+  bool enable = false;
   String authKey = "";
-  Map<String, dynamic> toJson() => {'auth_key': authKey};
+  String hostname = "";
+  Map<String, dynamic> toJson() => {
+    'enable': enable,
+    'auth_key': authKey,
+    'hostname': hostname,
+  };
   void fromJson(Map<String, dynamic>? map) {
     if (map == null) {
       return;
     }
 
+    enable = map["enable"] ?? false;
     authKey = map["auth_key"] ?? "";
+    hostname = map["hostname"] ?? "";
   }
 
   static SettingConfigItemUITailscale fromJsonStatic(
@@ -1344,6 +1373,12 @@ class SettingConfigItemProxy {
   int mixedRulePort = kMixedPortDefault;
   int mixedDirectPort = kMixedDirectPortDefault;
   int mixedForwardPort = kMixedForwardPortDefault;
+  //独立 SOCKS/HTTP 端口：0 表示不启用，>0 才启用并建对应入站。
+  int socksPort = 0;
+  int httpPort = 0;
+  //独立端口启用时优先用独立端口，否则沿用 mixed 规则端口。
+  int get httpLocalPort => httpPort > 0 ? httpPort : mixedRulePort;
+  int get socksLocalPort => socksPort > 0 ? socksPort : mixedRulePort;
   int get mixedForwordPort => mixedForwardPort;
   set mixedForwordPort(int value) {
     mixedForwardPort = value;
@@ -1370,6 +1405,19 @@ class SettingConfigItemProxy {
     return "PROXY ${auth}127.0.0.1:$port";
   }
 
+  //独立端口启用时用独立端口，否则沿用 mixed 规则端口。
+  String getHttpLocalProxyUrl() {
+    return getsocksLocalProxyUrl(httpLocalPort);
+  }
+
+  String getSocksLocalProxyUrl() {
+    String auth = "";
+    if (socksLocalUsername.isNotEmpty && socksLocalPassword.isNotEmpty) {
+      auth = "$socksLocalUsername:$socksLocalPassword@";
+    }
+    return "SOCKS ${auth}127.0.0.1:$socksLocalPort";
+  }
+
   void setAllowAllInbounds(bool allow) {
     host = allow ? hostNetwork : hostLocal;
   }
@@ -1394,6 +1442,8 @@ class SettingConfigItemProxy {
     'mixed_port': mixedRulePort,
     'mixed_direct_port': mixedDirectPort,
     'mixed_forword_port': mixedForwardPort,
+    'socks_port': socksPort,
+    'http_port': httpPort,
     'mixed_net_share_port': mixedRuleNetSharePort,
     'mixed_forword_net_share_port': mixedForwardNetSharePort,
     'control_port': controlPort,
@@ -1420,6 +1470,9 @@ class SettingConfigItemProxy {
     mixedRulePort = map["mixed_port"] ?? 0;
     mixedDirectPort = map["mixed_direct_port"] ?? 0;
     mixedForwardPort = map["mixed_forword_port"] ?? 0;
+    //独立端口默认 0（不启用）；已有配置里没有这两个键时仍为 0，不动原有行为。
+    socksPort = map["socks_port"] ?? 0;
+    httpPort = map["http_port"] ?? 0;
     mixedRuleNetSharePort = map["mixed_net_share_port"] ?? 0;
     mixedForwardNetSharePort = map["mixed_forword_net_share_port"] ?? 0;
     controlPort = map["control_port"] ?? 0;
@@ -1816,6 +1869,21 @@ class SettingConfig {
     "https://ipcheck.ing/",
     "https://web1.cachefly.net/speedtest/index.html",
   ];
+  // karing-v2：测速间隔：manual 仅手动、hourly 每小时、daily 每天。
+  static const String speedTestIntervalManual = "manual";
+  static const String speedTestIntervalHourly = "hourly";
+  static const String speedTestIntervalDaily = "daily";
+  // karing-v2：代理模式：rule 规则 / global 全局 / bypass 绕过大陆 / direct 直连。
+  static const String proxyModeRule = "rule";
+  static const String proxyModeGlobal = "global";
+  static const String proxyModeBypass = "bypass";
+  static const String proxyModeDirect = "direct";
+  static const List<String> proxyModes = [
+    proxyModeRule,
+    proxyModeGlobal,
+    proxyModeBypass,
+    proxyModeDirect,
+  ];
   static const List<String> kUrlTestList = [
     "https://www.gstatic.com/generate_204",
     "http://www.msftconnecttest.com/connecttest.txt",
@@ -1879,6 +1947,18 @@ class SettingConfig {
   List<String> allowedSenderPackages = []; //android
   IPStrategy ipStrategy = IPStrategy.ipv4Only;
   bool proxyAll = false;
+  // karing-v2：代理模式（proxyMode* 四值之一，默认规则模式）。
+  // proxyAll 只保留“全局代理”语义：proxyMode == global 时为 true，
+  // 其余三种模式均为 false；两者由 setProxyMode()/fromJson() 同步维护，
+  // 不要直接改 proxyAll（直接改会与 proxyMode 脱节）。
+  String proxyMode = proxyModeRule;
+
+  /// 设置代理模式，同时同步 proxyAll（mode == global 时 true）。
+  /// 非法值回落到规则模式。
+  void setProxyMode(String mode) {
+    proxyMode = proxyModes.contains(mode) ? mode : proxyModeRule;
+    proxyAll = proxyMode == proxyModeGlobal;
+  }
   List<String> chainProxy = [];
   List<String> frontProxy = [];
   bool front = true;
@@ -1893,6 +1973,19 @@ class SettingConfig {
   List<String> userAgents = [];
   List<String> speedTestList = [];
   String speedTest = kSpeedTestList[0];
+  // karing-v2：测速间隔，默认 manual（仅手动，不自动跑）。
+  String speedTestInterval = speedTestIntervalManual;
+  // karing-v2：测速间隔换算成定时器周期；manual 返回 Duration.zero 表示不跑。
+  Duration get speedTestIntervalDuration {
+    switch (speedTestInterval) {
+      case speedTestIntervalHourly:
+        return const Duration(hours: 1);
+      case speedTestIntervalDaily:
+        return const Duration(days: 1);
+      default:
+        return Duration.zero;
+    }
+  }
   List<String> urlTestList = [];
   String urlTest = kUrlTestList[0];
   int urlTestTimeout = 15;
@@ -1934,6 +2027,7 @@ class SettingConfig {
     'allowed_sender_packages': allowedSenderPackages,
     'ip_strategy': ipStrategy.name,
     'proxy_all': proxyAll,
+    'proxy_mode': proxyMode,
     'chain_proxy': chainProxy,
     'front_proxy': frontProxy,
     'front': front,
@@ -1947,6 +2041,7 @@ class SettingConfig {
     'user_agents': userAgents,
     'speed_test_list': speedTestList,
     'speed_test': speedTest,
+    'speed_test_interval': speedTestInterval,
     'url_test_list': urlTestList,
     'url_test_timeout': urlTestTimeout,
     'url_test': urlTest,
@@ -2037,7 +2132,17 @@ class SettingConfig {
           : IPStrategy.ipv4Only;
     }
 
-    proxyAll = map["proxy_all"] ?? false;
+    // karing-v2：优先读 proxy_mode；老配置没有该字段时按 proxy_all 推导
+    //（true → 全局代理，false/缺失 → 规则模式），行为与之前一致。
+    var proxyMode_ = map["proxy_mode"];
+    if (proxyMode_ is String && proxyModes.contains(proxyMode_)) {
+      proxyMode = proxyMode_;
+    } else {
+      proxyMode = (map["proxy_all"] ?? false) == true
+          ? proxyModeGlobal
+          : proxyModeRule;
+    }
+    proxyAll = proxyMode == proxyModeGlobal;
     var chainProxy_ = map["chain_proxy"] ?? map["front_proxy"];
     if (chainProxy_ is String) {
       if (chainProxy_.isNotEmpty) {
@@ -2096,6 +2201,13 @@ class SettingConfig {
     speedTest = map["speed_test"] ?? "";
     if (speedTest.isEmpty) {
       speedTest = kSpeedTestList[0];
+    }
+
+    // karing-v2：测速间隔；非法值回落到 manual（仅手动）。
+    speedTestInterval = map["speed_test_interval"] ?? speedTestIntervalManual;
+    if (speedTestInterval != speedTestIntervalHourly &&
+        speedTestInterval != speedTestIntervalDaily) {
+      speedTestInterval = speedTestIntervalManual;
     }
 
     urlTestList = ConvertUtils.getListStringFromDynamic(

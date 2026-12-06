@@ -15,6 +15,7 @@ import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
 import 'package:karing/app/utils/auto_conf_utils.dart';
 import 'package:karing/app/utils/backup_and_sync_utils.dart';
 import 'package:karing/app/utils/clash_api.dart';
+import 'package:karing/app/utils/cloudflare_warp_utils.dart';
 import 'package:karing/app/utils/convert_utils.dart';
 
 import 'package:karing/app/utils/file_utils.dart';
@@ -2156,16 +2157,78 @@ class ServerManager {
     return null;
   }
 
+  static ProxyConfig? getCustomTailscaleServer() {
+    var group = getCustomTailscaleGroup();
+    if (group == null) {
+      return null;
+    }
+    for (var server in group.servers) {
+      if (server.tag == getCustomTailscaleServerTag()) {
+        return server;
+      }
+    }
+    return null;
+  }
+
+  // karing-v2：Tailscale 主机名：设置里填了就用设置的，否则用自动生成的
+  // tailscaleDevice-<系统>。
+  static String resolveCustomTailscaleHostname() {
+    var hostname = SettingManager.getConfig().tailscale.hostname.trim();
+    if (hostname.isNotEmpty) {
+      return hostname;
+    }
+    return "tailscaleDevice-${Platform.operatingSystem}";
+  }
+
+  // karing-v2：把设置里的 authKey/hostname 同步写进已存在的 my-tailscale
+  // 节点：设置里有值就以设置为准（节点 authKey 原来为空的补上，设置页改了
+  // 新 key 的也跟着换；hostname 有值就用设置的），设置里为空则不动节点
+  // 现有值；改动了就写回 raw 并标脏。没有节点时返回 false。
+  static bool syncCustomTailscaleServerFromSettings() {
+    var server = getCustomTailscaleServer();
+    if (server == null) {
+      return false;
+    }
+    var setting = SettingManager.getConfig().tailscale;
+    var options =
+        SingboxOutboundTailscaleOptions.fromJsonStatic(server.raw) ??
+        SingboxOutboundTailscaleOptions();
+    bool changed = false;
+    if (setting.authKey.isNotEmpty && options.authKey != setting.authKey) {
+      options.authKey = setting.authKey;
+      changed = true;
+    }
+    var hostname = setting.hostname.trim();
+    if (hostname.isNotEmpty && options.hostname != hostname) {
+      options.hostname = hostname;
+      changed = true;
+    }
+    if (changed) {
+      server.raw = options.toJson();
+      server.raw["type"] = server.type;
+      server.raw["tag"] = server.tag;
+      setDirty(true);
+    }
+    return changed;
+  }
+
   static ServerConfigGroupItem createCustomTailscaleGroup() {
     final existItem = getCustomTailscaleGroup();
     if (existItem != null) {
+      // 已有节点：把设置里的 authKey/hostname 同步进去（修 authKey 硬编码
+      // 为空的 bug：以前建节点时 authKey 写死 ""，之后在设置页填了 key 也
+      // 不会写进节点）。
+      syncCustomTailscaleServerFromSettings();
       return existItem;
     }
     getOrCreateCustomGroup();
 
+    // karing-v2：修 bug：authKey 不再写死 ""，读设置里的值（没有就空）；
+    // hostname 同样读设置，设置为空时用自动生成的 tailscaleDevice-<系统>。
+    var settingConfig = SettingManager.getConfig();
     final options = SingboxOutboundTailscaleOptions(
-      authKey: "",
-      hostname: "tailscaleDevice-${Platform.operatingSystem}",
+      authKey: settingConfig.tailscale.authKey,
+      hostname: resolveCustomTailscaleHostname(),
       stateDirectory: "tailscale",
       acceptRoutes: false,
       systemInterface: false,
@@ -2190,6 +2253,213 @@ class ServerManager {
     item.servers.add(server);
     _serverConfig.items.insert(1, item);
     return _serverConfig.items[1];
+  }
+
+  // karing-v2：Tailscale 节点是否已建好且所在分组处于启用状态（可进 sing-box 配置）。
+  static bool isCustomTailscaleAvailable() {
+    var group = getCustomTailscaleGroup();
+    if (group == null || !group.enable) {
+      return false;
+    }
+    return getCustomTailscaleServer() != null;
+  }
+
+  // karing-v2：启用 Tailscale：确保节点存在（没有就建，有就复用并把设置里的
+  // authKey/hostname 同步进去），再打开分组。不把 tailscale 节点设为当前节点。
+  static Future<void> enableCustomTailscaleServer() async {
+    var group = getCustomTailscaleGroup();
+    if (group == null) {
+      group = createCustomTailscaleGroup();
+      setDirty(true);
+    } else {
+      syncCustomTailscaleServerFromSettings();
+    }
+    if (!group.enable) {
+      await enableGroup(group.groupid, true);
+      setDirty(true);
+    }
+  }
+
+  // karing-v2：停用 Tailscale：正在用的 tailscale 节点切到直连（当前节点、
+  // 最近使用都改掉），再把 Tailscale 分组关掉，之后生成的 sing-box 配置里
+  // 不再包含该出站。正在运行的代理要下次连接/重连后才真正切走（同 WARP）。
+  static Future<void> disableCustomTailscaleServer() async {
+    var group = getCustomTailscaleGroup();
+    var current = VPNService.getCurrent();
+    if (current.groupid == getCustomTailscaleGroupId() &&
+        current.tag == getCustomTailscaleServerTag()) {
+      var direct = getDirect();
+      VPNService.setCurrent(direct);
+      addRecent(direct);
+      await saveUse();
+    }
+    if (group != null) {
+      await enableGroup(group.groupid, false);
+    }
+  }
+
+  // karing-v2：WARP 出站节点（复用 warp:// 链接同一套 WireGuard 生成逻辑，
+  // 只是不经过订阅导入，而是由设置页的 WARP 开关直接建一个专用分组节点）。
+  static String getCustomWarpGroupId() {
+    return "custom-warp";
+  }
+
+  static String getCustomWarpServerTag() {
+    return "my-warp";
+  }
+
+  static ServerConfigGroupItem? getCustomWarpGroup() {
+    for (var item in _serverConfig.items) {
+      if (item.groupid == getCustomWarpGroupId()) {
+        if (item.servers.isNotEmpty) {
+          return item;
+        }
+      }
+    }
+    return null;
+  }
+
+  static ProxyConfig? getCustomWarpServer() {
+    var group = getCustomWarpGroup();
+    if (group == null) {
+      return null;
+    }
+    for (var server in group.servers) {
+      if (server.tag == getCustomWarpServerTag()) {
+        return server;
+      }
+    }
+    return null;
+  }
+
+  // karing-v2：WARP 节点是否已建好且所在分组处于启用状态（可进 sing-box 配置）。
+  static bool isCustomWarpAvailable() {
+    var group = getCustomWarpGroup();
+    if (group == null || !group.enable) {
+      return false;
+    }
+    return getCustomWarpServer() != null;
+  }
+
+  // karing-v2：按 WireGuardConfig 建 WARP 节点（字段映射与
+  // v2ray_txt_utils._parseWarp 保持一致：local_address 加 /32、/128 后缀，
+  // reserved 由 clientId base64 解码而来）。
+  static ServerConfigGroupItem createCustomWarpServer(WireGuardConfig wg) {
+    final existServer = getCustomWarpServer();
+    if (existServer != null) {
+      return getCustomWarpGroup()!;
+    }
+    getOrCreateCustomGroup();
+
+    var settingConfig = SettingManager.getConfig();
+    List<String> localAddress = [];
+    if (wg.ipv4.isNotEmpty) {
+      localAddress.add(
+        wg.ipv4.contains("/") ? wg.ipv4 : "${wg.ipv4}/32",
+      );
+    }
+    if (wg.ipv6.isNotEmpty) {
+      localAddress.add(
+        wg.ipv6.contains("/") ? wg.ipv6 : "${wg.ipv6}/128",
+      );
+    }
+    List<int>? reserved;
+    if (wg.reserved.isNotEmpty) {
+      try {
+        reserved = base64.decode(wg.reserved);
+      } catch (_) {
+        reserved = null;
+      }
+    }
+
+    final options = SingboxOutboundWireGuardOptions();
+    options.server = wg.server;
+    options.server_port = wg.serverPort;
+    // 与 _parseWarp 一致：设置里已存的 warp 账号私钥优先，否则用本次注册生成的。
+    options.private_key =
+        settingConfig.warp.account.privateKey.isNotEmpty
+            ? settingConfig.warp.account.privateKey
+            : wg.privateKey;
+    options.peer_public_key = wg.peerPublicKey;
+    options.local_address = localAddress;
+    options.mtu = wg.mtu;
+    options.reserved = reserved;
+
+    var server = ProxyConfig();
+    server.groupid = ServerManager.getCustomWarpGroupId();
+    server.index = 0;
+    server.type = "wireguard";
+    server.tag = getCustomWarpServerTag();
+    server.server = wg.server;
+    server.serverport = wg.serverPort;
+    server.raw = options.toJson();
+    server.raw["type"] = server.type;
+    server.raw["tag"] = server.tag;
+
+    ServerConfigGroupItem? item;
+    for (var it in _serverConfig.items) {
+      if (it.groupid == getCustomWarpGroupId()) {
+        item = it;
+        break;
+      }
+    }
+    if (item == null) {
+      item = ServerConfigGroupItem();
+      item.index = 1;
+      item.remark = getCustomWarpServerTag();
+      item.groupid = ServerManager.getCustomWarpGroupId();
+      item.type = SubscriptionLinkType.singbox;
+      item.editAble = false;
+      item.keepDiversionRules = false;
+      item.enableDiversionRules = true;
+      _serverConfig.items.insert(1, item);
+      item = _serverConfig.items[1];
+    }
+    item.servers.add(server);
+    return item;
+  }
+
+  // karing-v2：确保有一个 WARP 出站节点可用：已有就直接复用（分组被关掉就重新打开），
+  // 没有就注册一个新账号生成（有 license 就用 license 绑，无 license 就免费生成，
+  // genFreeWarpConfig 内部会在 license 长度不对时回落到设置里的 license）。
+  static Future<ReturnResult<ProxyConfig>> ensureCustomWarpServer() async {
+    var exist = getCustomWarpServer();
+    if (exist != null) {
+      var group = getCustomWarpGroup();
+      if (group != null && !group.enable) {
+        await enableGroup(group.groupid, true);
+      }
+      return ReturnResult(data: exist);
+    }
+    var settingConfig = SettingManager.getConfig();
+    var result = await CloudflareWarpUtils.genFreeWarpConfig(
+      settingConfig.warp.license,
+    );
+    if (result.error != null) {
+      return ReturnResult(error: result.error);
+    }
+    createCustomWarpServer(result.data!.item1);
+    setDirty(true);
+    return ReturnResult(data: getCustomWarpServer());
+  }
+
+  // karing-v2：停用 WARP：正在用的 WARP 节点切到直连（当前节点、最近使用都改掉），
+  // 再把 WARP 分组关掉，之后生成的 sing-box 配置里不再包含该出站。
+  // 注意：设置页没有重建 sing-box 配置的公开入口（setServerAndReload 是首页私有方法），
+  // 正在运行的代理要下次连接/重连后才真正切走。
+  static Future<void> disableCustomWarpServer() async {
+    var group = getCustomWarpGroup();
+    var current = VPNService.getCurrent();
+    if (current.groupid == getCustomWarpGroupId() &&
+        current.tag == getCustomWarpServerTag()) {
+      var direct = getDirect();
+      VPNService.setCurrent(direct);
+      addRecent(direct);
+      await saveUse();
+    }
+    if (group != null) {
+      await enableGroup(group.groupid, false);
+    }
   }
 
   static Future<bool> enableGroup(String groupId, bool enable) async {

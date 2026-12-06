@@ -2,8 +2,12 @@
 class ProxyOption {
   final String host;
   final int port;
+  //独立端口启用时用独立端口，否则与 port（mixed 规则端口或其有效 HTTP 端口）相同；
+  //原生端未实现时忽略这两个字段，不影响现有行为。
+  final int? httpPort;
+  final int? socksPort;
 
-  ProxyOption(this.host, this.port);
+  ProxyOption(this.host, this.port, {this.httpPort, this.socksPort});
 }
 
 class ProxyManager {

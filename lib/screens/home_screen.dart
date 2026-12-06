@@ -209,6 +209,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   Timer? _timerStateChecker;
   Timer? _timerConnectToCore;
   Timer? _timerCurrentUrltest;
+  // karing-v2：定时测速定时器（manual 时不建；hourly/daily 按间隔跑）。
+  Timer? _timerSpeedTest;
   CurrentServerForUrltest _currentServerForUrltest = CurrentServerForUrltest();
 
   ProxyConfig _currentServer = ProxyConfig();
@@ -622,6 +624,39 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   void _stopStateCheckTimer() {
     _timerStateChecker?.cancel();
     _timerStateChecker = null;
+  }
+
+  // karing-v2：定时测速：复用首页其它定时器同一套 Timer.periodic 写法。
+  // manual（Duration.zero）不建定时器；hourly/daily 按间隔触发。
+  // 触发时只复用手动测速 onTapSpeedTest() 的逻辑；仓库里没有后台测速能力，
+  // 也没有测速结果存储，所以自动测速就是在满足下面条件时打开同一个可见
+  // 测速页面，不做静默假测速、不编造结果记录。
+  void _startSpeedTestTimer() {
+    _stopSpeedTestTimer();
+    Duration interval = SettingManager.getConfig().speedTestIntervalDuration;
+    if (interval == Duration.zero) {
+      return;
+    }
+    _timerSpeedTest ??= Timer.periodic(interval, (timer) async {
+      if (!mounted) {
+        return;
+      }
+      // 应用切后台时不触发。
+      if (AppLifecycleStateNofity.isPaused()) {
+        return;
+      }
+      // 用户不在首页（进了设置页/订阅页等）时不触发，不把人从当前页面拽走；
+      // 测速页本身打开时首页也不是当前路由，同样不会重复触发。
+      if (ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      onTapSpeedTest();
+    });
+  }
+
+  void _stopSpeedTestTimer() {
+    _timerSpeedTest?.cancel();
+    _timerSpeedTest = null;
   }
 
   Future<void> _checkState() async {
@@ -1421,6 +1456,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     _checkState();
 
     _startStateCheckTimer();
+    _startSpeedTestTimer();
 
     _connectToCurrent();
     _connectToService();
@@ -1434,6 +1470,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   Future<void> _onStatePaused() async {
     _stopStateCheckTimer();
+    _stopSpeedTestTimer();
 
     _disconnectToCurrent();
     _disconnectToService();
@@ -1616,6 +1653,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       ),
     );
     await checkAndReload("onTapSetting");
+    // karing-v2：设置页可能改了测速间隔，按新值重建定时器。
+    _startSpeedTestTimer();
     setState(() {});
   }
 
@@ -2293,6 +2332,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
     ErrorReporterUtils.register(null);
     _stopStateCheckTimer();
+    _stopSpeedTestTimer();
 
     _disconnectToService();
     _disconnectToCurrent();
@@ -2440,7 +2480,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final windowSize = MediaQuery.of(context).size;
     final connected = _state == FlutterVpnServiceState.connected;
     final isDark = theme.brightness == Brightness.dark;
-    final mode = SettingManager.getConfig().proxyAll ? Mode.global : Mode.rule;
+    final mode = proxyModeFromSetting();
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       decoration: BoxDecoration(
@@ -2495,12 +2535,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             style: const TextStyle(fontSize: 13),
             items: const [
               DropdownMenuItem(
+                value: Mode.global,
+                child: Text("全局代理", style: TextStyle(fontSize: 13)),
+              ),
+              DropdownMenuItem(
+                value: Mode.bypass,
+                child: Text("绕过大陆", style: TextStyle(fontSize: 13)),
+              ),
+              DropdownMenuItem(
                 value: Mode.rule,
                 child: Text("规则模式", style: TextStyle(fontSize: 13)),
               ),
               DropdownMenuItem(
-                value: Mode.global,
-                child: Text("全局代理", style: TextStyle(fontSize: 13)),
+                value: Mode.direct,
+                child: Text("直连", style: TextStyle(fontSize: 13)),
               ),
             ],
             onChanged: (value) {
@@ -2756,11 +2804,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     if (state == FlutterVpnServiceState.invalid ||
         state == FlutterVpnServiceState.connected ||
         state == FlutterVpnServiceState.disconnected) {
-      final proxyAll = mode == Mode.global;
-      if (proxyAll == SettingManager.getConfig().proxyAll) {
+      if (mode == proxyModeFromSetting()) {
         return;
       }
-      SettingManager.getConfig().proxyAll = proxyAll;
+      SettingManager.getConfig().setProxyMode(proxyModeName(mode));
       SettingManager.save();
       onOutboundModeChanged(mode);
     }

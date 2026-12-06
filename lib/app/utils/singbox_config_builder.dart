@@ -395,12 +395,49 @@ const String kInboundTagMixedRule = "mixed_in_rule";
 const String kInboundTagMixedDirect = "mixed_in_direct";
 const String kInboundTagMixedProxy = "mixed_in_proxy";
 
+//inbound socks/http：独立协议入站，与 mixed_rule 入站一样走规则路由
+//（route 里不给它们单列 inbound 规则，落到分流规则 + final 出站）。
+const String kInboundTagSocks = "socks_in";
+const String kInboundTagHttp = "http_in";
+
 class SingboxInboundMixedOptions extends SingboxInboundListenOptions {
   String type = "mixed";
   String tag = "";
   bool set_system_proxy = false;
 
   SingboxInboundMixedOptions({this.tag = "", this.set_system_proxy = false});
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': type,
+        'tag': tag,
+        'set_system_proxy': set_system_proxy,
+        ...super.toJson()
+      };
+}
+
+class SingboxInboundSocksOptions extends SingboxInboundListenOptions {
+  String type = "socks";
+  String tag = "";
+  bool set_system_proxy = false;
+
+  SingboxInboundSocksOptions({this.tag = "", this.set_system_proxy = false});
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'type': type,
+        'tag': tag,
+        'set_system_proxy': set_system_proxy,
+        ...super.toJson()
+      };
+}
+
+class SingboxInboundHttpOptions extends SingboxInboundListenOptions {
+  String type = "http";
+  String tag = "";
+  bool set_system_proxy = false;
+
+  SingboxInboundHttpOptions({this.tag = "", this.set_system_proxy = false});
 
   @override
   Map<String, dynamic> toJson() => {
@@ -813,7 +850,16 @@ class SingboxConfigBuilder {
     {
       SingboxDNSServerOptions server = SingboxDNSServerOptions();
       server.tag = kDnsTagProxy;
-      //server.detour = proxyDetour;
+      // karing-v2：WARP+DoH 模式：代理 DNS（默认是 DoH，如 https://1.1.1.1/dns-query）
+      // 的查询走 WARP 出站；纯 WARP 模式不设 detour，DNS 仍走当前出站。
+      // sing-box/WireGuard 出站本身没有“模式”字段，两种模式的区分就在这里：
+      // 有 detour = DNS 走 WARP，无 detour = DNS 不走 WARP。
+      if (setting.warp.enable &&
+          setting.warp.mode ==
+              SettingConfigItemUICloudflareWarp.modeWarpDoh &&
+          ServerManager.isCustomWarpAvailable()) {
+        server.detour = ServerManager.getCustomWarpServerTag();
+      }
       if ((exportType == SingboxExportType.singbox) || proxy.length == 1) {
         server.address = proxy[0];
       } else {
@@ -1002,6 +1048,47 @@ class SingboxConfigBuilder {
       }
 
       inbounds.add(mixed.toJson());
+    }
+    //独立 SOCKS 入站：端口为 0 表示不启用；启用时与 mixed_rule 入站一致，
+    //不单列 route inbound 规则，走分流规则 + route.final_（规则路由）。
+    if (setting.proxy.socksPort > 0) {
+      SingboxInboundSocksOptions socks = SingboxInboundSocksOptions();
+      socks.tag = kInboundTagSocks;
+      socks.listen = setting.proxy.host;
+      socks.listen_port = setting.proxy.socksPort;
+      socks.set_system_proxy = false;
+      if (setting.novice) {
+        socks.sniff = true;
+      } else {
+        socks.sniff = setting.sniff.enable;
+        socks.sniff_override_destination = setting.sniff.overrideDestination;
+      }
+      if (!proxyAll && !setting.novice) {
+        if (setting.dns.enableInboundDomainResolve) {
+          socks.domain_strategy = setting.ipStrategy.name;
+        }
+      }
+      inbounds.add(socks.toJson());
+    }
+    //独立 HTTP 入站：端口为 0 表示不启用；路由走向与 SOCKS 入站一致。
+    if (setting.proxy.httpPort > 0) {
+      SingboxInboundHttpOptions http = SingboxInboundHttpOptions();
+      http.tag = kInboundTagHttp;
+      http.listen = setting.proxy.host;
+      http.listen_port = setting.proxy.httpPort;
+      http.set_system_proxy = false;
+      if (setting.novice) {
+        http.sniff = true;
+      } else {
+        http.sniff = setting.sniff.enable;
+        http.sniff_override_destination = setting.sniff.overrideDestination;
+      }
+      if (!proxyAll && !setting.novice) {
+        if (setting.dns.enableInboundDomainResolve) {
+          http.domain_strategy = setting.ipStrategy.name;
+        }
+      }
+      inbounds.add(http.toJson());
     }
 
     return inbounds;
@@ -1253,7 +1340,11 @@ class SingboxConfigBuilder {
       List<int> sitecodesHashCode,
       List<int> ipcodesHashCode,
       List<int> aclcodesHashCode,
-      bool proxyAll,
+      // karing-v2：代理模式（SettingConfig.proxyMode* 四值）。
+      // 之前这里是 bool proxyAll，现改为模式字符串：proxyAll 只保留
+      // “全局代理”语义（mode == global），由下面派生，其余 !proxyAll
+      // 分支（分流规则等）行为不变。
+      String proxyMode,
       List<dynamic> outbounds,
       Set<String> allOutBoundsTags,
       dynamic selectOubbound,
@@ -1264,6 +1355,9 @@ class SingboxConfigBuilder {
       String groupid,
       SingboxExportType exportType) {
     var setting = SettingManager.getConfig();
+    bool proxyAll = proxyMode == SettingConfig.proxyModeGlobal;
+    bool bypassMode = proxyMode == SettingConfig.proxyModeBypass;
+    bool directMode = proxyMode == SettingConfig.proxyModeDirect;
     String regionCode = setting.regionCode.toLowerCase();
     if (!ipcodesHashCode.contains(regionCode.hashCode)) {
       regionCode = "";
@@ -1277,7 +1371,9 @@ class SingboxConfigBuilder {
     route.find_process = !Platform.isIOS;
     route.auto_detect_interface = true; //windows下tun模式需要启用,否则会形成回环,爆内存
 
-    route.final_ = tagCurrent;
+    // karing-v2：直连模式 final 就是 direct，不经过任何代理出站；
+    // 其余三种模式 final 仍为当前选中出站。
+    route.final_ = directMode ? kOutboundTagDirect : tagCurrent;
 
     if (!setting.novice && (exportType != SingboxExportType.singbox)) {
       dnsOptions.static_ips = staticIPs;
@@ -1333,8 +1429,9 @@ class SingboxConfigBuilder {
 
     route.rules.add({
       "inbound": [kInboundTagMixedProxy],
-      "outbound": tagCurrent,
-      "name": "proxy[all]",
+      // karing-v2：直连模式下 forward 入站的流量也直连，不走当前代理。
+      "outbound": directMode ? kOutboundTagDirect : tagCurrent,
+      "name": directMode ? "direct[mixed-proxy]" : "proxy[all]",
     });
 
     route.rules.add({
@@ -1344,7 +1441,43 @@ class SingboxConfigBuilder {
     bool enableFakeIp = setting.dns.proxyResolveMode ==
         SettingConfigItemDNSProxyResolveMode.fakeip;
 
-    if (!proxyAll) {
+    // karing-v2：直连模式不走任何分流规则（全部流量由 final=direct 兜底）；
+    // 全局模式也不走（原有行为）。绕过大陆与规则模式走本块。
+    if (!proxyAll && !directMode) {
+      Set<String> geoSiteRuleSets = {};
+      Set<String> geoIpRuleSets = {};
+      // karing-v2：绕过大陆：geosite:cn 与 geoip:cn 走 direct，其余走 final
+      //（当前代理出站）。放在所有分流规则之前；规则集定义由本块末尾的
+      // geoSiteRuleSets/geoIpRuleSets 统一生成（与自定义规则的 geosite/geoip
+      // 走同一条路：本地有 cn.srs 时走本地，否则走远程下载）。
+      // 只在数据可用时加（codes 校验与自定义规则里 geosite/geoip 的写法一致，
+      // 避免引用不存在的规则集导致核心加载失败）；不依赖
+      // setting.ruleSets.enableGeoSite/enableGeoIp——模式本身就是用户的明确选择。
+      if (bypassMode) {
+        if (sitecodesHashCode.contains("cn".hashCode)) {
+          geoSiteRuleSets.add("cn");
+          route.rules.add({
+            'rule_set': [getGeoSiteTag("cn")],
+            'outbound': kOutboundTagDirect,
+            "name": "cn[geosite]",
+          });
+
+          dnsOptions.rules.add({
+            "rule_set": [getGeoSiteTag("cn")],
+            "server": kDnsTagDirect,
+            "name": "cn[geosite][dns]",
+          });
+        }
+        if (ipcodesHashCode.contains("cn".hashCode)) {
+          geoIpRuleSets.add("cn");
+          route.rules.add({
+            'rule_set': [getGeoIpTag("cn")],
+            'outbound': kOutboundTagDirect,
+            "name": "cn[geoip]",
+          });
+        }
+      }
+
       bool forword = remoteConfig.forwards.contains("*") ||
           remoteConfig.forwards.contains(regionCode);
       List<String> directDomains = [];
@@ -1424,8 +1557,6 @@ class SingboxConfigBuilder {
           "name": "direct[karing]",
         });
       }*/
-      Set<String> geoSiteRuleSets = {};
-      Set<String> geoIpRuleSets = {};
       Set<String> aclRuleSets = {};
 
       bool hasRuleSet = false;

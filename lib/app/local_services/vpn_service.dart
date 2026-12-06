@@ -185,6 +185,9 @@ class VPNService {
       proxy.mixedForwordPort,
       proxy.controlPort,
       proxy.clusterPort,
+      //独立入站端口启用时也要排除，避免 VPN 把发往本机代理端口的流量再绕进隧道。
+      if (proxy.socksPort > 0) proxy.socksPort,
+      if (proxy.httpPort > 0) proxy.httpPort,
     ];
 
     String name = AppUtils.getName();
@@ -301,7 +304,9 @@ class VPNService {
         FlutterVpnService.firewallAddPorts([
           setting.proxy.mixedDirectPort,
           setting.proxy.mixedForwordPort,
-          setting.proxy.mixedRulePort
+          setting.proxy.mixedRulePort,
+          if (setting.proxy.socksPort > 0) setting.proxy.socksPort,
+          if (setting.proxy.httpPort > 0) setting.proxy.httpPort,
         ], PathUtils.serviceExeName());
       }
     }
@@ -363,7 +368,9 @@ class VPNService {
         FlutterVpnService.firewallAddPorts([
           setting.proxy.mixedDirectPort,
           setting.proxy.mixedForwordPort,
-          setting.proxy.mixedRulePort
+          setting.proxy.mixedRulePort,
+          if (setting.proxy.socksPort > 0) setting.proxy.socksPort,
+          if (setting.proxy.httpPort > 0) setting.proxy.httpPort,
         ], PathUtils.serviceExeName());
       }
     }
@@ -905,6 +912,19 @@ class VPNService {
                 inbound["listen_port"] = setting.proxy.mixedForwordPort;
               }
             }
+          } else if (inbound["type"] == "socks") {
+            //独立端口未启用（0）时不改写，保留原配置里的端口。
+            if (inbound["listen_port"] is num &&
+                kInboundTagSocks == inbound["tag"] &&
+                setting.proxy.socksPort > 0) {
+              inbound["listen_port"] = setting.proxy.socksPort;
+            }
+          } else if (inbound["type"] == "http") {
+            if (inbound["listen_port"] is num &&
+                kInboundTagHttp == inbound["tag"] &&
+                setting.proxy.httpPort > 0) {
+              inbound["listen_port"] = setting.proxy.httpPort;
+            }
           }
         }
 
@@ -966,7 +986,7 @@ class VPNService {
         sitecodesHashCode,
         ipcodesHashCode,
         aclcodesHashCode,
-        setting.proxyAll,
+        setting.proxyMode,
         outbounds,
         allOutboundsTags,
         selectOutbound,
@@ -1087,18 +1107,23 @@ class VPNService {
 
   static Future<ProxyOption> getSystemProxyOptions() async {
     var proxy = SettingManager.getConfig().proxy;
+    //系统代理：HTTP 用独立 HTTP 端口（未启用则沿用 mixed 规则端口），
+    //SOCKS 用独立 SOCKS 端口（未启用则沿用 mixed 规则端口）。
     if (Platform.isMacOS) {
       List<NetInterfacesInfo> interfaces = await NetworkUtils.getInterfaces(
           addressType: InternetAddressType.IPv4);
       if (proxy.host == SettingConfigItemProxy.hostNetwork) {
         for (var face in interfaces) {
           if (face.name.startsWith("en")) {
-            return ProxyOption(face.address, proxy.mixedRulePort);
+            return ProxyOption(face.address, proxy.httpLocalPort,
+                httpPort: proxy.httpLocalPort,
+                socksPort: proxy.socksLocalPort);
           }
         }
       }
     }
-    return ProxyOption(localhost, proxy.mixedRulePort);
+    return ProxyOption(localhost, proxy.httpLocalPort,
+        httpPort: proxy.httpLocalPort, socksPort: proxy.socksLocalPort);
   }
 
   static Future<void> setDefaultOutbound() async {
