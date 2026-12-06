@@ -340,6 +340,14 @@ class VPNService {
         }
         result.err!.message += ":$extra";
       }
+      // karing-v2：同 start()，err 文件里的真实原因拼到报错里。
+      final restartErrPath = await PathUtils.serviceStdErrorFilePath();
+      final restartErrContent =
+          await FileUtils.readAndDelete(restartErrPath);
+      if (restartErrContent != null &&
+          restartErrContent.trim().isNotEmpty) {
+        result.err!.message += ": ${restartErrContent.trim()}";
+      }
       await stop();
       return convertErr(result.err);
     }
@@ -400,6 +408,13 @@ class VPNService {
           extra = result1.data!;
         }
         result.err!.message += ":$extra";
+      }
+      // karing-v2：start() 返回的通用错误可能盖住 err 文件里的真实原因
+      //（core 刚起就退时 stderr 写在这里），有内容就拼到报错里。
+      String errorPath = await PathUtils.serviceStdErrorFilePath();
+      final errContent = await FileUtils.readAndDelete(errorPath);
+      if (errContent != null && errContent.trim().isNotEmpty) {
+        result.err!.message += ": ${errContent.trim()}";
       }
       await stop();
       return convertErr(result.err);

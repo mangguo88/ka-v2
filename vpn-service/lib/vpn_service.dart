@@ -7,6 +7,7 @@
 // 轮询 Clash API 控制端口直到通（或超时），currentState 按子进程
 // 存活状态返回，stop() 杀掉子进程。非 Windows 平台仍为空操作。
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:vpn_service/proxy_manager.dart';
@@ -202,12 +203,26 @@ class FlutterVpnService {
       );
     }
     final exeDir = File(exePath).parent.path;
+    // karing-v2：sing-box 配置里的规则集/缓存/日志是相对路径
+    //（flutter_assets/...、cache.db、service_core.log），相对的是
+    // service.json 里的 work_dir（<exeDir>/data），不是 exe 所在目录；
+    // 之前用 exeDir 起，规则集文件找不到，core 一启动就退出。
+    // work_dir 为空或不存在时回落到 exeDir（与之前一致）。
+    String runDir = exeDir;
+    final workDir = _preparedConfig?.work_dir ?? '';
+    if (workDir.isNotEmpty) {
+      try {
+        if (await Directory(workDir).exists()) {
+          runDir = workDir;
+        }
+      } catch (_) {}
+    }
     Process process;
     try {
       process = await Process.start(
         exePath,
         ['run', '-c', corePath],
-        workingDirectory: exeDir,
+        workingDirectory: runDir,
         runInShell: false,
       );
     } catch (err) {
@@ -221,8 +236,12 @@ class FlutterVpnService {
     _fireState(FlutterVpnServiceState.connecting);
     // core 的 stdout/stderr 分别写进 log/err 文件（与原有逻辑一致：
     // VPNService.start 会读 err 文件判断启动是否报错）。
+    // karing-v2：stderr 同时记一份在内存里——core 刚起就退时，调用方读
+    // err 文件可能赶在落盘前，内存这份一定能拿到真实原因。
     final logPath = _preparedConfig?.log_path ?? '';
     final errPath = _preparedConfig?.err_path ?? '';
+    final errBuffer = StringBuffer();
+    int? exitCode;
     IOSink? logSink;
     IOSink? errSink;
     try {
@@ -234,10 +253,14 @@ class FlutterVpnService {
         // err 文件每次启动截断重写：调用方把它当“本次启动报错”信号读，
         // 残留旧内容会误报。
         errSink = File(errPath).openWrite(mode: FileMode.write);
-        process.stderr.listen(errSink.add, onError: (_) {});
       }
+      process.stderr.transform(utf8.decoder).listen((text) {
+        errBuffer.write(text);
+        errSink?.write(text);
+      }, onError: (_) {});
     } catch (_) {}
     process.exitCode.then((code) {
+      exitCode = code;
       if (identical(_serviceProcess, process)) {
         _serviceProcess = null;
         _serviceProcessExited = true;
@@ -250,11 +273,23 @@ class FlutterVpnService {
     final deadline = DateTime.now().add(timeout);
     while (DateTime.now().isBefore(deadline)) {
       if (_serviceProcessExited) {
-        // core 刚起就退了：等 stderr 落盘，给调用方读 err 文件。
+        // core 刚起就退了：等 stderr 落盘，给调用方读 err 文件；报错里
+        // 直接带上 stderr 的真实原因（只留末尾 500 字，太长弹窗装不下），
+        // 不再只给一句通用的 service exited unexpectedly。
         await Future.delayed(const Duration(milliseconds: 300));
+        final detail = errBuffer.toString().trim();
+        final shown = detail.length > 500
+            ? '...${detail.substring(detail.length - 500)}'
+            : detail;
+        final codeText =
+            exitCode == null ? '' : ' (exit code $exitCode)';
         return VpnServiceWaitResult(
           VpnServiceWaitType.done,
-          VpnServiceResultError('service exited unexpectedly'),
+          VpnServiceResultError(
+            shown.isEmpty
+                ? 'service exited unexpectedly$codeText'
+                : 'service exited unexpectedly$codeText: $shown',
+          ),
         );
       }
       if (await _isControlPortOpen()) {

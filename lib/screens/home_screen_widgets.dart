@@ -2559,7 +2559,6 @@ class ServerTableCardState extends State<ServerTableCard> {
   List<ProxyConfig> _orderedServers = [];
   String _testingTag = "";
   String _selectedTag = "";
-  bool _testingAll = false;
   Offset _secondaryTapPosition = Offset.zero;
   // karing-v2：右键点下的那一行的全局矩形（编辑框贴着它弹）。
   Rect _rowRect = Rect.zero;
@@ -2571,10 +2570,6 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// karing-v2：测延迟进行中状态变化时同步给首页（顶栏按钮据此禁用）。
   void _setTestingAll(bool value) {
-    if (_testingAll == value) {
-      return;
-    }
-    _testingAll = value;
     widget.onTestingChanged?.call(value);
   }
 
@@ -2793,7 +2788,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         withVersion: true,
       );
     }
-    // err 为 null 时测试已排队，onEventTestLatency 回调会把 _testingAll 翻回来。
+    // err 为 null 时测试已排队，onEventTestLatency 回调会把测试状态翻回来。
   }
 
   /// Ctrl+C：复制当前选中节点的分享链接（复用 _copyServer）。
@@ -4037,8 +4032,6 @@ class ServerTableCardState extends State<ServerTableCard> {
                 _widths.values.fold<double>(0.0, (a, b) => a + b);
             // karing-v2：窄屏（安卓手机）表格 7 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
-            // karing-v2：很窄时表头按钮只留图标，避免溢出。
-            final compactHeader = availableWidth < 480;
             return Container(
               decoration: BoxDecoration(
                 color: ThemeDefine.webPanel(context),
@@ -4049,8 +4042,6 @@ class ServerTableCardState extends State<ServerTableCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(compactHeader),
-                  const SizedBox(height: 8),
                   // karing-v2：分组胶囊已移到首页顶栏（网页版布局），这里不再渲染。
                   if (widget.isGridView) ...[
                     _buildGridBar(),
@@ -4065,72 +4056,6 @@ class ServerTableCardState extends State<ServerTableCard> {
         ),
       ),
     );
-  }
-
-  /// karing-v2：表头——粘贴节点 + 新建分组（右对齐，网页版绿按钮样式）。
-  /// 网页版没有“节点 共 N 个”文字，已删掉；测延迟按钮在首页顶栏，
-  /// 这里只留进行中的转圈。
-  Widget _buildHeader(bool compact) {
-    final accent = ThemeDefine.accentColor(context);
-    final btnTextStyle = TextStyle(
-      fontSize: ThemeDefine.scaledFontSize(14),
-      fontWeight: ThemeDefine.kFontWeightBody,
-      color: ThemeDefine.selectedTextColor(context),
-    );
-    final btnStyle = TextButton.styleFrom(
-      backgroundColor: accent,
-      foregroundColor: ThemeDefine.selectedTextColor(context),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      minimumSize: const Size(0, 36),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-    );
-    return Row(
-      children: [
-        const Spacer(),
-        if (_testingAll) ...[
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          const SizedBox(width: 8),
-        ],
-        if (compact) ...[
-          Tooltip(
-            message: "粘贴节点",
-            child: IconButton(
-              icon: const Icon(Icons.content_paste, size: 18),
-              onPressed: _pasteServers,
-            ),
-          ),
-          Tooltip(
-            message: "新建分组",
-            child: IconButton(
-              icon: const Icon(Icons.create_new_folder, size: 18),
-              onPressed: _onCreateGroupPressed,
-            ),
-          ),
-        ] else ...[
-          TextButton.icon(
-            style: btnStyle,
-            icon: const Icon(Icons.content_paste, size: 16),
-            label: Text("粘贴节点", style: btnTextStyle),
-            onPressed: _pasteServers,
-          ),
-          const SizedBox(width: 4),
-          TextButton.icon(
-            style: btnStyle,
-            icon: const Icon(Icons.create_new_folder, size: 16),
-            label: Text("新建分组", style: btnTextStyle),
-            onPressed: _onCreateGroupPressed,
-          ),
-        ],
-      ],
-    );
-  }
-
-  void _onCreateGroupPressed() {
-    GroupPillsBar.createGroup(context, widget.onSelectGroup);
   }
 
   /// karing-v2：列表视图——表头 + 节点行（拖动排序）。窄屏时整体横向可滑。
