@@ -2485,59 +2485,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
 
 /// karing-v2：v2rayN 风格节点表格（仅显示方式改动，不改代理/路由/订阅逻辑）。
 ///
-/// 列：类型 / 别名 / 地址 / 端口 / 传输协议 / 分组 / 延迟。
+/// 列：类型 / 别名 / 地址 / 端口 / 协议 / 分组 / 延迟。
 /// - 每列之间有竖分隔线，拖动表头分隔线改列宽，松开即保存到设置里。
 /// - 分组胶囊、节点行可拖动排序，只改界面上的显示顺序，不改订阅/数据模型。
 /// - “测试全部延迟”接 ServerManager.testOutboundLatencyForGroup，
 ///   每行延迟旁的单测按钮接 testOutboundLatencyForServer，
 ///   延迟 -1 仍按失败标红，不编造延迟值。
 /// - 不画任何教学提示横条；主题选择不在这里，在设置页。
-/// karing-v2：框选手势识别器——只在空白处按下才认领（立即认领，
-/// 滚动抢不过它，所以框选时列表不会跟着滚）；在节点上按下直接退出，
-/// 不跟踪，让行/卡片自己的手势（单击、双击、长按拖动、滚动）接手。
-class _MarqueeRecognizer extends OneSequenceGestureRecognizer {
-  _MarqueeRecognizer({
-    required this.isBlank,
-    required this.onStart,
-    required this.onUpdate,
-    required this.onEnd,
-  });
-
-  final bool Function(Offset position) isBlank;
-  final ValueChanged<Offset> onStart;
-  final ValueChanged<Offset> onUpdate;
-  final VoidCallback onEnd;
-
-  @override
-  void addPointer(PointerDownEvent event) {
-    if ((event.buttons & kPrimaryButton) == 0) {
-      return;
-    }
-    if (!isBlank(event.position)) {
-      return;
-    }
-    startTrackingPointer(event.pointer);
-    resolve(GestureDisposition.accepted);
-    onStart(event.position);
-  }
-
-  @override
-  void handleEvent(PointerEvent event) {
-    if (event is PointerMoveEvent) {
-      onUpdate(event.position);
-    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
-      onEnd();
-      stopTrackingPointer(event.pointer);
-    }
-  }
-
-  @override
-  void didStopTrackingLastPointer(int pointer) {}
-
-  @override
-  String get debugDescription => 'marquee';
-}
-
 /// karing-v2：九宫格长按拖动排序的手势识别器——按住 400ms 后拖动
 /// 才开始拖（和立即拖动的滚动、快速点选区分开）；按住不动松开则
 /// 当作长按（打开右键菜单），不排序。400ms 比 InkWell 长按的
@@ -2746,16 +2700,20 @@ class ServerTableCard extends StatefulWidget {
 }
 
 // karing-v2：状态类公开，首页通过 GlobalKey 调测延迟（顶栏/状态栏按钮）。
+// karing-v2：延迟排序三档（aa 2026-12-07）：未排序 → 从低到高 →
+// 从高到低 → 恢复原样，每点一下换一档。
+enum _LatencySortMode { none, ascending, descending }
+
 class ServerTableCardState extends State<ServerTableCard> {
   // karing-v2：表格列宽默认值（类型 105 / 别名 228 / 地址 246 / 端口 86 /
-  // 传输协议 104 / TLS 76 / 分组 76 / 延迟 105，总宽 1026；默认收窄过，
+  // 协议 64 / TLS 76 / 分组 76 / 延迟 105，总宽 986；默认收窄过，
   // 比原来 1100 紧凑；用户拖过的列宽存配置里，不走这组默认值）。
   static const List<(String, String, double)> _columns = [
     ("type", "类型", 105),
     ("alias", "别名", 228),
     ("address", "地址", 246),
     ("port", "端口", 86),
-    ("transport", "传输协议", 104),
+    ("transport", "协议", 64),
     ("tls", "TLS", 76),
     ("group", "分组", 76),
     ("latency", "延迟", 105),
@@ -2763,10 +2721,13 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   final Map<String, double> _widths = {};
   List<ProxyConfig> _orderedServers = [];
-  // karing-v2：是否按延迟排过序（表头延迟列 + 九宫格自定义滑条旁的
-  // 排序图标共用状态）：点一下按延迟从低到高排，-1/测不通的垫底；
-  // 手动拖动或切分组后恢复未排序状态。
-  bool _sortedByLatency = false;
+  // karing-v2：延迟排序三档循环（表头延迟列 + 九宫格自定义滑条旁的
+  // 排序图标共用状态）：未排序 → 从低到高 → 从高到低 → 恢复原样，
+  // 每点一下换一档；-1/测不通的两种排序都垫底。_originalOrder 是第
+  // 一次点排序时快照的顺序，恢复原样就回到它；手动拖动或切分组后
+  // 恢复未排序状态、快照作废。
+  _LatencySortMode _latencySortMode = _LatencySortMode.none;
+  List<ProxyConfig> _originalOrder = [];
   String _testingTag = "";
   String _selectedTag = "";
   // karing-v2：Ctrl+A 多选——当前页显示的节点 tag 集合（当前分组、
@@ -2780,6 +2741,9 @@ class ServerTableCardState extends State<ServerTableCard> {
   final Map<String, GlobalKey> _itemKeys = {};
   // karing-v2：框选状态（矩形是 Stack 局部坐标）。
   final GlobalKey _marqueeAreaKey = GlobalKey();
+  // karing-v2：框选进行中时锁住列表滚动，不然拖框选的同时列表
+  // 跟着滚、框和行对不上。框选结束即恢复。
+  bool _marqueeScrollLock = false;
   // karing-v2：表头 GlobalKey——框选识别器按在表头上时不抢手势，
   // 否则表头列宽拖动柄（和延迟排序按钮）一按就被框选赢下竞技场、
   // 拖列宽没反应（aa 2026-12-07：表格拖动列宽失效）。
@@ -2799,6 +2763,9 @@ class ServerTableCardState extends State<ServerTableCard> {
   // karing-v2：表格键盘快捷键（Ctrl+C 复制选中节点、Ctrl+V 粘贴节点），
   // 只在表格获得焦点时生效，不全局抢快捷键。
   final FocusNode _tableFocusNode = FocusNode();
+  // karing-v2：表格横向滚动条的控制器——窄屏时表格比窗口宽，底部
+  // 的横向滚动条（thumbVisibility 常显）靠它才能拖动。
+  final ScrollController _tableHorizontalController = ScrollController();
   // karing-v2：九宫格卡片宽度（默认 164，紧凑 120，宽松 198，自定义滑块 105–340）。
   double _gridCardWidth = ThemeDefine.kGridCardWidthDefault;
 
@@ -2887,6 +2854,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   void dispose() {
     ServerManager.removeListener(hashCode);
     _tableFocusNode.dispose();
+    _tableHorizontalController.dispose();
     _hideGridDragOverlay();
     super.dispose();
   }
@@ -2916,8 +2884,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       for (final s in widget.servers) s.tag: s,
     };
     // karing-v2：分组换了/节点集合变了，顺序是新列表的原始顺序，
-    // 不再是按延迟排过的，排序图标恢复未激活。
-    _sortedByLatency = false;
+    // 不再是按延迟排过的，排序图标恢复未激活、恢复原样的快照作废。
+    _latencySortMode = _LatencySortMode.none;
+    _originalOrder = [];
     _orderedServers = [
       ..._orderedServers
           .where((s) => byTag.containsKey(s.tag))
@@ -3201,24 +3170,49 @@ class ServerTableCardState extends State<ServerTableCard> {
       ..addAll(selected);
   }
 
-  /// karing-v2：框选层——RawGestureDetector + 自定义识别器包住
-  /// 节点区；Stack 上盖一层选框（IgnorePointer，不挡点击）。
+  /// karing-v2：框选层——Listener 包住节点区（不用手势竞技场那套
+  /// 识别器：之前 _MarqueeRecognizer 在空白处按住拖动没反应，竞技场
+  /// 里抢不过滚动识别器）。Listener 的 behavior 设成 opaque，整个
+  /// 节点区（包括行下面/行之间的空白）都收得到指针事件；按下时是
+  /// 空白处才开始框选，同时锁住列表滚动；松开结束并恢复滚动。
+  /// Stack 上盖一层选框（IgnorePointer，不挡点击）。
   Widget _marqueeArea(Widget child) {
     final accent = ThemeDefine.accentColor(context);
     final rect = _marqueeRect;
-    return RawGestureDetector(
-      gestures: <Type, GestureRecognizerFactory>{
-        _MarqueeRecognizer: GestureRecognizerFactoryWithHandlers<
-            _MarqueeRecognizer>(
-          () => _MarqueeRecognizer(
-            isBlank: (position) =>
-                _hitItemAt(position) == null && !_isInHeader(position),
-            onStart: _onMarqueeStart,
-            onUpdate: _onMarqueeUpdate,
-            onEnd: _onMarqueeEnd,
-          ),
-          (_MarqueeRecognizer instance) {},
-        ),
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) {
+        if ((event.buttons & kPrimaryButton) == 0) {
+          return;
+        }
+        final position = event.position;
+        if (_hitItemAt(position) != null || _isInHeader(position)) {
+          return;
+        }
+        _marqueeScrollLock = true;
+        _onMarqueeStart(position);
+      },
+      onPointerMove: (event) {
+        if (!_marqueeActive) {
+          return;
+        }
+        _onMarqueeUpdate(event.position);
+      },
+      onPointerUp: (event) {
+        if (!_marqueeActive) {
+          return;
+        }
+        _onMarqueeEnd();
+        _marqueeScrollLock = false;
+        setState(() {});
+      },
+      onPointerCancel: (event) {
+        if (!_marqueeActive) {
+          return;
+        }
+        _onMarqueeEnd();
+        _marqueeScrollLock = false;
+        setState(() {});
       },
       child: Stack(
         key: _marqueeAreaKey,
@@ -3285,7 +3279,10 @@ class ServerTableCardState extends State<ServerTableCard> {
       // 落点按“移走后”的下标算：往下拖插到悬停卡片后面，
       // 往上拖插到悬停卡片前面（和 ReorderableListView 同口径）。
       _orderedServers.insert(dropIndex, server);
-      _sortedByLatency = false;
+      // karing-v2：九宫格手动拖动后顺序就是拖出来的，不再是按延迟排
+      // 的，排序图标恢复未激活、恢复原样的快照作废。
+      _latencySortMode = _LatencySortMode.none;
+      _originalOrder = [];
     });
     _saveServerOrder();
   }
@@ -3787,6 +3784,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       context: context,
       position: position,
       items: const [
+        PopupMenuItem(value: "start", child: Text("启动节点")),
         PopupMenuItem(value: "edit", child: Text("编辑节点")),
         PopupMenuItem(value: "copy", child: Text("复制节点")),
         PopupMenuItem(value: "latency", child: Text("测延迟")),
@@ -3798,6 +3796,11 @@ class ServerTableCardState extends State<ServerTableCard> {
       return;
     }
     switch (result) {
+      case "start":
+        // karing-v2：启动节点（aa 2026-12-07：右键菜单加启动节点），
+        // 和双击节点一样：设为当前节点并开代理。
+        widget.onSelectServer(server);
+        break;
       case "edit":
         await _editServer(server);
         break;
@@ -4874,24 +4877,27 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// karing-v2：延迟排序键——数字越小越靠前；测不通（-1）、空或
   /// 非数字一律给一个很大的键，排到最后面。
-  static int _latencySortKey(String latency) {
+  /// karing-v2：延迟排序键——测不通（-1/空）的两种排序都垫底；从高
+  /// 到低时把延迟取负，仍按从小到大排就得到从高到低。
+  static int _latencySortKey(String latency, {required bool ascending}) {
     final value = int.tryParse(latency);
     if (value == null || value < 0) {
       return 1 << 30;
     }
-    return value;
+    return ascending ? value : -value;
   }
 
-  /// karing-v2：按延迟从低到高排序（表头延迟列 + 九宫格自定义滑条旁
-  /// 的排序图标共用）：列表和九宫格都用 _orderedServers，排一次两边
-  /// 一起变；延迟相同按原来顺序（稳定排序）；排完把顺序写回分组保存，
-  /// 下次打开还是排好的顺序。
-  void _sortByLatency() {
+  /// karing-v2：按延迟排序（表头延迟列 + 九宫格自定义滑条旁的排序
+  /// 图标共用）：列表和九宫格都用 _orderedServers，排一次两边一起变；
+  /// 延迟相同按原来顺序（稳定排序）；排完把顺序写回分组保存，下次
+  /// 打开还是排好的顺序。
+  void _sortByLatency({required bool ascending}) {
     final indexed = _orderedServers.indexed.toList();
     indexed.sort((a, b) {
       final byLatency = _latencySortKey(
         a.$2.latency,
-      ).compareTo(_latencySortKey(b.$2.latency));
+        ascending: ascending,
+      ).compareTo(_latencySortKey(b.$2.latency, ascending: ascending));
       if (byLatency != 0) {
         return byLatency;
       }
@@ -4899,26 +4905,58 @@ class ServerTableCardState extends State<ServerTableCard> {
     });
     setState(() {
       _orderedServers = indexed.map((e) => e.$2).toList();
-      _sortedByLatency = true;
     });
     _saveServerOrder();
   }
 
+  /// karing-v2：延迟排序三档循环（aa 2026-12-07）：未排序 → 从低到高
+  /// → 从高到低 → 恢复原样，每点一下换一档。第一次点排序时先快照
+  /// 当前顺序，恢复原样就回到它。
+  void _cycleLatencySort() {
+    switch (_latencySortMode) {
+      case _LatencySortMode.none:
+        _originalOrder = List.of(_orderedServers);
+        _sortByLatency(ascending: true);
+        setState(() {
+          _latencySortMode = _LatencySortMode.ascending;
+        });
+        break;
+      case _LatencySortMode.ascending:
+        _sortByLatency(ascending: false);
+        setState(() {
+          _latencySortMode = _LatencySortMode.descending;
+        });
+        break;
+      case _LatencySortMode.descending:
+        setState(() {
+          _orderedServers = List.of(_originalOrder);
+          _latencySortMode = _LatencySortMode.none;
+        });
+        _saveServerOrder();
+        break;
+    }
+  }
+
   /// karing-v2：延迟排序按钮（表头延迟列 + 九宫格自定义滑条旁共用）：
-  /// 排序图标（上下箭头），点一下按延迟从低到高排；当前就是按延迟
-  /// 排的，图标变主题色。
+  /// 图标是上下箭头（aa 2026-12-07：改为上下箭头金黄色图标），金黄色；
+  /// 提示写的是下一点会做的事（三档循环：从低到高 → 从高到低 →
+  /// 恢复原样）。
   Widget _latencySortButton() {
+    final mode = _latencySortMode;
+    final tooltip = switch (mode) {
+      _LatencySortMode.ascending => "按延迟从高到低排序",
+      _LatencySortMode.descending => "恢复原样排序",
+      _LatencySortMode.none => "按延迟从低到高排序",
+    };
     return IconButton(
-      tooltip: "按延迟从低到高排序",
+      tooltip: tooltip,
       iconSize: 16,
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-      onPressed: _sortByLatency,
-      icon: Icon(
-        Icons.sort,
-        color: _sortedByLatency
-            ? ThemeDefine.accentColor(context)
-            : ThemeDefine.bodyTextColor(context),
+      onPressed: _cycleLatencySort,
+      icon: const Icon(
+        Icons.swap_vert,
+        color: Color(0xFFFFC107),
       ),
     );
   }
@@ -4949,8 +4987,8 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
           ),
-          // karing-v2：延迟列标题右旁边的排序图标，点一下按延迟从低
-          // 到高排（-1 垫底）；排过之后图标变主题色。
+          // karing-v2：延迟列标题右旁边的排序图标，三档循环（从低到高
+          // → 从高到低 → 恢复原样，-1 垫底）；排过之后图标变主题色。
           if (key == "latency") _latencySortButton(),
           if (!isLast) ...[
             MouseRegion(
@@ -5155,11 +5193,50 @@ class ServerTableCardState extends State<ServerTableCard> {
             hoverColor: ThemeDefine.webRowHover(context),
             onTap: () {
               // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
-              // 单击同时清掉 Ctrl+A 的多选（标准行为：单选回到只选这一行）。
+              // karing-v2：自由多选（aa 2026-12-07：怎么自由选择多个节点）：
+              // Ctrl+单击把这一行加进/移出多选（不清空已有选择），
+              // Shift+单击从上次点过的行到这一行整段选中，
+              // 普通单击只选这一行，同时清掉多选。
               _tableFocusNode.requestFocus();
+              final ctrl =
+                  HardwareKeyboard.instance.isControlPressed ||
+                  HardwareKeyboard.instance.isMetaPressed;
+              final shift = HardwareKeyboard.instance.isShiftPressed;
               setState(() {
-                _selectedTag = server.tag;
-                _multiSelectedTags.clear();
+                if (ctrl) {
+                  if (_multiSelectedTags.contains(server.tag)) {
+                    _multiSelectedTags.remove(server.tag);
+                  } else {
+                    _multiSelectedTags.add(server.tag);
+                  }
+                  _selectedTag = server.tag;
+                } else if (shift && _selectedTag.isNotEmpty) {
+                  final anchorIndex = _orderedServers.indexWhere(
+                    (e) => e.tag == _selectedTag,
+                  );
+                  final clickedIndex = _orderedServers.indexWhere(
+                    (e) => e.tag == server.tag,
+                  );
+                  if (anchorIndex >= 0 && clickedIndex >= 0) {
+                    final start = anchorIndex < clickedIndex
+                        ? anchorIndex
+                        : clickedIndex;
+                    final end = anchorIndex < clickedIndex
+                        ? clickedIndex
+                        : anchorIndex;
+                    for (var i = start; i <= end; i++) {
+                      _multiSelectedTags.add(_orderedServers[i].tag);
+                    }
+                  } else {
+                    _multiSelectedTags
+                      ..clear()
+                      ..add(server.tag);
+                  }
+                  _selectedTag = server.tag;
+                } else {
+                  _selectedTag = server.tag;
+                  _multiSelectedTags.clear();
+                }
               });
             },
             onDoubleTap: () => widget.onSelectServer(server),
@@ -5305,6 +5382,10 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     final rows = ReorderableListView.builder(
       scrollController: widget.scrollController,
+      // karing-v2：框选进行中锁住滚动，不然拖框选的同时列表跟着滚。
+      physics: _marqueeScrollLock
+          ? const NeverScrollableScrollPhysics()
+          : null,
       buildDefaultDragHandles: false,
       itemCount: _orderedServers.length,
       onReorderItem: (oldIndex, newIndex) {
@@ -5312,8 +5393,9 @@ class ServerTableCardState extends State<ServerTableCard> {
           final server = _orderedServers.removeAt(oldIndex);
           _orderedServers.insert(newIndex, server);
           // karing-v2：手动拖动后顺序就是拖出来的，不再是按延迟排的，
-          // 排序图标恢复未激活。
-          _sortedByLatency = false;
+          // 排序图标恢复未激活、恢复原样的快照作废。
+          _latencySortMode = _LatencySortMode.none;
+          _originalOrder = [];
         });
         // karing-v2：行拖完把新顺序写回当前分组的 servers 列表并保存。
         _saveServerOrder();
@@ -5360,11 +5442,21 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!narrowTable) {
       return table;
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SizedBox(
-        width: tableWidth,
-        child: table,
+    // karing-v2：窄屏时表格比窗口宽，底部加一条常显的横向滚动条
+    // （aa 2026-12-07：节点下方增加拖动条，方便查看右侧被截掉的列），
+    // 拖动条可以按住拖动横向滚动。
+    return Scrollbar(
+      controller: _tableHorizontalController,
+      thumbVisibility: true,
+      thickness: 10,
+      radius: const Radius.circular(5),
+      child: SingleChildScrollView(
+        controller: _tableHorizontalController,
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: tableWidth,
+          child: table,
+        ),
       ),
     );
   }
@@ -5470,8 +5562,8 @@ class ServerTableCardState extends State<ServerTableCard> {
               style: barTextStyle,
             ),
           ),
-          // karing-v2：自定义滑条右旁边的排序图标，点一下按延迟从低
-          // 到高排（-1 垫底）；排过之后图标变主题色。
+          // karing-v2：自定义滑条右旁边的排序图标，三档循环（从低到高
+          // → 从高到低 → 恢复原样，-1 垫底）；排过之后图标变主题色。
           const SizedBox(width: 4),
           _latencySortButton(),
         ],
@@ -5484,6 +5576,10 @@ class ServerTableCardState extends State<ServerTableCard> {
   Widget _buildGrid() {
     return GridView.builder(
       controller: widget.scrollController,
+      // karing-v2：框选进行中锁住滚动，不然拖框选的同时九宫格跟着滚。
+      physics: _marqueeScrollLock
+          ? const NeverScrollableScrollPhysics()
+          : null,
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: _gridCardWidth,
         mainAxisSpacing: 10,

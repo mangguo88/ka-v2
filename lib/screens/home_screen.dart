@@ -2587,7 +2587,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
             DropdownMenuItem(
               value: Mode.rule,
-              child: Text("规则模式"),
+              child: Text("规则"),
             ),
             DropdownMenuItem(
               value: Mode.direct,
@@ -2786,105 +2786,127 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         color: ThemeDefine.webToolbar(context),
         border: Border(top: BorderSide(color: ThemeDefine.webBorder(context))),
       ),
-      child: Row(
+      // karing-v2：状态栏分两行显示（aa 2026-12-07：一行太挤，节点名/
+      // 地址被截掉）。第一行：连接开关 + 本地端口；第二行：当前节点 +
+      // 延迟 + 测延迟按钮。节点/延迟都关时第二行不显示。
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Tooltip(
-            message: stateTooltip,
-            child: Semantics(
-              label: stateTooltip,
-              button: true,
-              enabled: !working,
-              toggled: _state == FlutterVpnServiceState.connected,
-              child: IconButton(
-                tooltip: stateTooltip,
-                focusNode: _focusNodeSwitch,
-                iconSize: 20,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                onPressed: working
-                    ? null
-                    : () async {
-                        _working = true;
-                        await onTapToggle("switch");
-                        _working = false;
-                        setState(() {});
-                      },
-                icon: working
-                    ? RepaintBoundary(
-                        child: Rotation(
-                          child: Icon(
-                            CupertinoIcons.checkmark_shield,
-                            color: Colors.red,
+          Row(
+            children: [
+              Tooltip(
+                message: stateTooltip,
+                child: Semantics(
+                  label: stateTooltip,
+                  button: true,
+                  enabled: !working,
+                  toggled: _state == FlutterVpnServiceState.connected,
+                  child: IconButton(
+                    tooltip: stateTooltip,
+                    focusNode: _focusNodeSwitch,
+                    iconSize: 20,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    onPressed: working
+                        ? null
+                        : () async {
+                            _working = true;
+                            await onTapToggle("switch");
+                            _working = false;
+                            setState(() {});
+                          },
+                    icon: working
+                        ? RepaintBoundary(
+                            child: Rotation(
+                              child: Icon(
+                                CupertinoIcons.checkmark_shield,
+                                color: Colors.red,
+                              ),
+                            ),
+                          )
+                        : Icon(
+                            _state == FlutterVpnServiceState.connected
+                                ? CupertinoIcons.checkmark_shield
+                                : CupertinoIcons.xmark_shield,
+                            color:
+                                _state == FlutterVpnServiceState.connected
+                                ? Colors.green
+                                : Colors.red,
                           ),
-                        ),
-                      )
-                    : Icon(
-                        _state == FlutterVpnServiceState.connected
-                            ? CupertinoIcons.checkmark_shield
-                            : CupertinoIcons.xmark_shield,
-                        color: _state == FlutterVpnServiceState.connected
-                            ? Colors.green
-                            : Colors.red,
-                      ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: ThemeDefine.scaledFontSize(13),
-              fontWeight: ThemeDefine.kFontWeightSecondary,
-              color: ThemeDefine.webDim(context),
-            ),
-          ),
-          // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
-          if (ui.showCurrentServer || ui.showLatency) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: InkWell(
-                onTap: () async {
-                  await onTapServerSelect();
-                },
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      if (ui.showCurrentServer)
-                        TextSpan(
-                          text: serverText,
-                          style: TextStyle(
-                            color: ThemeDefine.bodyTextColor(context),
-                          ),
-                        ),
-                      if (ui.showLatency && _currentServer.tag.isNotEmpty)
-                        TextSpan(
-                          text: " 延迟：$latencySuffix",
-                          style: TextStyle(color: latencyColor),
-                        ),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: ThemeDefine.scaledFontSize(13),
-                    fontWeight: ThemeDefine.kFontWeightBody,
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
+              Text(
+                "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: ThemeDefine.scaledFontSize(13),
+                  fontWeight: ThemeDefine.kFontWeightSecondary,
+                  color: ThemeDefine.webDim(context),
+                ),
+              ),
+            ],
+          ),
+          // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
+          if (ui.showCurrentServer || ui.showLatency) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () async {
+                      await onTapServerSelect();
+                    },
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          if (ui.showCurrentServer)
+                            TextSpan(
+                              text: serverText,
+                              style: TextStyle(
+                                color: ThemeDefine.bodyTextColor(context),
+                              ),
+                            ),
+                          if (ui.showLatency &&
+                              _currentServer.tag.isNotEmpty)
+                            TextSpan(
+                              text: " 延迟：$latencySuffix",
+                              style: TextStyle(color: latencyColor),
+                            ),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: ThemeDefine.scaledFontSize(13),
+                        fontWeight: ThemeDefine.kFontWeightBody,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Tooltip(
+                  message: "测当前节点延迟",
+                  child: IconButton(
+                    icon: const Icon(Icons.bolt, size: 16),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 28,
+                      minHeight: 28,
+                    ),
+                    onPressed: () =>
+                        _tableKey.currentState?.testCurrentServer(),
+                  ),
+                ),
+              ],
             ),
           ],
-          const SizedBox(width: 4),
-          Tooltip(
-            message: "测当前节点延迟",
-            child: IconButton(
-              icon: const Icon(Icons.bolt, size: 16),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-              onPressed: () => _tableKey.currentState?.testCurrentServer(),
-            ),
-          ),
         ],
       ),
     );
