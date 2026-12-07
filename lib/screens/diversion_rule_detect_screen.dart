@@ -369,7 +369,7 @@ class _DiversionRuleDetectScreenState
     setState(() {});
     String ip = "";
     var setting = SettingManager.getConfig();
-    if (!setting.novice && setting.dns.enableInboundDomainResolve) {
+    if (setting.dns.enableInboundDomainResolve) {
       final resultDns = await ClashApi.dnsQueryWithDefaultRouter(
         SettingManager.getConfig().proxy.controlPort,
         _encoded.value,

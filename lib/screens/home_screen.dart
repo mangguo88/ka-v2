@@ -63,7 +63,6 @@ import 'package:karing/screens/local_image_provider.dart';
 import 'package:karing/screens/my_profiles_screen.dart';
 import 'package:karing/screens/net_check_screen.dart';
 import 'package:karing/screens/net_connections_screen.dart';
-import 'package:karing/screens/novice_screen.dart';
 import 'package:karing/screens/perapp_android_screen.dart';
 import 'package:karing/screens/region_settings_screen.dart';
 import 'package:karing/screens/richtext_viewer.screen.dart';
@@ -533,14 +532,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       ),
     );
 
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: NoviceScreen.routeSettings(),
-        fullscreenDialog: true,
-        builder: (context) => const NoviceScreen(),
-      ),
-    );
 
     LocalStorage.write(userAgreementAgreedIdKey, "true");
     _agreementApproved = true;
@@ -1572,7 +1563,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     bool disableShowAlertDialog = false,
     String reason = "",
   }) async {
-    if (!SettingManager.getConfig().novice) {
       if (SettingManager.getConfig().chainProxy.isNotEmpty) {
         final tcontext = Translations.of(context);
         await DialogUtils.showAlertDialog(
@@ -1583,7 +1573,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           withVersion: true,
         );
       }
-    }
     if (_state != FlutterVpnServiceState.connected) {
       return null;
     }
@@ -1671,7 +1660,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     var setting = SettingManager.getConfig();
     await WebviewHelper.loadUrl(
       context,
-      !setting.novice ? setting.speedTest : SettingConfig.kSpeedTestList[0],
+      setting.speedTest,
       "HSS_speedTest",
       title: tcontext.SettingsScreen.speedTest,
     );
@@ -2047,7 +2036,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     String from, {
     bool disableShowAlertDialog = false,
   }) async {
-    if (!SettingManager.getConfig().novice) {
       if (SettingManager.getConfig().chainProxy.isNotEmpty) {
         final tcontext = Translations.of(context);
         await DialogUtils.showAlertDialog(
@@ -2058,7 +2046,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           withVersion: true,
         );
       }
-    }
     _currentServerForUrltest.clear();
     VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
     await ProxyCluster.stop();

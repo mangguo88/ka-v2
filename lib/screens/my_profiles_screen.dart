@@ -1265,8 +1265,7 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
           },
         ),
       ],
-      if ((item.groupid != ServerManager.getCustomTailscaleGroupId()) &&
-          !SettingManager.getConfig().novice) ...[
+      if (item.groupid != ServerManager.getCustomTailscaleGroupId()) ...[
         if (provider?.hideNodeDetails != true) ...[
           ListTile(
             title: Text(

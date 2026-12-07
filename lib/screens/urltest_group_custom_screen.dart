@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
 import 'package:karing/app/utils/proxy_conf_utils.dart';
 import 'package:karing/i18n/strings.g.dart';
 import 'package:karing/screens/dialog_utils.dart';
@@ -158,7 +157,7 @@ class _UrlTestGroupCustomScreenState
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: leftWidth),
                     child: Text(
-                      SettingManager.getConfig().novice || preProxy.isEmpty
+                      preProxy.isEmpty
                           ? current
                           : "$current >-> $preProxy",
                       style: TextStyle(
@@ -175,7 +174,7 @@ class _UrlTestGroupCustomScreenState
                       mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        if (!SettingManager.getConfig().novice) ...[
+                        ...[
                           InkWell(
                             onTap: () async {
                               onTapModifyPreGroup(current, preProxy);

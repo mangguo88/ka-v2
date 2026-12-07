@@ -963,7 +963,6 @@ class VPNService {
     String? clientSubnet =
         await GeoipSubnetUtils.subnet(setting.regionCode.toLowerCase());
     if ((exportType == SingboxExportType.karing) &&
-        !setting.novice &&
         setting.originSBProfile.isNotEmpty) {
       try {
         var file = File(setting.originSBProfile);
@@ -1056,7 +1055,7 @@ class VPNService {
     config.experimental = SingboxConfigBuilder.experimental(
         externalControllerHost, pprofHost, secret, cacheDBFileName);
     config.log = SingboxConfigBuilder.log(serviceLogFileName);
-    if (!setting.novice && setting.ntp.enable) {
+    if (setting.ntp.enable) {
       config.ntp = SingboxConfigBuilder.ntp();
     }
 

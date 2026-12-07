@@ -1958,7 +1958,6 @@ class SettingConfig {
 
   String languageTag = "";
   String regionCode = "";
-  bool novice = false;
 
   SettingConfigItemDev dev = SettingConfigItemDev();
   SettingConfigItemUI ui = SettingConfigItemUI();
@@ -2040,7 +2039,6 @@ class SettingConfig {
   Map<String, dynamic> toJson() => {
     'language_tag': languageTag,
     'region_code': regionCode,
-    'novice': novice,
     'ui': ui,
     'dev': dev,
     'ui_screen': uiScreen,
@@ -2099,7 +2097,6 @@ class SettingConfig {
 
     languageTag = map["language_tag"] ?? "";
     regionCode = map["region_code"] ?? "";
-    novice = map["novice"] ?? false;
 
     ui = SettingConfigItemUI.fromJsonStatic(map["ui"]);
     dev = SettingConfigItemDev.fromJsonStatic(map["dev"]);

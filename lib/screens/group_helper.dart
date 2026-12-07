@@ -335,7 +335,7 @@ class GroupHelper {
             },
           ),
         ),
-        if (!settingConfig.novice) ...[
+        ...[
           GroupItemOptions(
             textFormFieldOptions: GroupItemTextFieldOptions(
               name: "IPv4",
@@ -392,7 +392,7 @@ class GroupHelper {
             ),
           ),
         ],
-        if (!settingConfig.novice) ...[
+        ...[
           GroupItemOptions(
             timerIntervalPickerOptions: GroupItemTimerIntervalPickerOptions(
               name: "UDP ${tcontext.meta.timeout}",
@@ -457,7 +457,7 @@ class GroupHelper {
             ),
           ),
         ],
-        if (!settingConfig.novice && Platform.isWindows) ...[
+        if (Platform.isWindows) ...[
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.tunAutoRoute,
@@ -471,7 +471,7 @@ class GroupHelper {
             ),
           ),
         ],
-        if (!settingConfig.novice && Platform.isLinux) ...[
+        if (Platform.isLinux) ...[
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.tunAutoRedirect,
@@ -485,7 +485,7 @@ class GroupHelper {
             ),
           ),
         ],
-        if (!settingConfig.novice) ...[
+        ...[
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.tunStrictRoute,
@@ -514,7 +514,7 @@ class GroupHelper {
           ),
         ],
 
-        if (!settingConfig.novice && (Platform.isIOS || Platform.isMacOS)) ...[
+        if ((Platform.isIOS || Platform.isMacOS)) ...[
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.tunDefaultRoute,
@@ -606,7 +606,7 @@ class GroupHelper {
             ),
           ),
         ],
-        if (!settingConfig.novice && Platform.isAndroid) ...[
+        if (Platform.isAndroid) ...[
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.overrideAndroidVPN,
@@ -660,7 +660,7 @@ class GroupHelper {
             ),
           ),
         ],
-        if (!settingConfig.novice && PlatformUtils.isMobile()) ...[
+        if (PlatformUtils.isMobile()) ...[
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.tunAppendHttpProxy,
@@ -1651,7 +1651,7 @@ class GroupHelper {
         ),
       ];
       List<GroupItemOptions> options2 = [
-        if (!settingConfig.novice) ...[
+        ...[
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: tcontext.SettingsScreen.dnsTestDomain,
@@ -1724,7 +1724,7 @@ class GroupHelper {
         ),
       ];
       List<GroupItemOptions> options4 = [
-        if (!settingConfig.novice) ...[
+        ...[
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.dnsEnableRule,
@@ -1758,7 +1758,7 @@ class GroupHelper {
             selected: settingConfig.dns.proxyResolveMode.name,
             textWidthPercent: 0.4,
             tupleStrings: tupleStrings,
-            onPicker: !settingConfig.tun.hijackDns && !settingConfig.novice
+            onPicker: !settingConfig.tun.hijackDns
                 ? null
                 : (String? selected) async {
                     if (selected == null ||
@@ -1798,13 +1798,6 @@ class GroupHelper {
         ),
       ];
 
-      if (settingConfig.novice) {
-        return [
-          GroupItem(options: options2),
-          GroupItem(options: options4),
-          GroupItem(options: options5),
-        ];
-      }
       return [
         GroupItem(options: options0),
         GroupItem(options: options1),
@@ -1946,7 +1939,6 @@ class GroupHelper {
 
   static Future<void> showDeversion(BuildContext context) async {
     final tcontext = Translations.of(context);
-    var settingConfig = SettingManager.getConfig();
     Future<List<GroupItem>> getOptions(
       BuildContext context,
       SetStateCallback? setstate,
@@ -1988,7 +1980,7 @@ class GroupHelper {
       ];
 
       List<GroupItemOptions> options2 = [
-        if (!settingConfig.novice) ...[
+        ...[
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: tcontext.SettingsScreen.chainProxy,
@@ -3582,7 +3574,7 @@ class GroupHelper {
             },
           ),
         ),
-        if (!settingConfig.novice) ...[
+        ...[
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: tcontext.SettingsScreen.dnsTypeOutbound,
@@ -3605,7 +3597,7 @@ class GroupHelper {
             tips: tcontext.SettingsScreen.dnsTypeDirectTips,
             text: direct.length == 1 ? direct[0] : "${direct[0]}...",
             textWidthPercent: 0.5,
-            onPush: !settingConfig.tun.hijackDns && !settingConfig.novice
+            onPush: !settingConfig.tun.hijackDns
                 ? null
                 : () async {
                     onTapByType(
@@ -3622,7 +3614,7 @@ class GroupHelper {
             tips: tcontext.SettingsScreen.dnsTypeProxyTips,
             text: proxy.length == 1 ? proxy[0] : "${proxy[0]}...",
             textWidthPercent: 0.5,
-            onPush: !settingConfig.tun.hijackDns && !settingConfig.novice
+            onPush: !settingConfig.tun.hijackDns
                 ? null
                 : () async {
                     onTapByType(

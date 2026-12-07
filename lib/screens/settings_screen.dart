@@ -308,24 +308,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       }
     }
     List<GroupItem> groupOptions = [];
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            switchOptions: GroupItemSwitchOptions(
-              name: tcontext.meta.novice,
-              switchValue: settingConfig.novice,
-              onSwitch: (bool value) async {
-                settingConfig.novice = value;
-                SettingManager.setDirty(true);
-                setState(() {});
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-
     if (provider != null) {
       groupOptions.add(
         GroupItem(
@@ -484,7 +466,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       ),
     );
 
-    if (!settingConfig.novice) {
       groupOptions.add(
         GroupItem(
           options: [
@@ -507,9 +488,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   var setting = SettingManager.getConfig();
                   await WebviewHelper.loadUrl(
                     context,
-                    !setting.novice
-                        ? setting.speedTest
-                        : SettingConfig.kSpeedTestList[0],
+                    setting.speedTest,
                     "SSS_speedTest",
                     title: tcontext.SettingsScreen.speedTest,
                   );
@@ -665,7 +644,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ],
         ),
       );
-    }
 
     groupOptions.add(
       GroupItem(
@@ -752,7 +730,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          if (!settingConfig.novice) ...[
+          ...[
             GroupItemOptions(
               pushOptions: GroupItemPushOptions(
                 name: "NTP",
@@ -807,7 +785,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          if (!settingConfig.novice) ...[
+          ...[
             GroupItemOptions(
               pushOptions: GroupItemPushOptions(
                 name: tcontext.meta.tls,
@@ -841,7 +819,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          if (!settingConfig.novice) ...[
+          ...[
             GroupItemOptions(
               pushOptions: GroupItemPushOptions(
                 name: tcontext.meta.port,

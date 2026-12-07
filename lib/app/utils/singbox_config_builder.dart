@@ -869,7 +869,7 @@ class SingboxConfigBuilder {
   static String logLevel() {
     if (const bool.fromEnvironment("dart.vm.product")) {
       var setting = SettingManager.getConfig();
-      if (!setting.novice && setting.dev.enableDebugLog) {
+      if (setting.dev.enableDebugLog) {
         return "trace";
       }
       return "error";
@@ -900,7 +900,7 @@ class SingboxConfigBuilder {
   static SingboxNTPOptions ntp() {
     var setting = SettingManager.getConfig();
     return SingboxNTPOptions(
-        enabled: !setting.novice ? setting.ntp.enable : false,
+        enabled: setting.ntp.enable,
         server: setting.ntp.server,
         server_port: setting.ntp.port,
         // karing-v2：同步间隔走设置（默认 12h），原来写死 "12h"。
@@ -950,7 +950,7 @@ class SingboxConfigBuilder {
 
     String? clientSubnet;
     if (exportType != SingboxExportType.singbox) {
-      if (!setting.novice && setting.dns.enableClientSubnet) {
+      if (setting.dns.enableClientSubnet) {
         clientSubnet = setting.dns.clientSubnet;
         if (clientSubnet.isEmpty) {
           clientSubnet = subnet;
@@ -993,7 +993,6 @@ class SingboxConfigBuilder {
     // client_subnet（真实子网）改写到 dns 顶层；1.14 不再接受写在各服务器上。
     dns.client_subnet = clientSubnet;
     dns.cache_capacity = 1024;
-    if (!setting.novice) {
       // sing-box 1.14：DNS 服务器不写 detour 就是默认直连拨号；显式写
       // detour: direct_out 会触发 "detour to an empty direct outbound
       // makes no sense"、服务启动即 FATAL（官方 1.14.0 二进制实测复现，
@@ -1003,7 +1002,6 @@ class SingboxConfigBuilder {
         kDnsTagOutbound,
         domainResolver: kDnsTagResolver,
       ));
-    }
     dns.servers.addAll(addServers(
       direct,
       kDnsTagDirect,
@@ -1067,18 +1065,15 @@ class SingboxConfigBuilder {
       // 入站 sniff 已改走 route 里的 sniff 规则动作（1.13 起入站字段已删）。
       tun.udp_timeout = interval; //todo 限制超时时间,改善大量空udp连接导致内存爆掉,尚未彻底解决泄露的问题
 
-      if (!setting.novice &&
-          (setting.tun.stack == SingboxInboundTunOptions.tunModeMixed ||
+      if ((setting.tun.stack == SingboxInboundTunOptions.tunModeMixed ||
               setting.tun.stack == SingboxInboundTunOptions.tunModeSystem ||
               setting.tun.stack == SingboxInboundTunOptions.tunModeGvisor)) {
         tun.stack = setting.tun.stack;
       } else {
         tun.stack = SingboxInboundTunOptions.tunModeGvisor;
       }
-      if (!setting.novice) {
         tun.auto_route = Platform.isWindows ? setting.tun.autoRoute : true;
         tun.strict_route = setting.tun.strictRoute;
-      }
 
       tun.address = ["${SingboxInboundTunOptions.i4Address}/30"];
       if (setting.ipStrategy.index >= IPStrategy.preferIPv4.index) {
@@ -1099,7 +1094,7 @@ class SingboxConfigBuilder {
         }
       }
 
-      if (!setting.novice && PlatformUtils.isMobile()) {
+      if (PlatformUtils.isMobile()) {
         if (setting.tun.appendHttpProxy || setting.tun.allowBypass) {
           tun.platform = SingboxInboundTunPlatformOptions();
           if (setting.tun.appendHttpProxy) {
@@ -1211,9 +1206,7 @@ class SingboxConfigBuilder {
     SingboxOutboundUrltest urltest = SingboxOutboundUrltest();
     urltest.type = kOutboundTypeUrltest;
     urltest.tag = kOutboundTagUrltest;
-    urltest.url = !setting.novice
-        ? setting.urlTest
-        : SettingConfig.kUrlTestList[0]; //= "https://checkip.amazonaws.com";
+    urltest.url = setting.urlTest; //= "https://checkip.amazonaws.com";
     urltest.method = null;
     urltest.interval = interval;
     urltest.idle_timeout = urltest.interval;
@@ -1270,7 +1263,6 @@ class SingboxConfigBuilder {
       urltest.outbounds.addAll(value);
       newoutbounds.add(urltest.toJson());
     });*/
-    if (!setting.novice) {
       if (frontProxy.isNotEmpty) {
         Set<String> outboundDetours = {};
         Set<String> chainTags = {};
@@ -1312,9 +1304,7 @@ class SingboxConfigBuilder {
           }
         }
       }
-    }
     if ((exportType != SingboxExportType.singbox) &&
-        !setting.novice &&
         (setting.tls.enableInsecure ||
             setting.tls.enableFragment ||
             setting.tls.enableMixedCaseSNI ||
@@ -1392,7 +1382,7 @@ class SingboxConfigBuilder {
         }
       }
     }
-    if (!setting.novice && setting.mux.enable) {
+    if (setting.mux.enable) {
       for (var outbound in outbounds) {
         var type = outbound["type"];
         if (setting.mux.outboundTypes.contains(type)) {
@@ -1480,7 +1470,7 @@ class SingboxConfigBuilder {
 
     // 旧 dns.static_ips 在 sing-box 1.14 是 unknown field（FATAL），
     // 改成 hosts 型 DNS 服务器 + 置顶 DNS 规则，等价于原来的静态映射。
-    if (!setting.novice && (exportType != SingboxExportType.singbox)) {
+    if ((exportType != SingboxExportType.singbox)) {
       final staticIps = <String, List<String>>{};
       if (staticIPs != null) {
         staticIps.addAll(staticIPs);
@@ -1534,7 +1524,7 @@ class SingboxConfigBuilder {
     if (dnsOutbounds.isNotEmpty) {
       dnsOptions.rules.add({
         "domain": dnsOutbounds.toList(),
-        "server": !setting.novice ? kDnsTagOutbound : kDnsTagDirect,
+        "server": kDnsTagOutbound,
         "name": "outbound[dns]",
         //"rewrite_ttl": 20,
       });
@@ -1551,14 +1541,14 @@ class SingboxConfigBuilder {
         allInboundTags.add(e["tag"] as String);
       }
     }
-    if ((setting.novice || setting.sniff.enable) &&
+    if (setting.sniff.enable &&
         allInboundTags.isNotEmpty) {
       route.rules.add({
         "inbound": allInboundTags,
         "action": "sniff",
       });
     }
-    if (!proxyAll && !setting.novice && setting.dns.enableInboundDomainResolve) {
+    if (!proxyAll && setting.dns.enableInboundDomainResolve) {
       final resolveInbounds = [
         kInboundTagMixedRule,
         kInboundTagSocks,
@@ -1767,7 +1757,7 @@ class SingboxConfigBuilder {
             });
 
             String dnsRule = getDnsOutboundFromOutbound(ruleTag, enableFakeIp);
-            if (!setting.novice && setting.dns.enableRule) {
+            if (setting.dns.enableRule) {
               String fakeip = dnsRule == kDnsTagFakeIp ? "-fakeip" : "";
               _addDiversionDnsRule(dnsOptions, {
                 "rule_set": [getGeoSiteTag(rg.name)],
@@ -1816,7 +1806,7 @@ class SingboxConfigBuilder {
             });
 
             String dnsRule = getDnsOutboundFromOutbound(ruleTag, enableFakeIp);
-            if (!setting.novice && setting.dns.enableRule) {
+            if (setting.dns.enableRule) {
               String fakeip = dnsRule == kDnsTagFakeIp ? "-fakeip" : "";
               _addDiversionDnsRule(dnsOptions, {
                 "rule_set": [getAclTag(rg.name)],
@@ -2058,7 +2048,7 @@ class SingboxConfigBuilder {
               if (ruleDNSList.isNotEmpty) {
                 String dnsRule =
                     getDnsOutboundFromOutbound(ruleTag, enableFakeIp);
-                if (!setting.novice && setting.dns.enableRule) {
+                if (setting.dns.enableRule) {
                   String fakeip = dnsRule == kDnsTagFakeIp ? "-fakeip" : "";
                   _addDiversionDnsRule(dnsOptions, {
                     "rules": ruleDNSList,
@@ -2248,7 +2238,6 @@ class SingboxConfigBuilder {
     }
 
     dnsOptions.final_ = getDnsOutboundFinalFromOutbound(route.final_);
-    if (!setting.novice) {
       if (setting.dns.ttl.inSeconds > 0) {
         var ttl = setting.dns.ttl;
         if (ttl.inDays > 365) {
@@ -2269,7 +2258,6 @@ class SingboxConfigBuilder {
           }
         }
       }
-    }
 
     // sing-box 1.14 的 DNS/路由规则不接受 name 字段（unknown field 会 FATAL），
     // 导出时一律去掉（name 只在 Karing 内部展示用，不进核心配置）。

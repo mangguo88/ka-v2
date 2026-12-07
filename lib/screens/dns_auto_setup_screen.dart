@@ -203,7 +203,7 @@ class _DnsAutoSetupScreenState extends LasyRenderingState<DnsAutoSetupScreen> {
           bool enableProxyResolveByProxy =
               settingConfig.dns.proxyResolveMode ==
               SettingConfigItemDNSProxyResolveMode.proxy;
-          if (!settingConfig.novice && enableProxyResolveByProxy) {
+          if (enableProxyResolveByProxy) {
             settingConfig.dns.setProxyDns(
               getNonResolverDNS(byCurrent, false, tun),
             );

@@ -265,7 +265,7 @@ class DiversionRulesScreenState
             GroupItemOptions(
               pushOptions: GroupItemPushOptions(
                 name: getDiversionShortName(item.name),
-                icon: !settingConfig.novice && selected.item3.isNotEmpty
+                icon: selected.item3.isNotEmpty
                     ? Icons.dns_outlined
                     : null,
                 text: text,
@@ -407,8 +407,7 @@ class DiversionRulesScreenState
     bool deleteIfSelectNone = false,
     bool invalid = false,
   }) async {
-    if (!SettingManager.getConfig().novice &&
-        selected.groupid.isNotEmpty &&
+    if (selected.groupid.isNotEmpty &&
         selected.groupid != ServerManager.getBlock().groupid &&
         group.groupid != ServerManager.getFinalGroupId()) {
       final tcontext = Translations.of(context);

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:karing/app/local_services/vpn_service.dart';
@@ -2485,6 +2486,146 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
 ///   每行延迟旁的单测按钮接 testOutboundLatencyForServer，
 ///   延迟 -1 仍按失败标红，不编造延迟值。
 /// - 不画任何教学提示横条；主题选择不在这里，在设置页。
+/// karing-v2：框选手势识别器——只在空白处按下才认领（立即认领，
+/// 滚动抢不过它，所以框选时列表不会跟着滚）；在节点上按下直接退出，
+/// 不跟踪，让行/卡片自己的手势（单击、双击、长按拖动、滚动）接手。
+class _MarqueeRecognizer extends OneSequenceGestureRecognizer {
+  _MarqueeRecognizer({
+    required this.isBlank,
+    required this.onStart,
+    required this.onUpdate,
+    required this.onEnd,
+  });
+
+  final bool Function(Offset position) isBlank;
+  final ValueChanged<Offset> onStart;
+  final ValueChanged<Offset> onUpdate;
+  final VoidCallback onEnd;
+
+  @override
+  void addPointer(PointerDownEvent event) {
+    if ((event.buttons & kPrimaryButton) == 0) {
+      return;
+    }
+    if (!isBlank(event.position)) {
+      return;
+    }
+    startTrackingPointer(event.pointer);
+    resolve(GestureDisposition.accepted);
+    onStart(event.position);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      onUpdate(event.position);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      onEnd();
+      stopTrackingPointer(event.pointer);
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+
+  @override
+  String get debugDescription => 'marquee';
+}
+
+/// karing-v2：九宫格长按拖动排序的手势识别器——按住 400ms 后拖动
+/// 才开始拖（和立即拖动的滚动、快速点选区分开）；按住不动松开则
+/// 当作长按（打开右键菜单），不排序。400ms 比 InkWell 长按的
+/// 500ms 早一点，避免两个长按识别器同时触发抢输赢。
+class _GridDragRecognizer extends OneSequenceGestureRecognizer {
+  _GridDragRecognizer();
+
+  ProxyConfig? dragServer;
+  void Function(ProxyConfig server, Offset position)? onDragStart;
+  ValueChanged<Offset>? onDragUpdate;
+  VoidCallback? onDragEnd;
+  VoidCallback? onDragCancel;
+  void Function(Offset position)? onLongPress;
+
+  Timer? _timer;
+  Offset? _downPosition;
+  bool _dragging = false;
+  bool _moved = false;
+
+  @override
+  void addPointer(PointerDownEvent event) {
+    if ((event.buttons & kPrimaryButton) == 0 || dragServer == null) {
+      return;
+    }
+    _downPosition = event.position;
+    _dragging = false;
+    _moved = false;
+    startTrackingPointer(event.pointer);
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 400), () {
+      if (_downPosition == null || dragServer == null) {
+        return;
+      }
+      resolve(GestureDisposition.accepted);
+      _dragging = true;
+      onDragStart?.call(dragServer!, _downPosition!);
+    });
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerMoveEvent) {
+      if (!_dragging) {
+        if (_downPosition != null &&
+            (event.position - _downPosition!).distance > kTouchSlop) {
+          // 没按住就拖：拒绝，让滚动接手。
+          _timer?.cancel();
+          resolve(GestureDisposition.rejected);
+          stopTrackingPointer(event.pointer);
+        }
+        return;
+      }
+      if (_downPosition != null &&
+          (event.position - _downPosition!).distance > kTouchSlop) {
+        _moved = true;
+      }
+      onDragUpdate?.call(event.position);
+    } else if (event is PointerUpEvent) {
+      _timer?.cancel();
+      if (_dragging) {
+        if (_moved) {
+          onDragEnd?.call();
+        } else {
+          onDragCancel?.call();
+          onLongPress?.call(event.position);
+        }
+      } else {
+        resolve(GestureDisposition.rejected);
+      }
+      stopTrackingPointer(event.pointer);
+    } else if (event is PointerCancelEvent) {
+      _timer?.cancel();
+      if (_dragging) {
+        onDragCancel?.call();
+      } else {
+        resolve(GestureDisposition.rejected);
+      }
+      stopTrackingPointer(event.pointer);
+    }
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  String get debugDescription => 'grid drag';
+}
+
 class ServerTableCard extends StatefulWidget {
   const ServerTableCard({
     super.key,
@@ -2574,6 +2715,26 @@ class ServerTableCardState extends State<ServerTableCard> {
   bool _sortedByLatency = false;
   String _testingTag = "";
   String _selectedTag = "";
+  // karing-v2：Ctrl+A 多选——当前页显示的节点 tag 集合（当前分组、
+  // 当前视图里显示的全部节点；列表和九宫格共用同一份 _orderedServers，
+  // 所以两个视图行为一致）。和 _selectedTag（单击高亮的单行，供
+  // Ctrl+C 用）分开记：当前节点是实心主题色底，多选节点是浅色主题色底，
+  // 两者视觉不冲突；单击单行会清掉多选（标准行为）。
+  final Set<String> _multiSelectedTags = {};
+  // karing-v2：框选/九宫格拖动共用——行/卡片的 GlobalKey（按 tag 索引），
+  // 供框选命中测试和九宫格拖动落点判断用；只建可见项的 key。
+  final Map<String, GlobalKey> _itemKeys = {};
+  // karing-v2：框选状态（矩形是 Stack 局部坐标）。
+  final GlobalKey _marqueeAreaKey = GlobalKey();
+  bool _marqueeActive = false;
+  Offset _marqueeStart = Offset.zero;
+  Offset _marqueeCurrent = Offset.zero;
+  // karing-v2：九宫格长按拖动排序状态（_gridDropIndex 是悬停卡片
+  // 在 _orderedServers 里的下标，-1 表示没悬停在卡片上）。
+  String _gridDragTag = "";
+  int _gridDropIndex = -1;
+  OverlayEntry? _gridDragOverlay;
+  Offset _gridDragPointer = Offset.zero;
   Offset _secondaryTapPosition = Offset.zero;
   // karing-v2：右键点下的那一行的全局矩形（编辑框贴着它弹）。
   Rect _rowRect = Rect.zero;
@@ -2668,6 +2829,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   void dispose() {
     ServerManager.removeListener(hashCode);
     _tableFocusNode.dispose();
+    _hideGridDragOverlay();
     super.dispose();
   }
 
@@ -2704,6 +2866,10 @@ class ServerTableCardState extends State<ServerTableCard> {
           .map((s) => byTag[s.tag]!),
       ...widget.servers.where((s) => !oldTags.contains(s.tag)),
     ];
+    // karing-v2：多选集合跟着剪枝——切分组/删节点后不在当前页的
+    // tag 自动掉出多选，不留僵尸选中；行/卡片的 key 也一起剪掉。
+    _multiSelectedTags.retainAll(newTags);
+    _itemKeys.removeWhere((tag, _) => !newTags.contains(tag));
   }
 
   void _saveWidths() {
@@ -2859,13 +3025,310 @@ class ServerTableCardState extends State<ServerTableCard> {
     // err 为 null 时测试已排队，onEventTestLatency 回调会把测试状态翻回来。
   }
 
-  /// Ctrl+C：复制当前选中节点的分享链接（复用 _copyServer）。
+  /// karing-v2：Ctrl+A 全选当前页节点——当前显示的全部节点
+  /// （_orderedServers：当前分组；选“所有”时是全部分组的合并列表；
+  /// 按延迟排过序时按排过的顺序）。列表和九宫格共用同一份
+  /// _orderedServers，所以两个视图行为一致；当前没有搜索/过滤，
+  /// 全选范围就是当前显示的全部节点。
+  void _selectAll() {
+    if (_orderedServers.isEmpty) {
+      return;
+    }
+    setState(() {
+      _multiSelectedTags
+        ..clear()
+        ..addAll(_orderedServers.map((e) => e.tag));
+    });
+  }
+
+  GlobalKey _itemKeyFor(String tag) =>
+      _itemKeys.putIfAbsent(tag, () => GlobalKey());
+
+  Rect? _itemRect(String tag) {
+    final box =
+        _itemKeys[tag]?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      return null;
+    }
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// 命中测试：全局坐标落在某个行/卡片上就返回它的 tag，否则返回 null
+  /// （空白处）。只查已挂载的可见项。
+  String? _hitItemAt(Offset globalPosition) {
+    for (final server in _orderedServers) {
+      final rect = _itemRect(server.tag);
+      if (rect != null && rect.contains(globalPosition)) {
+        return server.tag;
+      }
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------------
+  // karing-v2：框选——空白处按住左键拖动，画橡皮筋矩形，框住多少选
+  // 多少，松开确认。手势区分：空白处按下 → 框选；节点上按下 →
+  // 行/卡片自己的手势（单击选中、双击设为当前、长按拖动排序、滚动）。
+  // ------------------------------------------------------------------
+
+  Offset _marqueeToLocal(Offset globalPosition) {
+    final box =
+        _marqueeAreaKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      return globalPosition;
+    }
+    return box.globalToLocal(globalPosition);
+  }
+
+  Rect? get _marqueeRect {
+    if (!_marqueeActive) {
+      return null;
+    }
+    return Rect.fromPoints(_marqueeStart, _marqueeCurrent);
+  }
+
+  void _onMarqueeStart(Offset globalPosition) {
+    _marqueeStart = _marqueeToLocal(globalPosition);
+    _marqueeCurrent = _marqueeStart;
+    _marqueeActive = true;
+    // 空白处点一下就清多选（标准行为：点空白处取消选中）；
+    // 抢表格焦点，框完直接 Ctrl+C 能复制。
+    _tableFocusNode.requestFocus();
+    _multiSelectedTags.clear();
+    setState(() {});
+  }
+
+  void _onMarqueeUpdate(Offset globalPosition) {
+    _marqueeCurrent = _marqueeToLocal(globalPosition);
+    _updateMarqueeSelection();
+    setState(() {});
+  }
+
+  void _onMarqueeEnd() {
+    _marqueeActive = false;
+    setState(() {});
+  }
+
+  /// 框选实时计算：框和行/卡片有一点重叠就算选中（标准框选行为）。
+  void _updateMarqueeSelection() {
+    final areaBox =
+        _marqueeAreaKey.currentContext?.findRenderObject() as RenderBox?;
+    if (areaBox == null || !areaBox.hasSize) {
+      return;
+    }
+    final origin = areaBox.localToGlobal(Offset.zero);
+    final globalRect =
+        Rect.fromPoints(_marqueeStart, _marqueeCurrent).shift(origin);
+    final selected = <String>{};
+    for (final server in _orderedServers) {
+      final rect = _itemRect(server.tag);
+      if (rect != null && globalRect.overlaps(rect)) {
+        selected.add(server.tag);
+      }
+    }
+    _multiSelectedTags
+      ..clear()
+      ..addAll(selected);
+  }
+
+  /// karing-v2：框选层——RawGestureDetector + 自定义识别器包住
+  /// 节点区；Stack 上盖一层选框（IgnorePointer，不挡点击）。
+  Widget _marqueeArea(Widget child) {
+    final accent = ThemeDefine.accentColor(context);
+    final rect = _marqueeRect;
+    return RawGestureDetector(
+      gestures: <Type, GestureRecognizerFactory>{
+        _MarqueeRecognizer: GestureRecognizerFactoryWithHandlers<
+            _MarqueeRecognizer>(
+          () => _MarqueeRecognizer(
+            isBlank: (position) => _hitItemAt(position) == null,
+            onStart: _onMarqueeStart,
+            onUpdate: _onMarqueeUpdate,
+            onEnd: _onMarqueeEnd,
+          ),
+          (_MarqueeRecognizer instance) {},
+        ),
+      },
+      child: Stack(
+        key: _marqueeAreaKey,
+        children: [
+          child,
+          if (rect != null)
+            Positioned.fromRect(
+              rect: rect,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.12),
+                    border: Border.all(color: accent),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // karing-v2：九宫格长按拖动排序——卡片上按住 400ms 后拖动，被拖的
+  // 卡片跟鼠标走（悬浮层），悬停的卡片描粗边框当落点指示；松开换位
+  // 写回分组保存。按住不动松开是长按（打开右键菜单），不是排序。
+  // ------------------------------------------------------------------
+
+  void _onGridDragStart(ProxyConfig server, Offset globalPosition) {
+    _gridDragTag = server.tag;
+    _gridDragPointer = globalPosition;
+    _gridDropIndex =
+        _orderedServers.indexWhere((e) => e.tag == server.tag);
+    _showGridDragOverlay(server);
+    setState(() {});
+  }
+
+  void _onGridDragUpdate(Offset globalPosition) {
+    _gridDragPointer = globalPosition;
+    final hoverTag = _hitItemAt(globalPosition);
+    final hoverIndex = hoverTag == null
+        ? -1
+        : _orderedServers.indexWhere((e) => e.tag == hoverTag);
+    if (hoverIndex != _gridDropIndex) {
+      _gridDropIndex = hoverIndex;
+      setState(() {});
+    }
+    _gridDragOverlay?.markNeedsBuild();
+  }
+
+  void _onGridDragEnd() {
+    final dragIndex =
+        _orderedServers.indexWhere((e) => e.tag == _gridDragTag);
+    final dropIndex = _gridDropIndex;
+    _hideGridDragOverlay();
+    _gridDragTag = "";
+    _gridDropIndex = -1;
+    if (dragIndex < 0 || dropIndex < 0 || dropIndex == dragIndex) {
+      setState(() {});
+      return;
+    }
+    setState(() {
+      final server = _orderedServers.removeAt(dragIndex);
+      // 落点按“移走后”的下标算：往下拖插到悬停卡片后面，
+      // 往上拖插到悬停卡片前面（和 ReorderableListView 同口径）。
+      _orderedServers.insert(dropIndex, server);
+      _sortedByLatency = false;
+    });
+    _saveServerOrder();
+  }
+
+  void _onGridDragCancel() {
+    _hideGridDragOverlay();
+    _gridDragTag = "";
+    _gridDropIndex = -1;
+    setState(() {});
+  }
+
+  void _showGridDragOverlay(ProxyConfig server) {
+    _hideGridDragOverlay();
+    _gridDragOverlay = OverlayEntry(
+      builder: (overlayContext) {
+        final accent = ThemeDefine.accentColor(overlayContext);
+        return Positioned(
+          left: _gridDragPointer.dx - _gridCardWidth / 2,
+          top: _gridDragPointer.dy - 46,
+          width: _gridCardWidth,
+          child: IgnorePointer(
+            child: Material(
+              elevation: 8,
+              color: accent,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 9,
+                ),
+                child: Row(
+                  children: [
+                    ServerFlag(
+                      tag: server.tag,
+                      server: server.server,
+                      outletRegion: server.outletregion,
+                      height: _gridFlagHeight,
+                      fallbackColor:
+                          ThemeDefine.selectedTextColor(overlayContext),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        server.tag,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: ThemeDefine.scaledFontSize(13),
+                          fontWeight: ThemeDefine.kFontWeightBody,
+                          color: ThemeDefine.selectedTextColor(overlayContext),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    Overlay.of(context).insert(_gridDragOverlay!);
+  }
+
+  void _hideGridDragOverlay() {
+    _gridDragOverlay?.remove();
+    _gridDragOverlay = null;
+  }
+
+  /// Ctrl+C：复制当前选中节点；Ctrl+A 多选后复制全部所选节点的
+  /// 分享链接（每行一个），不支持导出的跳过并在提示里报个数。
   Future<void> _copySelected() async {
     if (_orderedServers.isEmpty) {
       if (!mounted) {
         return;
       }
       await DialogUtils.showAlertDialog(context, "当前分组没有可复制的节点");
+      return;
+    }
+    if (_multiSelectedTags.isNotEmpty) {
+      final selected = _orderedServers
+          .where((e) => _multiSelectedTags.contains(e.tag))
+          .toList();
+      final links = <String>[];
+      var skipped = 0;
+      for (final server in selected) {
+        final link = _shareLinkOf(server);
+        if (link == null || link.isEmpty) {
+          skipped++;
+        } else {
+          links.add(link);
+        }
+      }
+      if (links.isEmpty) {
+        if (!mounted) {
+          return;
+        }
+        await DialogUtils.showAlertDialog(context, "所选节点暂不支持导出");
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: links.join("\n")));
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            skipped > 0
+                ? "已复制 ${links.length} 个节点链接（$skipped 个不支持导出，已跳过）"
+                : "已复制 ${links.length} 个节点链接到剪贴板",
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
       return;
     }
     final server = _orderedServers.firstWhere(
@@ -4402,9 +4865,14 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   /// karing-v2：行背景（选中行实心主题色底，非选中行隔行斑马纹）。
+  /// Ctrl+A 多选的行是浅色主题色底（25% 透明度），和当前节点的实心
+  /// 底区分开；多选行文字仍是正文色，浅色底上对比度足够。
   Color _rowBg(ProxyConfig server, bool isAlt) {
     if (server.tag == widget.currentTag) {
       return ThemeDefine.accentColor(context);
+    }
+    if (_multiSelectedTags.contains(server.tag)) {
+      return ThemeDefine.accentColor(context).withValues(alpha: 0.25);
     }
     return isAlt ? ThemeDefine.webRowAlt(context) : Colors.transparent;
   }
@@ -4424,9 +4892,11 @@ class ServerTableCardState extends State<ServerTableCard> {
             hoverColor: ThemeDefine.webRowHover(context),
             onTap: () {
               // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
+              // 单击同时清掉 Ctrl+A 的多选（标准行为：单选回到只选这一行）。
               _tableFocusNode.requestFocus();
               setState(() {
                 _selectedTag = server.tag;
+                _multiSelectedTags.clear();
               });
             },
             onDoubleTap: () => widget.onSelectServer(server),
@@ -4491,10 +4961,14 @@ class ServerTableCardState extends State<ServerTableCard> {
     // karing-v2：每帧对账一次（见 _syncOrderedServers），配置异步加载完
     // 首页重建时表格数据能跟上，不依赖 didUpdateWidget 的对象比较。
     _syncOrderedServers();
-    // karing-v2：表格键盘快捷键——Ctrl+C 复制选中节点、Ctrl+V 粘贴节点。
-    // CallbackShortcuts + Focus 包住表格，焦点在表格内才生效，不全局抢快捷键。
+    // karing-v2：表格键盘快捷键——Ctrl+C 复制选中节点、Ctrl+V 粘贴节点、
+    // Ctrl+A 全选当前页节点。CallbackShortcuts + Focus 包住表格，
+    // 焦点在表格内才生效，不全局抢快捷键；编辑弹窗/设置页的输入框在
+    // Overlay 里、不在这棵子树下，那里的 Ctrl+A 还是系统默认的全选文字。
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyA, control: true):
+            _selectAll,
         const SingleActivator(LogicalKeyboardKey.keyC, control: true):
             _copySelected,
         const SingleActivator(LogicalKeyboardKey.keyV, control: true):
@@ -4528,9 +5002,13 @@ class ServerTableCardState extends State<ServerTableCard> {
                   if (widget.isGridView) ...[
                     _buildGridBar(),
                     const SizedBox(height: 8),
-                    Expanded(child: _buildGrid()),
+                    Expanded(child: _marqueeArea(_buildGrid())),
                   ] else
-                    Expanded(child: _buildTable(narrowTable, tableWidth)),
+                    Expanded(
+                      child: _marqueeArea(
+                        _buildTable(narrowTable, tableWidth),
+                      ),
+                    ),
                 ],
               ),
             );
@@ -4579,27 +5057,29 @@ class ServerTableCardState extends State<ServerTableCard> {
       itemBuilder: (context, index) {
         final server = _orderedServers[index];
         final isAlt = index.isOdd;
-        return Container(
-          key: ValueKey(server.tag),
-          // karing-v2：行底色（含拖动把手区域）与 _row 里一致，
-          // 否则斑马纹/选中色在 24px 把手处断开。
-          color: _rowBg(server, isAlt),
-          child: Row(
-            children: [
-              ReorderableDelayedDragStartListener(
-                index: index,
-                // karing-v2：拖动手柄占 24px，与表头左侧 24px 占位对齐，
-                // 之前图标只有 16px 宽，第一列在表头和数据行里 x 位置差 8px。
-                child: const SizedBox(
+        // karing-v2：整行都能长按拖动排序（aa 2026-12-07：之前只能抓住
+        // 24px 把手才拖得动）。ReorderableDelayedDragStartListener 包住
+        // 整行：按住 500ms 后拖动才开始拖，快速点选/双击/滚动不受影响；
+        // 拖动时行跟着鼠标走、目标位置留空位（ReorderableListView 自带）。
+        return ReorderableDelayedDragStartListener(
+          key: _itemKeyFor(server.tag),
+          index: index,
+          child: Container(
+            // karing-v2：行底色（含拖动把手区域）与 _row 里一致，
+            // 否则斑马纹/选中色在 24px 把手处断开。
+            color: _rowBg(server, isAlt),
+            child: Row(
+              children: [
+                const SizedBox(
                   width: 24,
                   child: Icon(
                     Icons.drag_indicator,
                     size: 16,
                   ),
                 ),
-              ),
-              Expanded(child: _row(server, isAlt)),
-            ],
+                Expanded(child: _row(server, isAlt)),
+              ],
+            ),
           ),
         );
       },
@@ -4751,8 +5231,17 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// karing-v2：九宫格卡片——旗帜+别名 / 类型标签+IP 同行底部对齐 / 延迟+测延迟。
   /// 没有地区旗帜资源时显示地球图标（网页版同款 fallback）。
+  /// Ctrl+A 多选的卡片是浅色主题色底 + 主题色边框，和当前节点的
+  /// 实心主题色底区分开。
   Widget _gridCard(ProxyConfig server) {
     final selected = server.tag == widget.currentTag;
+    final multiSelected = _multiSelectedTags.contains(server.tag);
+    // karing-v2：拖动中的卡片半透明，悬停的卡片描粗边框当落点指示。
+    final isDragged = _gridDragTag == server.tag;
+    final isDropTarget = _gridDropIndex >= 0 &&
+        _gridDropIndex < _orderedServers.length &&
+        _orderedServers[_gridDropIndex].tag == server.tag &&
+        !isDragged;
     final accent = ThemeDefine.accentColor(context);
     final (latencyText, latencyColor) =
         ServerTableCard.latencyStyleOf(server.latency, context);
@@ -4760,16 +5249,45 @@ class ServerTableCardState extends State<ServerTableCard> {
     final Color textColor = selected
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);
-    return Material(
-      color: selected ? accent : ThemeDefine.webPanel(context),
+    // karing-v2：长按拖动排序——卡片上按住 400ms 后拖动换位；
+    // 快速点选/双击/滚动不受影响；按住不动松开是长按开右键菜单。
+    return Opacity(
+      opacity: isDragged ? 0.4 : 1.0,
+      child: RawGestureDetector(
+        key: _itemKeyFor(server.tag),
+        gestures: <Type, GestureRecognizerFactory>{
+          _GridDragRecognizer: GestureRecognizerFactoryWithHandlers<
+              _GridDragRecognizer>(
+            () => _GridDragRecognizer(),
+            (_GridDragRecognizer instance) {
+              instance.dragServer = server;
+              instance.onDragStart = _onGridDragStart;
+              instance.onDragUpdate = _onGridDragUpdate;
+              instance.onDragEnd = _onGridDragEnd;
+              instance.onDragCancel = _onGridDragCancel;
+              instance.onLongPress = (position) {
+                _secondaryTapPosition = position;
+                _showRowMenu(server);
+              };
+            },
+          ),
+        },
+        child: Material(
+      color: selected
+          ? accent
+          : multiSelected
+              ? accent.withValues(alpha: 0.25)
+              : ThemeDefine.webPanel(context),
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: () {
           // karing-v2：单击卡片只高亮，双击才设为当前节点并开代理（与列表一致）。
+          // 单击同时清掉 Ctrl+A 的多选（标准行为：单选回到只选这一张）。
           _tableFocusNode.requestFocus();
           setState(() {
             _selectedTag = server.tag;
+            _multiSelectedTags.clear();
           });
         },
         onDoubleTap: () => widget.onSelectServer(server),
@@ -4783,7 +5301,14 @@ class ServerTableCardState extends State<ServerTableCard> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
           decoration: BoxDecoration(
-            border: Border.all(color: ThemeDefine.webBorderSoft(context)),
+            border: Border.all(
+              color: isDropTarget
+                  ? accent
+                  : multiSelected
+                      ? accent
+                      : ThemeDefine.webBorderSoft(context),
+              width: isDropTarget ? 2 : 1,
+            ),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
@@ -4890,6 +5415,8 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ],
           ),
+        ),
+      ),
         ),
       ),
     );

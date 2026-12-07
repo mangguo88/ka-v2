@@ -325,7 +325,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
       }
     }
 
-    if (ipv4Ok || (!setting.novice && ipv6Ok)) {
+    if (ipv4Ok || ipv6Ok) {
       _netCheckItemConnectivity?.values.add(
         ReturnResult(data: tcontext.NetCheckScreen.connectivityTestOk),
       );
@@ -339,18 +339,15 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
       );
     }
 
-    return ipv4Ok || (!setting.novice && ipv6Ok);
+    return ipv4Ok || ipv6Ok;
   }
 
   Future<bool> _checkOutboundDnsQuery() async {
-    var setting = SettingManager.getConfig();
-    List<DNSType> dnsTypes = !setting.novice
-        ? [
-            DNSType.dnsTypeResolver,
-            DNSType.dnsTypeOutbound,
-            DNSType.dnsTypeDirect,
-          ]
-        : [DNSType.dnsTypeResolver, DNSType.dnsTypeDirect];
+    List<DNSType> dnsTypes = [
+      DNSType.dnsTypeResolver,
+      DNSType.dnsTypeOutbound,
+      DNSType.dnsTypeDirect,
+    ];
     NetCheckItemWarpper warpper = NetCheckItemWarpper();
     bool ok = await _checkDnsQuery(warpper, dnsTypes);
     if (!mounted) {
@@ -681,7 +678,7 @@ class _NetCheckScreenState extends LasyRenderingState<NetCheckScreen> {
       String domain = _domainAndPort.item1;
       String ip = "";
       var setting = SettingManager.getConfig();
-      if (!setting.novice && setting.dns.enableInboundDomainResolve) {
+      if (setting.dns.enableInboundDomainResolve) {
         final resultDns = await ClashApi.dnsQueryWithDefaultRouter(
           SettingManager.getConfig().proxy.controlPort,
           domain,
