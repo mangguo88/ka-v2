@@ -9,6 +9,7 @@ import 'package:karing/screens/dialog_utils.dart';
 import 'package:karing/screens/group_helper.dart';
 import 'package:karing/screens/group_item_creator.dart';
 import 'package:karing/screens/group_item_options.dart';
+import 'package:karing/screens/server_select_screen.dart';
 import 'package:karing/screens/theme_config.dart';
 import 'package:karing/screens/widgets/framework.dart';
 import 'package:karing/screens/widgets/text_field.dart';
@@ -50,6 +51,16 @@ class _MyProfilesEditScreenState
   bool _testLatencyAutoRemove = false;
   bool _preferOutboundDns = true;
   bool _removeRealityX25519MLKEM768 = true;
+  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）。
+  String _convertTarget = "";
+  String _prevProfile = "";
+  String _nextProfile = "";
+  int _preSocksPort = 0;
+  bool _enableUpdate = true;
+  int _sort = 0;
+  final _textControllerConvertTarget = TextEditingController();
+  final _textControllerPreSocksPort = TextEditingController();
+  final _textControllerSort = TextEditingController();
 
   @override
   void initState() {
@@ -77,6 +88,22 @@ class _MyProfilesEditScreenState
       _decryptPasswordAGE = item.decryptPasswordAGE;
       _preferOutboundDns = item.preferOutboundDns;
       _removeRealityX25519MLKEM768 = item.removeRealityX25519MLKEM768;
+      // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）。
+      _convertTarget = item.convertTarget;
+      _prevProfile = item.prevProfile;
+      _nextProfile = item.nextProfile;
+      _preSocksPort = item.preSocksPort;
+      _enableUpdate = item.enableUpdate;
+      _sort = item.index;
+      _textControllerConvertTarget.value = _textControllerConvertTarget.value
+          .copyWith(text: _convertTarget);
+      _textControllerPreSocksPort.value = _textControllerPreSocksPort.value
+          .copyWith(
+            text: _preSocksPort > 0 ? _preSocksPort.toString() : "",
+          );
+      _textControllerSort.value = _textControllerSort.value.copyWith(
+        text: _sort.toString(),
+      );
     }
   }
 
@@ -84,6 +111,9 @@ class _MyProfilesEditScreenState
   void dispose() {
     _textControllerRemark.dispose();
     _textControllerLink.dispose();
+    _textControllerConvertTarget.dispose();
+    _textControllerPreSocksPort.dispose();
+    _textControllerSort.dispose();
     super.dispose();
   }
 
@@ -209,6 +239,15 @@ class _MyProfilesEditScreenState
 
     String remarkText = _textControllerRemark.text.trim();
     String urlText = _textControllerLink.text.trim();
+    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：读文本框里
+    // 的值；Socks 端口、排序只认数字，不合法就当 0（不启用/不改）。
+    String convertTargetText = _textControllerConvertTarget.text.trim();
+    int preSocksPortValue =
+        int.tryParse(_textControllerPreSocksPort.text.trim()) ?? 0;
+    if (preSocksPortValue < 0 || preSocksPortValue > 65535) {
+      preSocksPortValue = 0;
+    }
+    int sortValue = int.tryParse(_textControllerSort.text.trim()) ?? _sort;
     if (item.remark == remarkText &&
         item.urlOrPath == urlText &&
         item.site == _website &&
@@ -227,6 +266,12 @@ class _MyProfilesEditScreenState
         item.decryptPasswordAES == _decryptPasswordAES &&
         item.decryptPasswordAGE == _decryptPasswordAGE &&
         item.preferOutboundDns == _preferOutboundDns &&
+        item.convertTarget == convertTargetText &&
+        item.prevProfile == _prevProfile &&
+        item.nextProfile == _nextProfile &&
+        item.preSocksPort == preSocksPortValue &&
+        item.enableUpdate == _enableUpdate &&
+        item.index == sortValue &&
         item.removeRealityX25519MLKEM768 == _removeRealityX25519MLKEM768) {
       Navigator.pop(context);
       return;
@@ -245,7 +290,14 @@ class _MyProfilesEditScreenState
     bool dirty = item.remark != remarkText;
     item.site = _website;
     item.proxyStrategy = _proxyStrategy;
-    item.updateDuration = _updateTimeInterval;
+    // karing-v2：启用更新关了就不自动更新（updateDuration 置空）；
+    // 开着且没设间隔就默认 12 小时。只对订阅分组（有链接的）生效，
+    // 本地分组不碰 updateDuration（本来就没有自动更新）。
+    if (item.isRemote()) {
+      item.updateDuration = _enableUpdate
+          ? (_updateTimeInterval ?? const Duration(hours: 12))
+          : null;
+    }
     item.userAgentAppend = _append;
     item.userAgentCompatibles = _compatible.toList();
     item.xhwid = _xhwid;
@@ -258,6 +310,13 @@ class _MyProfilesEditScreenState
     item.decryptPasswordAGE = _decryptPasswordAGE;
     item.preferOutboundDns = _preferOutboundDns;
     item.removeRealityX25519MLKEM768 = _removeRealityX25519MLKEM768;
+    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）。
+    item.convertTarget = convertTargetText;
+    item.prevProfile = _prevProfile;
+    item.nextProfile = _nextProfile;
+    item.preSocksPort = preSocksPortValue;
+    item.enableUpdate = _enableUpdate;
+    item.index = sortValue;
     ServerManager.modifyRemark(item.groupid, remarkText);
     ServerManager.modifyUrl(item.groupid, urlText);
 
@@ -380,7 +439,76 @@ class _MyProfilesEditScreenState
             },
           ),
         ),
+        // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换
+        // 目标类型（取订阅时拼到链接的 target 参数，空=不转换）。
+        GroupItemOptions(
+          textFormFieldOptions: GroupItemTextFieldOptions(
+            name: "订阅转换目标类型",
+            text: _convertTarget,
+            textWidthPercent: 0.5,
+            onChanged: (String value) {
+              _convertTarget = value;
+            },
+          ),
+        ),
+        // karing-v2：启用更新开关（关了就不自动更新）。
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: "启用更新",
+            switchValue: _enableUpdate,
+            onSwitch: (bool value) async {
+              _enableUpdate = value;
+              setState(() {});
+            },
+          ),
+        ),
       ],
+      // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：前置代理 /
+      // 落地代理（链式代理：前置节点 → 本分组节点 → 落地节点；点开选
+      // 一个节点，留空=不用；选中的节点别名存在分组里）。
+      GroupItemOptions(
+        pushOptions: GroupItemPushOptions(
+          name: "前置代理别名",
+          text: _prevProfile.isEmpty ? "请留空" : _prevProfile,
+          textWidthPercent: 0.5,
+          onPush: () async {
+            await onTapSelectChainProfile(true);
+          },
+        ),
+      ),
+      GroupItemOptions(
+        pushOptions: GroupItemPushOptions(
+          name: "落地代理别名",
+          text: _nextProfile.isEmpty ? "请留空" : _nextProfile,
+          textWidthPercent: 0.5,
+          onPush: () async {
+            await onTapSelectChainProfile(false);
+          },
+        ),
+      ),
+      // karing-v2：自定义 Socks 端口（分组级；选中本组节点时本地
+      // Socks 入站用这个端口；留空或 0=用全局端口）。
+      GroupItemOptions(
+        textFormFieldOptions: GroupItemTextFieldOptions(
+          name: "自定义 Socks 端口",
+          text: _preSocksPort > 0 ? _preSocksPort.toString() : "",
+          textWidthPercent: 0.5,
+          onChanged: (String value) {
+            _preSocksPort = int.tryParse(value.trim()) ?? 0;
+          },
+        ),
+      ),
+      // karing-v2：排序（数字，分组按这个值排；拖动排序也会改它）。
+      GroupItemOptions(
+        textFormFieldOptions: GroupItemTextFieldOptions(
+          name: "排序",
+          text: _sort.toString(),
+          textWidthPercent: 0.5,
+          onChanged: (String value) {
+            _sort = int.tryParse(value.trim()) ?? _sort;
+          },
+        ),
+      ),
       GroupItemOptions(
         pushOptions: GroupItemPushOptions(
           name: tcontext.meta.filter,
@@ -529,6 +657,44 @@ class _MyProfilesEditScreenState
 
   void onTapFilter() async {
     _proxyFilter = await GroupHelper.showProxyFilter(context, _proxyFilter);
+    setState(() {});
+  }
+
+  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：选前置/落地代
+  // 理节点。点开节点选择页，选一个节点就把它的别名（tag）存下来；
+  // 选“无”或返回就清空。别名存在分组的 prevProfile/nextProfile
+  // 里，生成配置时按别名找节点组链。
+  Future<void> onTapSelectChainProfile(bool isPrev) async {
+    ProxyConfig? result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: ServerSelectScreen.routeSettings(),
+        builder: (context) => ServerSelectScreen(
+          singleSelect: ServerSelectScreenSingleSelectedOption(
+            selectedServer: ProxyConfig(),
+            showNone: true,
+            showAutoSelect: false,
+            showUrltestGroup: false,
+            showFav: false,
+            showRecommend: false,
+            showRecent: false,
+            showTranffic: false,
+            showUpdate: false,
+          ),
+          multiSelect: null,
+        ),
+      ),
+    );
+    if (result == null) {
+      return;
+    }
+    // 选“无”会返回一个空节点（groupid 为空），当成清空。
+    final tag = result.groupid.isEmpty ? "" : result.tag;
+    if (isPrev) {
+      _prevProfile = tag;
+    } else {
+      _nextProfile = tag;
+    }
     setState(() {});
   }
 }

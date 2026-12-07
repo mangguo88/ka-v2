@@ -377,6 +377,21 @@ class ServerConfigGroupItem {
   bool reloadAfterProfileUpdate = true;
   bool testLatencyAfterProfileUpdate = false; //更新后自动启动延迟测试
   bool testLatencyAutoRemove = false; //自动移除测试延迟失败的服务器
+  // karing-v2：本分组隐藏 -1 无效节点（分组胶囊右键菜单里按分组开关，
+  // 只影响本分组的列表显示；全局开关在设置页）。
+  bool hideInvalidServer = false;
+  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换目标
+  // 类型（转订阅时拼到链接的 target 参数，空=不转换）。
+  String convertTarget = "";
+  // karing-v2：前置代理别名 / 落地代理别名（链式代理：前置节点 →
+  // 本分组节点 → 落地节点；存节点别名，空=不用）。
+  String prevProfile = "";
+  String nextProfile = "";
+  // karing-v2：自定义 Socks 端口（分组级；选中本组节点时本地 Socks
+  // 入站用这个端口；0 或空=用全局端口）。
+  int preSocksPort = 0;
+  // karing-v2：启用更新开关（关=不自动更新，updateDuration 为空）。
+  bool enableUpdate = true;
   bool enable = true;
   bool editAble = false;
   String updateTime = ''; //最后一次更新时间
@@ -418,6 +433,12 @@ class ServerConfigGroupItem {
     item.reloadAfterProfileUpdate = reloadAfterProfileUpdate;
     item.testLatencyAfterProfileUpdate = testLatencyAfterProfileUpdate;
     item.testLatencyAutoRemove = testLatencyAutoRemove;
+    item.hideInvalidServer = hideInvalidServer;
+    item.convertTarget = convertTarget;
+    item.prevProfile = prevProfile;
+    item.nextProfile = nextProfile;
+    item.preSocksPort = preSocksPort;
+    item.enableUpdate = enableUpdate;
     item.enable = enable;
     item.updateTime = updateTime;
     item.proxyStrategy = proxyStrategy;
@@ -505,6 +526,12 @@ class ServerConfigGroupItem {
         'reloadAfterProfileUpdate': reloadAfterProfileUpdate,
         'testLatencyAfterProfileUpdate': testLatencyAfterProfileUpdate,
         'testLatencyAutoRemove': testLatencyAutoRemove,
+        'hideInvalidServer': hideInvalidServer,
+        'convertTarget': convertTarget,
+        'prevProfile': prevProfile,
+        'nextProfile': nextProfile,
+        'preSocksPort': preSocksPort,
+        'enableUpdate': enableUpdate,
         'enable': enable,
         'editAble': editAble,
         'updateTime': updateTime,
@@ -560,6 +587,12 @@ class ServerConfigGroupItem {
     testLatencyAfterProfileUpdate =
         map["testLatencyAfterProfileUpdate"] ?? false;
     testLatencyAutoRemove = map["testLatencyAutoRemove"] ?? false;
+    hideInvalidServer = map["hideInvalidServer"] ?? false;
+    convertTarget = map["convertTarget"] ?? "";
+    prevProfile = map["prevProfile"] ?? "";
+    nextProfile = map["nextProfile"] ?? "";
+    preSocksPort = map["preSocksPort"] ?? 0;
+    enableUpdate = map["enableUpdate"] ?? true;
     enable = map["enable"] ?? true;
     editAble = map["editAble"] ?? true;
     updateTime = map["updateTime"] ?? "";

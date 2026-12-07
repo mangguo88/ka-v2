@@ -316,6 +316,28 @@ abstract final class AutoConfUtils {
         proxyItem.urlOrPath = url;
       }
 
+      // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换
+      // 目标类型。分组设了转换目标时，订阅链接先走转换服务
+      // （subconverter）转成目标格式再取，做法和 v2rayN 一致：
+      // {转换服务}{原链接编码}&target={目标}&config={配置}；转换
+      // 服务默认用 v2rayN 默认的第一个（sub.xeton.dev），目标为
+      // 空=不转换、直接取原链接。注意：这里只改实际取的链接，
+      // proxyItem.urlOrPath 仍存原链接，显示不变。
+      String convertTarget = proxyItem.convertTarget.trim();
+      if (convertTarget.isNotEmpty) {
+        String encodedUrl = Uri.encodeComponent(url);
+        String convertUrl =
+            "https://sub.xeton.dev/sub?url=$encodedUrl&target=$convertTarget&config=https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online.ini";
+        Uri? convertUri = Uri.tryParse(convertUrl);
+        if (convertUri == null) {
+          return ReturnResultError(
+            "download profile failed: invalid convert url",
+          );
+        }
+        uri = convertUri;
+        url = convertUrl;
+      }
+
       String savePath =
           path.join(await PathUtils.cacheDir(), const Uuid().v4());
       await FileUtils.deletePath(savePath);

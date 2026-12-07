@@ -1052,7 +1052,12 @@ class SingboxConfigBuilder {
       bool tunMode,
       List<NetInterfacesInfo> interfaces,
       SingboxExportType exportType,
-      String? hostAddress) {
+      String? hostAddress, {
+    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
+    // 端口（分组级）。传了且 > 0 时，SOCKS 入站就用这个端口，不用全局
+    // 的 setting.proxy.socksPort；不传或 <= 0 时用全局端口。
+    int? customSocksPort,
+  }) {
     var setting = SettingManager.getConfig();
     if (exportType == SingboxExportType.tvos) {
       tunMode = true;
@@ -1162,11 +1167,16 @@ class SingboxConfigBuilder {
     }
     //独立 SOCKS 入站：端口为 0 表示不启用；启用时与 mixed_rule 入站一致，
     //不单列 route inbound 规则，走分流规则 + route.final_（规则路由）。
-    if (setting.proxy.socksPort > 0) {
+    // karing-v2：分组自定义 Socks 端口（customSocksPort > 0）优先于
+    // 全局端口；没设就用全局端口。
+    int socksPort = (customSocksPort != null && customSocksPort > 0)
+        ? customSocksPort
+        : setting.proxy.socksPort;
+    if (socksPort > 0) {
       SingboxInboundSocksOptions socks = SingboxInboundSocksOptions();
       socks.tag = kInboundTagSocks;
       socks.listen = setting.proxy.host;
-      socks.listen_port = setting.proxy.socksPort;
+      socks.listen_port = socksPort;
       socks.set_system_proxy = false;
       inbounds.add(socks.toJson());
     }

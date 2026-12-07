@@ -2621,6 +2621,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               });
             },
             onGroupsChanged: () => setState(() {}),
+            // karing-v2：创建节点（aa 2026-12-07）：分组菜单“创建节点”
+            // 里选协议/剪贴板导入，转给表格去建节点并打开编辑框。
+            onCreateServer: (gid, type) {
+              _tableKey.currentState?.createServer(gid, type);
+            },
+            onPasteServersToGroup: (gid) {
+              _tableKey.currentState?.pasteServersToGroup(gid);
+            },
           )
         : const SizedBox.shrink();
     final titleStyle = TextStyle(

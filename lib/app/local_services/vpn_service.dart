@@ -795,6 +795,80 @@ class VPNService {
     }
   }
 
+  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：前置/落地代理
+  // （链式代理）。当前节点所在分组设了前置代理别名（prevProfile）和/
+  // 或落地代理别名（nextProfile）时，按别名在全部已启用分组里找节点，
+  // 组出一条链：前置节点 → 当前节点 → 落地节点。
+  // sing-box 用 detour 实现链：当前节点 detour 到前置节点；落地节点
+  // detour 到当前节点；路由 final 指向链的最后一跳（有落地节点就用
+  // 落地节点，没有就用当前节点）。别名找不到对应节点时记一条警告，
+  // 不中断启动（v2rayN 同款做法）。只对普通节点生效，urltest 分组/
+  // 直连/拦截/Tailscale 不走链。
+  static dynamic applyGroupChainProxy(
+    ProxyConfig currentServer,
+    dynamic selectOutbound,
+    List<dynamic> outbounds,
+    Set<String> allOutboundsTags,
+  ) {
+    // 只对普通节点生效。
+    if (currentServer.groupid == ServerManager.getUrltestGroupId() ||
+        currentServer.groupid == ServerManager.getDirectGroupId() ||
+        currentServer.groupid == ServerManager.getBlockGroupId() ||
+        currentServer.groupid == ServerManager.getCustomTailscaleGroupId()) {
+      return selectOutbound;
+    }
+    ServerConfigGroupItem? group = ServerManager.getByGroupId(
+      currentServer.groupid,
+    );
+    if (group == null) {
+      return selectOutbound;
+    }
+    String prevAlias = group.prevProfile.trim();
+    String nextAlias = group.nextProfile.trim();
+    if (prevAlias.isEmpty && nextAlias.isEmpty) {
+      return selectOutbound;
+    }
+    ProxyConfig? prevNode;
+    ProxyConfig? nextNode;
+    if (prevAlias.isNotEmpty) {
+      prevNode = ServerManager.getConfig().getByTag(prevAlias);
+      if (prevNode == null || !allOutboundsTags.contains(prevNode.tag)) {
+        Log.w("分组「${group.remark}」前置代理「$prevAlias」找不到对应节点，已忽略");
+        prevNode = null;
+      }
+    }
+    if (nextAlias.isNotEmpty) {
+      nextNode = ServerManager.getConfig().getByTag(nextAlias);
+      if (nextNode == null || !allOutboundsTags.contains(nextNode.tag)) {
+        Log.w("分组「${group.remark}」落地代理「$nextAlias」找不到对应节点，已忽略");
+        nextNode = null;
+      }
+    }
+    if (prevNode == null && nextNode == null) {
+      return selectOutbound;
+    }
+    // 当前节点 detour 到前置节点（前置在前）。
+    if (prevNode != null) {
+      for (var outbound in outbounds) {
+        if (outbound is Map && outbound["tag"] == currentServer.tag) {
+          outbound["detour"] = prevNode.tag;
+          break;
+        }
+      }
+    }
+    // 落地节点 detour 到当前节点；路由 final 改指落地节点（最后一跳）。
+    if (nextNode != null) {
+      for (var outbound in outbounds) {
+        if (outbound is Map && outbound["tag"] == nextNode.tag) {
+          outbound["detour"] = currentServer.tag;
+          break;
+        }
+      }
+      return SingboxConfigBuilder.buildOutbound(nextNode);
+    }
+    return selectOutbound;
+  }
+
   static Future<ReturnResultError?> setServer(
       ProxyConfig currentServer,
       VPNServiceSetServerOptions options,
@@ -907,19 +981,43 @@ class VPNService {
             .map((e) => Tuple2(e.item1, e.item2))
             .toList();
 
+    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：前置/落地代理
+    // （链式代理）。当前节点所在分组设了前置代理别名 / 落地代理别名时，
+    // 按别名找节点组链：前置节点 → 当前节点 → 落地节点；sing-box 里用
+    // detour 实现，路由 final 指向链的最后一跳。
+    selectOutbound = applyGroupChainProxy(
+      currentServer,
+      selectOutbound,
+      allOutbounds.item2,
+      allOutboundsTags,
+    );
+
+    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
+    // 端口（分组级）。当前节点所在分组设了自定义端口（> 0）时，SOCKS
+    // 入站就用这个端口，不用全局端口；没设就用全局的。
+    int? customSocksPort;
+    ServerConfigGroupItem? currentGroup = ServerManager.getByGroupId(
+      currentServer.groupid,
+    );
+    if (currentGroup != null && currentGroup.preSocksPort > 0) {
+      customSocksPort = currentGroup.preSocksPort;
+    }
+
     var result = await VPNService.setOutbound(
-        selectOutbound,
-        selectOutboundTags,
-        testGroupTags,
-        allOutbounds.item1,
-        allOutbounds.item2,
-        allOutboundsTags,
-        urltestCustomGroupTags,
-        diversionGroups,
-        exportType,
-        hostAddress,
-        secret,
-        savePath);
+      selectOutbound,
+      selectOutboundTags,
+      testGroupTags,
+      allOutbounds.item1,
+      allOutbounds.item2,
+      allOutboundsTags,
+      urltestCustomGroupTags,
+      diversionGroups,
+      exportType,
+      hostAddress,
+      secret,
+      savePath,
+      customSocksPort: customSocksPort,
+    );
     if (result != null) {
       return result;
     }
@@ -939,7 +1037,11 @@ class VPNService {
       SingboxExportType exportType,
       String? hostAddress,
       String secret,
-      String savePath) async {
+      String savePath, {
+    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
+    // 端口（分组级），> 0 时 SOCKS 入站用这个端口。
+    int? customSocksPort,
+  }) async {
     String configPath = savePath;
     String serviceLogFileName = PathUtils.serviceLogFileName();
     String cacheDBFileName = PathUtils.cacheDBFileName();
@@ -1061,7 +1163,13 @@ class VPNService {
 
     config.dns = SingboxConfigBuilder.dns(tunMode, exportType, clientSubnet);
     config.inbounds = SingboxConfigBuilder.inbounds(
-        setting.proxyAll, tunMode, interfaces, exportType, hostAddress);
+      setting.proxyAll,
+      tunMode,
+      interfaces,
+      exportType,
+      hostAddress,
+      customSocksPort: customSocksPort,
+    );
 
     config.outbounds = SingboxConfigBuilder.outbounds(
         setting.proxyAll,

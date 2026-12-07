@@ -684,7 +684,9 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
               .hideInvalidServerSelectServer) {
             if (server.latency.isNotEmpty) {
               int? value = int.tryParse(group.servers[i].latency);
-              if (value == null) {
+              // karing-v2：延迟 -1（测不通）也算无效，之前只拦非数字，
+              // -1 能解析成整数就漏过去了，开关开了 -1 节点还显示。
+              if (value == null || value < 0) {
                 continue;
               }
             }

@@ -21,9 +21,12 @@ import 'package:karing/app/utils/region_flag_utils.dart';
 import 'package:karing/app/utils/singbox_config_builder.dart';
 import 'package:karing/app/utils/v2ray_txt_utils.dart';
 import 'package:karing/i18n/strings.g.dart';
+import 'package:karing/screens/add_profile_by_link_or_content_screen.dart';
+import 'package:karing/screens/add_profile_by_scan_qrcode_screen.dart';
 import 'package:karing/screens/common_widget.dart';
 import 'package:karing/screens/dialog_utils.dart';
 import 'package:karing/screens/group_helper.dart';
+import 'package:karing/screens/my_profiles_edit_screen.dart';
 import 'package:karing/screens/theme_config.dart';
 import 'package:karing/screens/theme_define.dart';
 import 'package:karing/screens/themes.dart';
@@ -2093,6 +2096,8 @@ class GroupPillsBar extends StatefulWidget {
     required this.currentGroupId,
     required this.onSelectGroup,
     required this.onGroupsChanged,
+    this.onCreateServer,
+    this.onPasteServersToGroup,
   });
 
   final List<ServerConfigGroupItem> groups;
@@ -2103,8 +2108,20 @@ class GroupPillsBar extends StatefulWidget {
   /// 不通知则表格里的分组列/分组数不会刷新）。
   final VoidCallback onGroupsChanged;
 
+  /// karing-v2：创建节点（aa 2026-12-07）：分组菜单“创建节点”里选
+  /// 了一个协议后调，父级转给表格去建节点并打开编辑框。
+  final void Function(String groupid, String type)? onCreateServer;
+
+  /// karing-v2：从剪贴板导入分享链接到指定分组（aa 2026-12-07）：
+  /// 分组菜单“创建节点”里的剪贴板导入。
+  final void Function(String groupid)? onPasteServersToGroup;
+
   /// 新建分组（表格头“新建分组”按钮与胶囊“+”共用）：弹输入框，
   /// 建一个空的新分组，建好后调 onCreated(新分组 id)。
+  /// karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：建好分组后
+  /// 直接打开分组编辑页（完整设置弹窗：订阅链接、更新间隔、转换
+  /// 目标、前置/落地代理、Socks 端口、排序都在里面），填完保存
+  /// 才算建好；只填名字不保存也能留着空分组。
   static Future<void> createGroup(
     BuildContext context,
     void Function(String groupid) onCreated,
@@ -2145,6 +2162,20 @@ class GroupPillsBar extends StatefulWidget {
     await ServerManager.saveServerConfig();
     if (newGroupId != null) {
       onCreated(newGroupId);
+      if (!context.mounted) {
+        return;
+      }
+      // 建好就打开完整设置页（v2rayN 订阅分组设置同款字段）。
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          settings: MyProfilesEditScreen.routeSettings(),
+          builder: (context) => MyProfilesEditScreen(
+            groupid: newGroupId!,
+            provider: null,
+          ),
+        ),
+      );
     }
   }
 
@@ -2240,6 +2271,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       Offset.zero & overlay.size,
     );
     final isBuiltin = groupid == ServerManager.getCustomGroupId();
+    final group = ServerManager.getByGroupId(groupid);
     final result = await showMenu<String>(
       context: context,
       position: position,
@@ -2248,6 +2280,26 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         if (!isBuiltin)
           const PopupMenuItem(value: "delete", child: Text("删除")),
         const PopupMenuItem(value: "create", child: Text("新建分组")),
+        // karing-v2：本分组隐藏 -1 无效节点（aa 2026-12-07：分组菜单里
+        // 按分组开关，只影响本分组；打勾表示已开启）。
+        CheckedPopupMenuItem(
+          value: "hideInvalid",
+          checked: group?.hideInvalidServer ?? false,
+          child: const Text("隐藏-1无效节点"),
+        ),
+        // karing-v2：给分组添加订阅链接（aa 2026-12-07）：打开订阅添
+        // 加页，粘贴链接后自动读取解析节点信息，更新间隔默认 12 小时、
+        // 可在那页改。
+        const PopupMenuItem(
+          value: "addSubscribe",
+          child: Text("添加订阅链接"),
+        ),
+        // karing-v2：创建节点（aa 2026-12-07）：弹出 v2rayN 同款新
+        // 建节点列表（剪贴板导入/扫码/自定义/各协议），选一个就建。
+        const PopupMenuItem(
+          value: "createServer",
+          child: Text("创建节点"),
+        ),
       ],
     );
     if (!mounted || result == null) {
@@ -2263,6 +2315,202 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       case "create":
         await _createGroup();
         break;
+      case "hideInvalid":
+        await _toggleGroupHideInvalid(groupid);
+        break;
+      case "addSubscribe":
+        await _addSubscribeLink();
+        break;
+      case "createServer":
+        await _showCreateServerMenu(groupid);
+        break;
+    }
+  }
+
+  /// karing-v2：创建节点列表（aa 2026-12-07）：v2rayN 新建节点同款
+  /// 列表。剪贴板导入/扫码/自定义走各自的入口；选一个协议就新建一个
+  /// 该协议的空节点并打开编辑框，填完点确定才算建成。
+  Future<void> _showCreateServerMenu(String groupid) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(
+        _groupTapPosition.dx,
+        _groupTapPosition.dy,
+        1,
+        1,
+      ),
+      Offset.zero & overlay.size,
+    );
+    final result = await showMenu<String>(
+      context: context,
+      position: position,
+      items: const [
+        PopupMenuItem(
+          value: "paste",
+          child: Text("从剪贴板导入分享链接"),
+        ),
+        PopupMenuItem(
+          value: "qrcode",
+          child: Text("扫描屏幕上的二维码"),
+        ),
+        PopupMenuItem(
+          value: "custom",
+          child: Text("添加自定义配置服务器"),
+        ),
+        PopupMenuDivider(),
+        PopupMenuItem(value: "vmess", child: Text("添加[VMess]服务器")),
+        PopupMenuItem(value: "vless", child: Text("添加[VLESS]服务器")),
+        PopupMenuItem(
+          value: "shadowsocks",
+          child: Text("添加[Shadowsocks]服务器"),
+        ),
+        PopupMenuItem(value: "socks", child: Text("添加[SOCKS]服务器")),
+        PopupMenuItem(value: "http", child: Text("添加[HTTP]服务器")),
+        PopupMenuItem(value: "trojan", child: Text("添加[Trojan]服务器")),
+        PopupMenuItem(
+          value: "hysteria2",
+          child: Text("添加[Hysteria2]服务器"),
+        ),
+        PopupMenuItem(value: "tuic", child: Text("添加[TUIC]服务器")),
+        PopupMenuItem(
+          value: "wireguard",
+          child: Text("添加[WireGuard]服务器"),
+        ),
+      ],
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    switch (result) {
+      case "paste":
+        widget.onPasteServersToGroup?.call(groupid);
+        break;
+      case "qrcode":
+        await _scanQrcodeToGroup(groupid);
+        break;
+      case "custom":
+        await _addCustomServer(groupid);
+        break;
+      default:
+        // 协议类型：vmess/vless/shadowsocks/socks/http/trojan/
+        // hysteria2/tuic/wireguard。
+        widget.onCreateServer?.call(groupid, result);
+        break;
+    }
+  }
+
+  /// karing-v2：扫码添加节点到指定分组（aa 2026-12-07）：打开扫码页，
+  /// 扫到链接后解析进该分组。
+  Future<void> _scanQrcodeToGroup(String groupid) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: AddProfileByScanQrcodeScanScreen.routeSettings(),
+        builder: (context) => const AddProfileByScanQrcodeScanScreen(),
+      ),
+    );
+    widget.onGroupsChanged();
+  }
+
+  /// karing-v2：添加自定义配置服务器（aa 2026-12-07）：弹输入框让
+  /// 用户粘贴一段 sing-box 出站 JSON，解析出 type/tag 后建成节点；
+  /// 解析失败就提示，不建垃圾节点。
+  Future<void> _addCustomServer(String groupid) async {
+    final jsonText = await DialogUtils.showTextInputDialog(
+      context,
+      "添加自定义配置服务器",
+      "",
+      "粘贴 sing-box 出站 JSON",
+      TextInputType.multiline,
+      null,
+      (value) => value.trim().isNotEmpty,
+    );
+    if (jsonText == null || !context.mounted) {
+      return;
+    }
+    Map<String, dynamic>? map;
+    try {
+      final decoded = jsonDecode(jsonText.trim());
+      if (decoded is Map<String, dynamic>) {
+        map = decoded;
+      } else if (decoded is Map) {
+        map = Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {
+      map = null;
+    }
+    if (map == null ||
+        (map["type"] is! String) ||
+        (map["type"] as String).isEmpty) {
+      if (!context.mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(
+        context,
+        "JSON 解析失败：需要一段带 type 的 sing-box 出站 JSON",
+      );
+      return;
+    }
+    final group = ServerManager.getByGroupId(groupid);
+    if (group == null) {
+      return;
+    }
+    final server = ProxyConfig();
+    server.fromJson(map);
+    server.groupid = groupid;
+    if (server.tag.isEmpty) {
+      server.tag = "自定义-${group.servers.length + 1}";
+      server.raw["tag"] = server.tag;
+    }
+    group.servers.add(server);
+    server.index = group.servers.length - 1;
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    widget.onGroupsChanged();
+    if (!context.mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("已添加自定义节点「${server.tag}」"),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// karing-v2：分组隐藏 -1 无效节点开关（本分组）：翻转后保存配置、
+  /// 刷新表格；当前分组就是这个分组时立即生效。
+  Future<void> _toggleGroupHideInvalid(String groupid) async {
+    final group = ServerManager.getByGroupId(groupid);
+    if (group == null) {
+      return;
+    }
+    group.hideInvalidServer = !group.hideInvalidServer;
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    widget.onGroupsChanged();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  /// karing-v2：添加订阅链接：打开订阅添加页，粘贴订阅链接后自动读
+  /// 取解析节点信息生成分组，更新间隔在那页设置（默认 12 小时）。
+  Future<void> _addSubscribeLink() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: AddProfileByLinkOrContentScreen.routeSettings(),
+        builder: (context) => const AddProfileByLinkOrContentScreen(
+          name: null,
+          urlOrContent: "",
+        ),
+      ),
+    );
+    widget.onGroupsChanged();
+    if (mounted) {
+      setState(() {});
     }
   }
 
@@ -2873,15 +3121,45 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 同一个被原地改过的对象，集合比较恒相等，_groupOrder 因此一直是空、
   /// 分组胶囊一个都不显示）。只按 tag 集合对账：保留已有顺序、追加新增、
   /// 去掉已删，拖动排序的顺序不受影响。build() 里每帧也调一次兜底。
+  /// karing-v2：无效节点——延迟 -1（测不通）或非数字。没测过（空）
+  /// 的不算无效，照常显示。
+  static bool _isInvalidServer(ProxyConfig server) {
+    if (server.latency.isEmpty) {
+      return false;
+    }
+    final value = int.tryParse(server.latency);
+    return value == null || value < 0;
+  }
+
   void _syncOrderedServers() {
-    final newTags = widget.servers.map((e) => e.tag).toSet();
+    // karing-v2：隐藏无效服务器（aa 2026-12-07：开关开了 -1 节点还
+    // 显示）。全局开关在设置页；分组菜单里还能按分组单独开（分组的
+    // hideInvalidServer 字段）。两个只要有一个开着，本分组就藏 -1/
+    // 非数字延迟的节点，不进 _orderedServers；都关了就全显示。拿过
+    // 滤后的集合比 tag，节点有效/无效一变就重新同步，不然只靠 tag
+    // 集合比，延迟从 -1 变回来也不会重新出现。
+    // 注意：隐藏开着时 _orderedServers 比分组少人，拖动排序的保存
+    // 会因长度对不上跳过（_saveServerOrder 有长度保护，不丢数据），
+    // 想改顺序先把隐藏关了。
+    final currentGroup = ServerManager.getByGroupId(
+      widget.currentGroupId,
+    );
+    final hideInvalid =
+        SettingManager.getConfig()
+            .uiScreen
+            .hideInvalidServerSelectServer ||
+        (currentGroup?.hideInvalidServer ?? false);
+    final effectiveServers = hideInvalid
+        ? widget.servers.where((s) => !_isInvalidServer(s)).toList()
+        : widget.servers;
+    final newTags = effectiveServers.map((e) => e.tag).toSet();
     final oldTags = _orderedServers.map((e) => e.tag).toSet();
     if (newTags.length == oldTags.length &&
         newTags.containsAll(oldTags)) {
       return;
     }
     final byTag = <String, ProxyConfig>{
-      for (final s in widget.servers) s.tag: s,
+      for (final s in effectiveServers) s.tag: s,
     };
     // karing-v2：分组换了/节点集合变了，顺序是新列表的原始顺序，
     // 不再是按延迟排过的，排序图标恢复未激活、恢复原样的快照作废。
@@ -2891,7 +3169,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       ..._orderedServers
           .where((s) => byTag.containsKey(s.tag))
           .map((s) => byTag[s.tag]!),
-      ...widget.servers.where((s) => !oldTags.contains(s.tag)),
+      ...effectiveServers.where((s) => !oldTags.contains(s.tag)),
     ];
     // karing-v2：多选集合跟着剪枝——切分组/删节点后不在当前页的
     // tag 自动掉出多选，不留僵尸选中；行/卡片的 key 也一起剪掉。
@@ -3459,6 +3737,56 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     if (h != null) {
       return h.toString();
+    }
+    return "";
+  }
+
+  // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）。以下几个是
+  // 列表型字段读成逗号分隔文本的帮手，写回时再拆回列表。
+  // ALPN：sing-box 里 tls.alpn 是字符串列表，编辑框里用逗号分隔。
+  static String _alpnText(Map<String, dynamic> tls) {
+    final v = tls["alpn"];
+    if (v is List) {
+      return v.map((e) => e.toString()).join(",");
+    }
+    if (v != null) {
+      return v.toString();
+    }
+    return "";
+  }
+
+  // WireGuard 本地地址：sing-box 里 local_address 是字符串列表。
+  static String _wgLocalAddressText(Map<String, dynamic> raw) {
+    final v = raw["local_address"];
+    if (v is List) {
+      return v.map((e) => e.toString()).join(",");
+    }
+    if (v != null) {
+      return v.toString();
+    }
+    return "";
+  }
+
+  // WireGuard reserved：sing-box 里 reserved 是整数列表。
+  static String _wgReservedText(Map<String, dynamic> raw) {
+    final v = raw["reserved"];
+    if (v is List) {
+      return v.map((e) => e.toString()).join(",");
+    }
+    if (v != null) {
+      return v.toString();
+    }
+    return "";
+  }
+
+  // WireGuard DNS：sing-box 里 dns 是字符串或列表。
+  static String _wgDnsText(Map<String, dynamic> raw) {
+    final v = raw["dns"];
+    if (v is List) {
+      return v.map((e) => e.toString()).join(",");
+    }
+    if (v != null) {
+      return v.toString();
     }
     return "";
   }
@@ -4103,7 +4431,10 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 编辑节点：弹出 v2rayN 式单节点编辑框，改了保存回该节点。
   /// 字段按协议来，字段名以 singbox_json.dart 的实际字段为准；
   /// 传输方式只在 raw 里已有 transport 结构时显示，TLS 只在已有 tls 结构时显示。
-  Future<void> _editServer(ProxyConfig server) async {
+  // karing-v2：新建节点时复用（创建节点菜单里选协议后调）：返回 true
+  // 表示用户点了确定并已保存，false 表示取消。调用方（创建节点）据
+  // 此决定新建的节点是留下还是删掉。
+  Future<bool> _editServer(ProxyConfig server) async {
     // raw 归一化成 Map<String, dynamic>，保证写回能持久化。
     final Map<String, dynamic> raw = _asMap(server.raw);
     server.raw = raw;
@@ -4130,6 +4461,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final isHy2 = type == "hysteria2";
     final isHy1 = type == "hysteria";
     final isTuic = type == "tuic";
+    final isWireguard = type == "wireguard";
     final showUserPass = type == "socks" || type == "http";
     final showMethodPass = type == "shadowsocks" || type == "shadowsocksr";
     final showPasswordOnly = isTrojan || isHy2 || type == "shadowtls";
@@ -4167,6 +4499,38 @@ class ServerTableCardState extends State<ServerTableCard> {
         TextEditingController(text: _s(_asMap(raw["obfs"]), "password"));
     final upCtl = TextEditingController(text: _s(raw, "up_mbps"));
     final downCtl = TextEditingController(text: _s(raw, "down_mbps"));
+    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN、
+    // KCP/XHTTP、VLESS 加密、HY 跳跃间隔、WireGuard。
+    final alpnCtl = TextEditingController(
+      text: _alpnText(tls),
+    );
+    final hopIntervalCtl =
+        TextEditingController(text: _s(raw, "hop_interval"));
+    final kcpSeedCtl = TextEditingController(
+      text: _s(transport, "seed"),
+    );
+    final xhttpExtraCtl = TextEditingController(
+      text: _s(transport, "extra"),
+    );
+    final vlessEncryptionCtl = TextEditingController(
+      text: _s(raw, "encryption"),
+    );
+    final wgPrivateKeyCtl =
+        TextEditingController(text: _s(raw, "private_key"));
+    final wgPeerPublicKeyCtl =
+        TextEditingController(text: _s(raw, "peer_public_key"));
+    final wgPresharedKeyCtl =
+        TextEditingController(text: _s(raw, "pre_shared_key"));
+    final wgLocalAddressCtl = TextEditingController(
+      text: _wgLocalAddressText(raw),
+    );
+    final wgMtuCtl = TextEditingController(text: _s(raw, "mtu"));
+    final wgReservedCtl = TextEditingController(
+      text: _wgReservedText(raw),
+    );
+    final wgDnsCtl = TextEditingController(
+      text: _wgDnsText(raw),
+    );
 
     // 下拉类状态。选项表以 sing-box 的 SingboxJson*Options.getAttributes() 为准。
     const flowOptions = ["", "xtls-rprx-vision"];
@@ -4219,7 +4583,36 @@ class ServerTableCardState extends State<ServerTableCard> {
     const congestionOptions = ["", "cubic", "new_reno", "bbr"];
     const udpRelayOptions = ["", "native", "quic"];
     const obfsTypeOptions = ["", "salamander"];
-    const networks = ["tcp", "ws", "http", "grpc", "quic", "httpupgrade"];
+    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：传输协议
+    // 加 kcp、xhttp；TCP/KCP 伪装类型、XHTTP 模式、VLESS 加密。
+    const networks = [
+      "tcp",
+      "kcp",
+      "ws",
+      "http",
+      "grpc",
+      "quic",
+      "httpupgrade",
+      "xhttp",
+    ];
+    const tcpHeaderTypeOptions = ["", "none", "http"];
+    const kcpHeaderTypeOptions = [
+      "",
+      "none",
+      "srtp",
+      "utp",
+      "wechat-video",
+      "dtls",
+      "wireguard",
+    ];
+    const xhttpModeOptions = [
+      "",
+      "auto",
+      "stream-one",
+      "stream-up",
+      "packet-up",
+    ];
+    const vlessEncryptionOptions = ["", "none"];
 
     String inList(String v, List<String> options, String fallback) =>
         options.contains(v) ? v : fallback;
@@ -4234,6 +4627,29 @@ class ServerTableCardState extends State<ServerTableCard> {
     String obfsType =
         inList(_s(_asMap(raw["obfs"]), "type"), obfsTypeOptions, "");
     String network = inList(_s(transport, "type"), networks, "tcp");
+    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）。
+    String tcpHeaderType = inList(
+      _s(_asMap(transport["header"]), "type"),
+      tcpHeaderTypeOptions,
+      "",
+    );
+    String kcpHeaderType = inList(
+      _s(_asMap(transport["header"]), "type"),
+      kcpHeaderTypeOptions,
+      "",
+    );
+    String xhttpMode = inList(
+      _s(transport, "mode"),
+      xhttpModeOptions,
+      "",
+    );
+    String vlessEncryption = inList(
+      _s(raw, "encryption"),
+      vlessEncryptionOptions,
+      "",
+    );
+    // SS 的 UDP over TCP（v2rayN 叫 UoT）：sing-box 里叫 uot。
+    bool uot = raw["uot"] == true;
     // TLS 安全类型：none=不启用，tls=普通 TLS，reality=Reality。
     String tlsMode;
     if (tls["enabled"] != true) {
@@ -4389,7 +4805,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       keyboardType: TextInputType.number,
                     ),
                     if (showUuid) field("用户ID(uuid)", uuidCtl),
-                    if (isVless)
+                    if (isVless) ...[
                       dropdown(
                         "流控(flow)",
                         flow,
@@ -4397,6 +4813,16 @@ class ServerTableCardState extends State<ServerTableCard> {
                         (v) => setDialogState(() => flow = v),
                         labels: const {"": "无"},
                       ),
+                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // VLESS 加密（v2rayN 叫 VlessEncryption，一般是 none）。
+                      dropdown(
+                        "加密(encryption)",
+                        vlessEncryption,
+                        vlessEncryptionOptions,
+                        (v) => setDialogState(() => vlessEncryption = v),
+                        labels: const {"": "无"},
+                      ),
+                    ],
                     if (isVmess) ...[
                       dropdown(
                         "加密方式(security)",
@@ -4422,6 +4848,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                         (v) => setDialogState(() => ssMethod = v),
                       ),
                       field("密码", passCtl, obscure: true),
+                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // SS 的 UDP over TCP（v2rayN 叫 UoT）。
+                      SwitchListTile(
+                        title: const Text("UDP over TCP (uot)"),
+                        value: uot,
+                        onChanged: (v) =>
+                            setDialogState(() => uot = v),
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ],
                     if (showPasswordOnly)
                       field("密码", passCtl, obscure: true),
@@ -4450,6 +4885,24 @@ class ServerTableCardState extends State<ServerTableCard> {
                         downCtl,
                         keyboardType: TextInputType.number,
                       ),
+                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // HY2 跳跃间隔（hop_interval，如 30s）。
+                      field("跳跃间隔(hop_interval)", hopIntervalCtl),
+                    ],
+                    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                    // HY1 之前只有密码没有带宽和跳跃间隔，补上。
+                    if (isHy1) ...[
+                      field(
+                        "上传带宽(up_mbps)",
+                        upCtl,
+                        keyboardType: TextInputType.number,
+                      ),
+                      field(
+                        "下载带宽(down_mbps)",
+                        downCtl,
+                        keyboardType: TextInputType.number,
+                      ),
+                      field("跳跃间隔(hop_interval)", hopIntervalCtl),
                     ],
                     if (isTuic) ...[
                       dropdown(
@@ -4467,6 +4920,40 @@ class ServerTableCardState extends State<ServerTableCard> {
                         labels: const {"": "默认"},
                       ),
                     ],
+                    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                    // WireGuard 之前整个协议没有编辑字段，只能改别名地址
+                    // 端口；补上私钥、对端公钥、预共享密钥、本地地址、
+                    // MTU、reserved、DNS。
+                    if (isWireguard) ...[
+                      field(
+                        "私钥(private_key)",
+                        wgPrivateKeyCtl,
+                        obscure: true,
+                      ),
+                      field("对端公钥(peer_public_key)", wgPeerPublicKeyCtl),
+                      field(
+                        "预共享密钥(pre_shared_key)",
+                        wgPresharedKeyCtl,
+                        obscure: true,
+                      ),
+                      field(
+                        "本地地址(local_address，多个用逗号隔开)",
+                        wgLocalAddressCtl,
+                      ),
+                      field(
+                        "MTU",
+                        wgMtuCtl,
+                        keyboardType: TextInputType.number,
+                      ),
+                      field(
+                        "Reserved（多个用逗号隔开）",
+                        wgReservedCtl,
+                      ),
+                      field(
+                        "DNS（多个用逗号隔开）",
+                        wgDnsCtl,
+                      ),
+                    ],
                     if (hasTransportSection) ...[
                       const Divider(),
                       const Text(
@@ -4480,12 +4967,48 @@ class ServerTableCardState extends State<ServerTableCard> {
                         networks,
                         (v) => setDialogState(() => network = v),
                       ),
-                      if (network == "ws" || network == "http") ...[
+                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // TCP 伪装类型（v2rayN 叫 RawHeaderType）。
+                      if (network == "tcp")
+                        dropdown(
+                          "伪装类型(type)",
+                          tcpHeaderType,
+                          tcpHeaderTypeOptions,
+                          (v) => setDialogState(() => tcpHeaderType = v),
+                          labels: const {"": "无"},
+                        ),
+                      // karing-v2：KCP 伪装类型 + 种子。
+                      if (network == "kcp") ...[
+                        dropdown(
+                          "伪装类型(type)",
+                          kcpHeaderType,
+                          kcpHeaderTypeOptions,
+                          (v) => setDialogState(() => kcpHeaderType = v),
+                          labels: const {"": "无"},
+                        ),
+                        field("种子(seed)", kcpSeedCtl),
+                      ],
+                      if (network == "ws" ||
+                          network == "http" ||
+                          network == "httpupgrade") ...[
                         field("伪装域名(host)", hostCtl),
                         field("路径(path)", pathCtl),
                       ],
                       if (network == "grpc")
                         field("服务名(service_name)", serviceCtl),
+                      // karing-v2：XHTTP 模式 + 额外配置。
+                      if (network == "xhttp") ...[
+                        field("伪装域名(host)", hostCtl),
+                        field("路径(path)", pathCtl),
+                        dropdown(
+                          "模式(mode)",
+                          xhttpMode,
+                          xhttpModeOptions,
+                          (v) => setDialogState(() => xhttpMode = v),
+                          labels: const {"": "默认"},
+                        ),
+                        field("额外配置(extra)", xhttpExtraCtl),
+                      ],
                     ],
                     if (hasTlsSection) ...[
                       const Divider(),
@@ -4514,6 +5037,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                           (v) => setDialogState(() => fingerprint = v),
                           labels: const {"": "无"},
                         ),
+                        // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                        // ALPN（截图里 v2rayN 就有，Karing 之前没有；多个
+                        // 用逗号隔开，如 h2,http/1.1）。
+                        field("Alpn（多个用逗号隔开）", alpnCtl),
                         SwitchListTile(
                           title: const Text("允许不安全的证书(insecure)"),
                           value: tlsInsecure,
@@ -4623,6 +5150,34 @@ class ServerTableCardState extends State<ServerTableCard> {
     final obfsPassword = obfsPassCtl.text;
     final upMbps = int.tryParse(upCtl.text.trim());
     final downMbps = int.tryParse(downCtl.text.trim());
+    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：读新字段的值。
+    final alpn = alpnCtl.text
+        .split(",")
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final hopInterval = hopIntervalCtl.text.trim();
+    final kcpSeed = kcpSeedCtl.text.trim();
+    final xhttpExtra = xhttpExtraCtl.text.trim();
+    final wgPrivateKey = wgPrivateKeyCtl.text.trim();
+    final wgPeerPublicKey = wgPeerPublicKeyCtl.text.trim();
+    final wgPresharedKey = wgPresharedKeyCtl.text.trim();
+    final wgLocalAddress = wgLocalAddressCtl.text
+        .split(",")
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final wgMtu = int.tryParse(wgMtuCtl.text.trim());
+    final wgReserved = wgReservedCtl.text
+        .split(",")
+        .map((e) => int.tryParse(e.trim()))
+        .whereType<int>()
+        .toList();
+    final wgDns = wgDnsCtl.text
+        .split(",")
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
     for (final ctl in [
       remarkCtl,
       addressCtl,
@@ -4641,11 +5196,23 @@ class ServerTableCardState extends State<ServerTableCard> {
       obfsPassCtl,
       upCtl,
       downCtl,
+      alpnCtl,
+      hopIntervalCtl,
+      kcpSeedCtl,
+      xhttpExtraCtl,
+      vlessEncryptionCtl,
+      wgPrivateKeyCtl,
+      wgPeerPublicKeyCtl,
+      wgPresharedKeyCtl,
+      wgLocalAddressCtl,
+      wgMtuCtl,
+      wgReservedCtl,
+      wgDnsCtl,
     ]) {
       ctl.dispose();
     }
     if (saved != true || !mounted) {
-      return;
+      return false;
     }
 
     final port = int.parse(portText);
@@ -4678,6 +5245,12 @@ class ServerTableCardState extends State<ServerTableCard> {
       } else {
         raw["flow"] = flow;
       }
+      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：VLESS 加密。
+      if (vlessEncryption.isEmpty) {
+        raw.remove("encryption");
+      } else {
+        raw["encryption"] = vlessEncryption;
+      }
     }
     if (isVmess) {
       raw["security"] = security;
@@ -4685,6 +5258,15 @@ class ServerTableCardState extends State<ServerTableCard> {
         raw.remove("alter_id");
       } else {
         raw["alter_id"] = alterId;
+      }
+    }
+    if (showMethodPass) {
+      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：SS 的
+      // UDP over TCP（uot）。
+      if (uot) {
+        raw["uot"] = true;
+      } else {
+        raw.remove("uot");
       }
     }
     if (isHy2) {
@@ -4706,6 +5288,70 @@ class ServerTableCardState extends State<ServerTableCard> {
       } else {
         raw["down_mbps"] = downMbps;
       }
+      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：HY2 跳跃间隔。
+      if (hopInterval.isEmpty) {
+        raw.remove("hop_interval");
+      } else {
+        raw["hop_interval"] = hopInterval;
+      }
+    }
+    if (isHy1) {
+      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：HY1 之前
+      // 只有密码没有带宽和跳跃间隔，补上。
+      if (upMbps == null || upMbps <= 0) {
+        raw.remove("up_mbps");
+      } else {
+        raw["up_mbps"] = upMbps;
+      }
+      if (downMbps == null || downMbps <= 0) {
+        raw.remove("down_mbps");
+      } else {
+        raw["down_mbps"] = downMbps;
+      }
+      if (hopInterval.isEmpty) {
+        raw.remove("hop_interval");
+      } else {
+        raw["hop_interval"] = hopInterval;
+      }
+    }
+    if (isWireguard) {
+      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：WireGuard
+      // 各字段。空值就删掉，不留空字符串。
+      if (wgPrivateKey.isEmpty) {
+        raw.remove("private_key");
+      } else {
+        raw["private_key"] = wgPrivateKey;
+      }
+      if (wgPeerPublicKey.isEmpty) {
+        raw.remove("peer_public_key");
+      } else {
+        raw["peer_public_key"] = wgPeerPublicKey;
+      }
+      if (wgPresharedKey.isEmpty) {
+        raw.remove("pre_shared_key");
+      } else {
+        raw["pre_shared_key"] = wgPresharedKey;
+      }
+      if (wgLocalAddress.isEmpty) {
+        raw.remove("local_address");
+      } else {
+        raw["local_address"] = wgLocalAddress;
+      }
+      if (wgMtu == null || wgMtu <= 0) {
+        raw.remove("mtu");
+      } else {
+        raw["mtu"] = wgMtu;
+      }
+      if (wgReserved.isEmpty) {
+        raw.remove("reserved");
+      } else {
+        raw["reserved"] = wgReserved;
+      }
+      if (wgDns.isEmpty) {
+        raw.remove("dns");
+      } else {
+        raw["dns"] = wgDns;
+      }
     }
     if (isTuic) {
       if (congestion.isEmpty) {
@@ -4721,11 +5367,22 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     if (hasTransportSection) {
       if (network == "tcp") {
-        // 纯 TCP 不用 transport 段，删掉它（和没填过一个意思）。
-        raw.remove("transport");
+        // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：TCP 伪
+        // 装类型。没选/选 none 就是纯 TCP，不用 transport 段，删掉
+        // 它；选了 http 就留一个带 header 的 transport 段。
+        if (tcpHeaderType.isEmpty || tcpHeaderType == "none") {
+          raw.remove("transport");
+        } else {
+          raw["transport"] = {
+            "type": "tcp",
+            "header": {"type": tcpHeaderType},
+          };
+        }
       } else {
         final t = <String, dynamic>{"type": network};
-        if (network == "ws" || network == "http") {
+        if (network == "ws" ||
+            network == "http" ||
+            network == "httpupgrade") {
           if (path.isNotEmpty) {
             t["path"] = path;
           }
@@ -4737,6 +5394,28 @@ class ServerTableCardState extends State<ServerTableCard> {
         } else if (network == "grpc") {
           if (serviceName.isNotEmpty) {
             t["service_name"] = serviceName;
+          }
+        } else if (network == "kcp") {
+          // karing-v2：KCP 伪装类型 + 种子。
+          if (kcpHeaderType.isNotEmpty && kcpHeaderType != "none") {
+            t["header"] = {"type": kcpHeaderType};
+          }
+          if (kcpSeed.isNotEmpty) {
+            t["seed"] = kcpSeed;
+          }
+        } else if (network == "xhttp") {
+          // karing-v2：XHTTP 模式 + 额外配置 + host/path。
+          if (path.isNotEmpty) {
+            t["path"] = path;
+          }
+          if (host.isNotEmpty) {
+            t["host"] = host;
+          }
+          if (xhttpMode.isNotEmpty) {
+            t["mode"] = xhttpMode;
+          }
+          if (xhttpExtra.isNotEmpty) {
+            t["extra"] = xhttpExtra;
           }
         }
         raw["transport"] = t;
@@ -4761,6 +5440,12 @@ class ServerTableCardState extends State<ServerTableCard> {
           tls["server_name"] = sni;
         }
         tls["insecure"] = tlsInsecure;
+        // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN。
+        if (alpn.isEmpty) {
+          tls.remove("alpn");
+        } else {
+          tls["alpn"] = alpn;
+        }
         if (fingerprint.isEmpty) {
           tls.remove("utls");
         } else {
@@ -4784,7 +5469,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     ServerManager.setDirty(true);
     await ServerManager.saveServerConfig();
     if (!mounted) {
-      return;
+      return false;
     }
     setState(() {
       _orderedServers = List.of(widget.servers);
@@ -4795,6 +5480,94 @@ class ServerTableCardState extends State<ServerTableCard> {
         duration: Duration(seconds: 2),
       ),
     );
+    return true;
+  }
+
+  /// karing-v2：创建节点（aa 2026-12-07：分组菜单“创建节点”里选协议
+  /// 后调）。新建一个指定协议的空节点放进分组，打开编辑框让用户填；
+  /// 点确定就留下（已保存），点取消就把刚建的空节点删掉，不留垃圾节点。
+  Future<void> createServer(String groupid, String type) async {
+    final group = ServerManager.getByGroupId(groupid);
+    if (group == null) {
+      return;
+    }
+    final server = ProxyConfig();
+    server.type = type;
+    server.groupid = groupid;
+    server.tag = "";
+    server.server = "";
+    server.serverport = 0;
+    server.raw = <String, dynamic>{"type": type, "tag": ""};
+    group.servers.add(server);
+    server.index = group.servers.length - 1;
+    final saved = await _editServer(server);
+    if (!saved) {
+      group.servers.remove(server);
+      ServerManager.setDirty(true);
+      await ServerManager.saveServerConfig();
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _orderedServers = List.of(widget.servers);
+    });
+  }
+
+  /// karing-v2：从剪贴板导入分享链接到指定分组（aa 2026-12-07：
+  /// 分组菜单“创建节点”里的剪贴板导入）。和 _pasteServers 一样，
+  /// 只是目标分组由调用方指定（右键点的那个分组），不是当前显示的分组。
+  Future<void> pasteServersToGroup(String groupid) async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim() ?? "";
+    if (text.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "剪贴板里没有可粘贴的节点链接");
+      return;
+    }
+    final group = ServerManager.getByGroupId(groupid);
+    if (group == null) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "找不到分组，请先选择一个分组");
+      return;
+    }
+    final before = group.servers.length;
+    final eu = TransExceptionAndUnsupport();
+    try {
+      await V2RayTxtUtils.tryConvert(text, group, eu);
+    } catch (err) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "解析节点链接失败：$err");
+      return;
+    }
+    final added = group.servers.length - before;
+    if (!mounted) {
+      return;
+    }
+    if (added > 0) {
+      ServerManager.setDirty(true);
+      await ServerManager.saveServerConfig();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _orderedServers = List.of(widget.servers);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("已添加 $added 个节点到「${_groupRemark(group.groupid)}」"),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    await DialogUtils.showAlertDialog(context, "没有解析出节点，请检查剪贴板内容");
   }
 
   /// 粘贴节点：读剪贴板里的节点链接文本，解析后加进当前显示的分组。
