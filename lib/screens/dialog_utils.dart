@@ -284,6 +284,15 @@ class DialogUtils {
                 keyboardType: keyboardType,
                 inputFormatters: inputFormatters,
                 textInputAction: TextInputAction.done,
+                autofocus: true,
+                onSubmitted: (_) {
+                  if (!context.mounted) {
+                    return;
+                  }
+                  if (callback(textController.text)) {
+                    Navigator.pop(context, textController.text);
+                  }
+                },
                 decoration: InputDecoration(labelText: labelText),
                 textAlign: TextAlign.start,
                 obscureText: obscureText,

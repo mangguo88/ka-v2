@@ -2364,9 +2364,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       onSecondaryTap: isAll ? null : () => _showGroupMenu(groupid),
       borderRadius: BorderRadius.circular(999),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 30),
+        constraints: const BoxConstraints(minHeight: 26),
         margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         decoration: BoxDecoration(
           color: selected ? accent : ThemeDefine.webPanel(context),
           borderRadius: BorderRadius.circular(999),
@@ -2397,7 +2397,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     _syncGroupOrder();
     final accent = ThemeDefine.accentColor(context);
     return SizedBox(
-      height: 30,
+      height: 26,
       child: Row(
         children: [
           Expanded(
@@ -2450,7 +2450,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
               child: Container(
                 constraints: const BoxConstraints(
                   minWidth: 32,
-                  minHeight: 30,
+                  minHeight: 26,
                 ),
                 decoration: BoxDecoration(
                   // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
@@ -2624,6 +2624,54 @@ class _GridDragRecognizer extends OneSequenceGestureRecognizer {
 
   @override
   String get debugDescription => 'grid drag';
+}
+
+/// karing-v2：列表行拖动排序的启动器——ReorderableDelayedDragStartListener
+/// 的按设备区分版（aa 2026-12-07：列表拖动排序失效）。
+/// 根因：Delayed 要求指针在行上按住 500ms 不动才开始拖，500ms 前一动
+/// 就直接判负；aa 按 v2rayN 的习惯按住就拖，拖从来没启动过，看起来
+/// 就是功能没了（不是功能被删了）。最小复现已在 flutter test 里验过：
+/// 不按住直接拖，Delayed 下顺序纹丝不动；Immediate 下一拖就换位，
+/// 单击选中、双击设为当前都还在。
+/// 鼠标（Windows）用 Immediate：按住直接拖，和 v2rayN 一样；
+/// 触屏仍用 Delayed 长按拖，不然手指一滑列表就变成拖排序、滚不动了。
+/// 做法和 ReorderableDragStartListener 一样：Listener 收到 pointerDown
+/// 就调 SliverReorderableList.startItemDragReorder，只换识别器。
+class _RowDragStartListener extends StatelessWidget {
+  const _RowDragStartListener({
+    super.key,
+    required this.index,
+    required this.child,
+  });
+
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (PointerDownEvent event) {
+        if ((event.buttons & kPrimaryButton) == 0) {
+          return;
+        }
+        final list = SliverReorderableList.maybeOf(context);
+        if (list == null) {
+          return;
+        }
+        final recognizer = event.kind == PointerDeviceKind.mouse
+            ? ImmediateMultiDragGestureRecognizer(debugOwner: this)
+            : DelayedMultiDragGestureRecognizer(debugOwner: this);
+        recognizer.gestureSettings =
+            MediaQuery.maybeGestureSettingsOf(context);
+        list.startItemDragReorder(
+          index: index,
+          event: event,
+          recognizer: recognizer,
+        );
+      },
+      child: child,
+    );
+  }
 }
 
 class ServerTableCard extends StatefulWidget {
@@ -5057,11 +5105,13 @@ class ServerTableCardState extends State<ServerTableCard> {
       itemBuilder: (context, index) {
         final server = _orderedServers[index];
         final isAlt = index.isOdd;
-        // karing-v2：整行都能长按拖动排序（aa 2026-12-07：之前只能抓住
-        // 24px 把手才拖得动）。ReorderableDelayedDragStartListener 包住
-        // 整行：按住 500ms 后拖动才开始拖，快速点选/双击/滚动不受影响；
-        // 拖动时行跟着鼠标走、目标位置留空位（ReorderableListView 自带）。
-        return ReorderableDelayedDragStartListener(
+        // karing-v2：整行都能拖动排序（aa 2026-12-07：之前只能抓住
+        // 24px 把手才拖得动）。_RowDragStartListener 包住整行：鼠标按住
+        // 直接拖（不用等 500ms，之前 Delayed 版按住就拖会直接判负、
+        // 看起来像功能失效了），触屏仍长按 500ms 后拖以免挡住滚动；
+        // 快速点选/双击不受影响；拖动时行跟着鼠标走、目标位置留空位
+        // （ReorderableListView 自带）。
+        return _RowDragStartListener(
           key: _itemKeyFor(server.tag),
           index: index,
           child: Container(
