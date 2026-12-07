@@ -395,11 +395,14 @@ class FlutterVpnService {
           continue;
         }
         return VpnServiceResultError(
-          'port $port is still occupied by karingService.exe (PID $pid) after killing it, please close it in Task Manager and retry',
+          '端口 $port 还被 karingService.exe (PID $pid) 占着（自动结束失败）。请打开任务管理器，手动结束 karingService.exe，再重新连接。',
         );
       }
       return VpnServiceResultError(
-        'port $port is occupied by $who, please close it or change the proxy port in settings and retry',
+        '端口 $port 已被 $who 占用，服务无法启动。\n'
+        '二选一：\n'
+        '1. 关掉 $who（任务管理器里结束掉它），再重新连接；\n'
+        '2. 改端口：设置 → 端口 → 把被占的端口改成别的（比如 SOCKS 端口改成 10818、HTTP 端口改成 10819），改完断开重连一次。',
       );
     }
     return null;
@@ -467,7 +470,7 @@ class FlutterVpnService {
       return VpnServiceWaitResult(
         VpnServiceWaitType.done,
         VpnServiceResultError(
-          'service control port ${_preparedConfig?.control_port ?? 0} is occupied by another process, please close it and retry',
+          '服务控制端口 ${_preparedConfig?.control_port ?? 0} 已被别的程序占用，请关掉占着它的程序后重试。',
         ),
       );
     }

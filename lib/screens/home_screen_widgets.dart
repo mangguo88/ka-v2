@@ -2351,7 +2351,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     final selected = groupid == widget.currentGroupId;
     final accent = ThemeDefine.accentColor(context);
     // karing-v2：key 只给“所有”（它是 ReorderableListView 的直接子项，
-    // 必须有 key）；分组胶囊外面包了 ReorderableDelayedDragStartListener，
+    // 必须有 key）；分组胶囊外面包了 _RowDragStartListener，
     // key 在监听器上，这里不再重复设（重复 key 会报错）。
     return InkWell(
       key: isAll ? ValueKey("group-$groupid") : null,
@@ -2430,7 +2430,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
               children: [
                 _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
                 for (final groupid in _groupOrder)
-                  ReorderableDelayedDragStartListener(
+                  // karing-v2：分组胶囊拖动排序——之前用
+                  // ReorderableDelayedDragStartListener，须按住 500ms
+                  // 不动才拖，按住就拖直接判负、看起来像拖不动（aa
+                  // 2026-12-07：创建的分组不能拖动排序）。换成和节点行
+                  // 一样的 _RowDragStartListener：鼠标按住直接拖，触屏
+                  // 仍长按拖以免挡住横向滚动；单击选分组不受影响。
+                  _RowDragStartListener(
                     key: ValueKey("group-$groupid"),
                     index: _groupOrder.indexOf(groupid) + 1,
                     child: _pill(
@@ -2460,13 +2466,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
                   border: Border.all(color: accent),
                 ),
                 alignment: Alignment.center,
-                child: Text(
-                  "+",
-                  style: TextStyle(
-                    fontSize: ThemeDefine.scaledFontSize(18),
-                    fontWeight: ThemeDefine.kFontWeightBody,
-                    color: ThemeDefine.selectedTextColor(context),
-                  ),
+                // karing-v2：加号用 Icon 不用 Text("+")——Text 的
+                // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
+                // Icons.add 是居中画的，加号正好落在背景框正中。
+                child: Icon(
+                  Icons.add,
+                  size: ThemeDefine.scaledFontSize(18),
+                  color: ThemeDefine.selectedTextColor(context),
                 ),
               ),
             ),
@@ -2774,6 +2780,10 @@ class ServerTableCardState extends State<ServerTableCard> {
   final Map<String, GlobalKey> _itemKeys = {};
   // karing-v2：框选状态（矩形是 Stack 局部坐标）。
   final GlobalKey _marqueeAreaKey = GlobalKey();
+  // karing-v2：表头 GlobalKey——框选识别器按在表头上时不抢手势，
+  // 否则表头列宽拖动柄（和延迟排序按钮）一按就被框选赢下竞技场、
+  // 拖列宽没反应（aa 2026-12-07：表格拖动列宽失效）。
+  final GlobalKey _headerKey = GlobalKey();
   bool _marqueeActive = false;
   Offset _marqueeStart = Offset.zero;
   Offset _marqueeCurrent = Offset.zero;
@@ -3113,6 +3123,18 @@ class ServerTableCardState extends State<ServerTableCard> {
     return null;
   }
 
+  /// karing-v2：按下的点是否落在表头里（列宽拖动柄、延迟排序按钮
+  /// 都在表头上，框选不该抢这些地方的手势）。
+  bool _isInHeader(Offset globalPosition) {
+    final box =
+        _headerKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      return false;
+    }
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    return rect.contains(globalPosition);
+  }
+
   // ------------------------------------------------------------------
   // karing-v2：框选——空白处按住左键拖动，画橡皮筋矩形，框住多少选
   // 多少，松开确认。手势区分：空白处按下 → 框选；节点上按下 →
@@ -3189,7 +3211,8 @@ class ServerTableCardState extends State<ServerTableCard> {
         _MarqueeRecognizer: GestureRecognizerFactoryWithHandlers<
             _MarqueeRecognizer>(
           () => _MarqueeRecognizer(
-            isBlank: (position) => _hitItemAt(position) == null,
+            isBlank: (position) =>
+                _hitItemAt(position) == null && !_isInHeader(position),
             onStart: _onMarqueeStart,
             onUpdate: _onMarqueeUpdate,
             onEnd: _onMarqueeEnd,
@@ -3740,7 +3763,15 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   /// 右键点某一行，弹出上下文菜单：复制节点 / 测延迟 / 删除节点。
+  /// karing-v2：框选/多选后右键点的是已选中的行，弹批量菜单：复制
+  /// 选中节点链接（就是分享链接）/ 删除选中节点 / 移动到分组；
+  /// 右键点的是没选中的行，还是单节点菜单。
   Future<void> _showRowMenu(ProxyConfig server) async {
+    if (_multiSelectedTags.isNotEmpty &&
+        _multiSelectedTags.contains(server.tag)) {
+      await _showBatchMenu();
+      return;
+    }
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
     final position = RelativeRect.fromRect(
@@ -3783,6 +3814,190 @@ class ServerTableCardState extends State<ServerTableCard> {
         await _deleteServer(server);
         break;
     }
+  }
+
+  /// karing-v2：批量右键菜单（框选/Ctrl+A 多选后右键已选中的行）：
+  /// 复制选中节点链接、删除选中节点、移动到分组。
+  Future<void> _showBatchMenu() async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(
+        _secondaryTapPosition.dx,
+        _secondaryTapPosition.dy,
+        1,
+        1,
+      ),
+      Offset.zero & overlay.size,
+    );
+    final count = _multiSelectedTags.length;
+    final result = await showMenu<String>(
+      context: context,
+      position: position,
+      items: [
+        PopupMenuItem(
+          value: "copy",
+          child: Text("复制选中节点链接（$count 个）"),
+        ),
+        PopupMenuItem(
+          value: "delete",
+          child: Text("删除选中节点（$count 个）"),
+        ),
+        PopupMenuItem(
+          value: "move",
+          child: Text("移动到分组…（$count 个）"),
+        ),
+      ],
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    switch (result) {
+      case "copy":
+        await _copySelected();
+        break;
+      case "delete":
+        await _deleteSelected();
+        break;
+      case "move":
+        await _moveSelectedToGroup();
+        break;
+    }
+  }
+
+  /// karing-v2：批量删除选中的节点（框选/Ctrl+A 多选后右键菜单）。
+  Future<void> _deleteSelected() async {
+    final selected = _orderedServers
+        .where((e) => _multiSelectedTags.contains(e.tag))
+        .toList();
+    if (selected.isEmpty) {
+      return;
+    }
+    final ok = await DialogUtils.showConfirmDialog(
+      context,
+      "确定删除选中的 ${selected.length} 个节点吗？",
+    );
+    if (ok != true || !mounted) {
+      return;
+    }
+    final use = ServerManager.getUse();
+    for (final server in selected) {
+      final group = ServerManager.getByGroupId(server.groupid);
+      group?.servers.removeWhere((e) => e.tag == server.tag);
+      use.fav.removeWhere(
+        (e) => e.tag == server.tag && e.groupid == server.groupid,
+      );
+      use.recent.removeWhere(
+        (e) => e.tag == server.tag && e.groupid == server.groupid,
+      );
+    }
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    await ServerManager.saveUse();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _multiSelectedTags.clear();
+      _orderedServers = List.of(widget.servers);
+    });
+  }
+
+  /// karing-v2：批量移动选中的节点到另一个分组（框选/Ctrl+A 多选后
+  /// 右键菜单）。订阅分组（远程）不参与，下次订阅更新会把移进去的
+  /// 节点冲掉；移进自己所在分组的节点直接跳过。
+  Future<void> _moveSelectedToGroup() async {
+    final selected = _orderedServers
+        .where((e) => _multiSelectedTags.contains(e.tag))
+        .toList();
+    if (selected.isEmpty) {
+      return;
+    }
+    final targets = widget.groups.where((g) => !g.isRemote()).toList();
+    if (targets.isEmpty) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "没有可移动到的分组");
+      return;
+    }
+    final picked = await DialogUtils.showStringPickerDialog(
+      context,
+      "移动到分组",
+      targets.map((g) {
+        final remark = g.remark.trim();
+        return remark.isEmpty ? g.groupid : remark;
+      }).toList(),
+      null,
+    );
+    final pickedName = picked?.data;
+    if (pickedName == null || !mounted) {
+      return;
+    }
+    ServerConfigGroupItem? target;
+    for (final g in targets) {
+      final remark = g.remark.trim();
+      if ((remark.isEmpty ? g.groupid : remark) == pickedName) {
+        target = g;
+        break;
+      }
+    }
+    if (target == null) {
+      return;
+    }
+    final use = ServerManager.getUse();
+    var moved = 0;
+    for (final server in selected) {
+      if (server.groupid == target.groupid) {
+        continue;
+      }
+      final oldGroupId = server.groupid;
+      final source = ServerManager.getByGroupId(oldGroupId);
+      source?.servers.removeWhere((e) => e.tag == server.tag);
+      server.groupid = target.groupid;
+      server.index = target.servers.length;
+      target.servers.add(server);
+      for (final fav in use.fav) {
+        if (fav.tag == server.tag && fav.groupid == oldGroupId) {
+          fav.groupid = target.groupid;
+        }
+      }
+      for (final recent in use.recent) {
+        if (recent.tag == server.tag && recent.groupid == oldGroupId) {
+          recent.groupid = target.groupid;
+        }
+      }
+      moved++;
+    }
+    if (moved == 0) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(
+        context,
+        "选中的节点已经在「$pickedName」分组里",
+      );
+      return;
+    }
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    await ServerManager.saveUse();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _multiSelectedTags.clear();
+      _orderedServers = List.of(widget.servers);
+    });
+    if (!mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("已移动 $moved 个节点到「$pickedName」"),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   /// 重启服务（v2rayN 同款）：不换节点、不动系统代理开关本身的状态，
@@ -5069,6 +5284,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// karing-v2：列表视图——表头 + 节点行（拖动排序）。窄屏时整体横向可滑。
   Widget _buildTable(bool narrowTable, double tableWidth) {
     final header = Container(
+      key: _headerKey,
       decoration: BoxDecoration(
         color: ThemeDefine.webThead(context),
         border: Border(
