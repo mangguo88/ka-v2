@@ -2607,7 +2607,12 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             color: selected ? accent : ThemeDefine.webBorder(context),
           ),
         ),
-        alignment: Alignment.center,
+        // karing-v2：这里不能写 alignment: Alignment.center——
+        // Container 带 alignment 时在 Wrap 里会撑满整行宽，一个
+        // 分组占一整行（aa 2026-12-08 晚真机验出，d76306c2 同款
+        // bug 重犯）。不写 alignment，胶囊只按文字+padding 宽，
+        // 一行放多个、放不下才折行；文字靠 padding 上下 2px 基本
+        // 居中（26 高里只差约 1px，看不出来）。
         child: Text(
           label,
           maxLines: 1,
@@ -2679,10 +2684,12 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             onTap: _createGroup,
             borderRadius: BorderRadius.circular(999),
             child: Container(
-              constraints: const BoxConstraints(
-                minWidth: 32,
-                minHeight: 26,
-              ),
+              // karing-v2：加号定死 32x26（原来只写 minWidth/minHeight
+              // 又带 alignment: center，在 Wrap 里会撑满整行宽、
+              // 一个加号占一整行，跟 _pill 同款 bug）；定死尺寸后
+              // alignment 只把加号居中在 32x26 框里，不再撑宽。
+              width: 32,
+              height: 26,
               decoration: BoxDecoration(
                 // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
                 // “所有”胶囊同色（aa 2026-12-06 定）。
