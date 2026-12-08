@@ -2521,6 +2521,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       final accent = ThemeDefine.accentColor(context);
       final inactiveColor = ThemeDefine.bodyTextColor(context);
       return [
+        // karing-v2：代理开关前加“重启服务器”图标（aa 2026-12-08：
+        // v2rayN 同款重启服务器功能，不换节点、只把代理核心停掉再用
+        // 当前配置重新拉起来；服务未运行时点它会提示“服务未在运行”）。
+        _topIconButton(
+          icon: Icons.refresh,
+          tooltip: "重启服务器",
+          onPressed: () => _tableKey.currentState?.restartService(),
+        ),
+        const SizedBox(width: 4),
         _TopBarSwitch(
           label: "代理",
           getValue: VPNService.getSystemProxyEnable,
@@ -2803,11 +2812,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       ),
       // karing-v2：状态栏改回一行显示（aa 2026-12-08：两行太宽）。
       // 用 Wrap：宽屏时全在一行；页面缩小时超长的部分自动折到第二行，
-      // 不截掉、不隐藏；两行之间行距收紧（runSpacing 2）。
+      // 不截掉、不隐藏；第二行靠左对齐（alignment start），两行之间
+      // 行距收紧到 0（aa 2026-12-08：两行显示行间距缩小）。
       child: Wrap(
+        alignment: WrapAlignment.start,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
-        runSpacing: 2,
+        runSpacing: 0,
         children: [
           Tooltip(
             message: stateTooltip,

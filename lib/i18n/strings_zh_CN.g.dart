@@ -851,7 +851,7 @@ class Translations$meta$zh_CN implements Translations$meta$en {
 	@override String get profileAddUrlOrContent => '添加配置链接';
 	@override String get profileExists => '配置已存在,请勿重复添加';
 	@override String get profileUrlOrContent => '配置链接/内容';
-	@override String get profileUrlOrContentHit => '配置链接/内容[必填] (支持Clash,V2ray(支持批量),Stash,Karing,Sing-box,Shadowsocks,Sub,Github配置链接)';
+	@override String get profileUrlOrContentHit => '可填配置链接、节点内容，或留空 (支持Clash,V2ray(支持批量),Stash,Karing,Sing-box,Shadowsocks,Sub,Github配置链接)';
 	@override String get profileUrlOrContentCannotEmpty => '配置链接不能为空';
 	@override String profileAddFailedFormatException({required Object p}) => '格式错误,请订正后重新添加:${p}';
 	@override String profileAddFailedThenDownloadAndImport({required Object p}) => '添加失败:${p}, 请尝试修改[UserAgent]后重试,或者用设备自带的浏览器打开配置链接,并将浏览器下载的配置文件导入到本应用';
@@ -1505,7 +1505,7 @@ extension on TranslationsZhCn {
 			'meta.profileAddUrlOrContent' => '添加配置链接',
 			'meta.profileExists' => '配置已存在,请勿重复添加',
 			'meta.profileUrlOrContent' => '配置链接/内容',
-			'meta.profileUrlOrContentHit' => '配置链接/内容[必填] (支持Clash,V2ray(支持批量),Stash,Karing,Sing-box,Shadowsocks,Sub,Github配置链接)',
+			'meta.profileUrlOrContentHit' => '可填配置链接、节点内容，或留空 (支持Clash,V2ray(支持批量),Stash,Karing,Sing-box,Shadowsocks,Sub,Github配置链接)',
 			'meta.profileUrlOrContentCannotEmpty' => '配置链接不能为空',
 			'meta.profileAddFailedFormatException' => ({required Object p}) => '格式错误,请订正后重新添加:${p}',
 			'meta.profileAddFailedThenDownloadAndImport' => ({required Object p}) => '添加失败:${p}, 请尝试修改[UserAgent]后重试,或者用设备自带的浏览器打开配置链接,并将浏览器下载的配置文件导入到本应用',

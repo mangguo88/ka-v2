@@ -38,6 +38,7 @@ import 'package:karing/screens/widgets/text.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:tuple/tuple.dart';
+import 'package:uuid/uuid.dart';
 import 'package:vpn_service/state.dart';
 import 'package:vpn_service/vpn_service.dart';
 
@@ -2220,13 +2221,11 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     final createGroupId =
         isAll ? ServerManager.getCustomGroupId() : groupid;
     final group = ServerManager.getByGroupId(groupid);
-    // karing-v2：订阅分组只显示改名/隐藏-1节点/删除三项（aa
-    // 2026-12-08）；创建的本地分组只显示改名/隐藏-1节点/创建节点/
-    // 删除四项（aa 2026-12-08）。订阅分组的节点来自订阅链接，手动
-    // 建节点、再加订阅链接、新建分组都不适用；新建分组、添加订阅链接
-    // 是全局操作，只留在“所有”里。分组菜单各项行距收紧（每行 36px，
-    // “所有”仍用默认 48px）。
-    final isSubscribe = group?.isRemote() ?? false;
+    // karing-v2：订阅分组显示改名/隐藏-1节点/创建节点/删除四项
+    // （aa 2026-12-08：订阅分组也要能在当前分组创建节点）；创建的
+    // 本地分组同样四项。新建分组、添加订阅链接是全局操作，只留在
+    // “所有”里。分组菜单各项行距收紧（每行 36px，“所有”仍用默认
+    // 48px）。
     final menuItemHeight =
         isAll ? kMinInteractiveDimension : 36.0;
     final result = await showMenu<String>(
@@ -2263,13 +2262,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           ),
         // karing-v2：创建节点（aa 2026-12-07）：弹出 v2rayN 同款新
         // 建节点列表（剪贴板导入/扫码/自定义/各协议），选一个就建。
-        // 本地分组和“所有”有，订阅分组没有。
-        if (!isSubscribe)
-          PopupMenuItem(
-            value: "createServer",
-            height: menuItemHeight,
-            child: const Text("创建节点"),
-          ),
+        // 在当前分组创建（aa 2026-12-08：订阅分组也要有，节点落在
+        // 右键点的这个分组里；“所有”里点它落到内置“自定义”分组）。
+        PopupMenuItem(
+          value: "createServer",
+          height: menuItemHeight,
+          child: const Text("创建节点"),
+        ),
         if (!isBuiltin && !isAll)
           PopupMenuItem(
             value: "delete",
@@ -2632,87 +2631,94 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     );
   }
 
-  /// karing-v2：可拖动的分组胶囊（配合 Wrap 折行用）。按住胶囊拖到另
-  /// 一个胶囊上松开就换位；“所有”不可拖、也不可被插到前面（它不在
-  /// 这里，不包 Draggable）。鼠标按住直接拖，触屏长按拖。
-  Widget _draggablePill(String groupid) {
-    final pill = _pill(
-      "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
-      groupid,
-    );
-    return DragTarget<String>(
-      builder: (context, candidateData, rejectedData) {
-        return Draggable<String>(
-          data: groupid,
-          feedback: Material(color: Colors.transparent, child: pill),
-          childWhenDragging: Opacity(opacity: 0.4, child: pill),
-          child: pill,
-        );
-      },
-      onAcceptWithDetails: (details) {
-        final draggedId = details.data;
-        if (draggedId == groupid) {
-          return;
-        }
-        setState(() {
-          final order = List<String>.from(_groupOrder);
-          order.remove(draggedId);
-          final targetIndex = order.indexOf(groupid);
-          order.insert(targetIndex, draggedId);
-          _groupOrder = order;
-        });
-        // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
-        _saveGroupOrder();
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     // 每帧对账一次：配置异步加载完重建时胶囊能跟上。
     _syncGroupOrder();
     final accent = ThemeDefine.accentColor(context);
-    // karing-v2：分组胶囊自动折行（aa 2026-12-08：页面缩小时折成两
-    // 行，不要横向滚动藏起后面的分组）。横向 ReorderableListView 只
-    // 会横向滚动、不会折行，改成 Wrap；拖动排序改用 Draggable/
-    // DragTarget（按住胶囊拖到另一个胶囊上松开换位），“所有”不可拖。
-    // 胶囊自带右边 6px 间距，行间距 4px。
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      runSpacing: 4,
-      children: [
-        _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
-        for (final groupid in _groupOrder) _draggablePill(groupid),
-        Tooltip(
-          message: "新建分组",
-          child: InkWell(
-            onTap: _createGroup,
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              constraints: const BoxConstraints(
-                minWidth: 32,
-                minHeight: 26,
-              ),
-              decoration: BoxDecoration(
-                // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
-                // “所有”胶囊同色（aa 2026-12-06 定）。
-                color: accent,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: accent),
-              ),
-              alignment: Alignment.center,
-              // karing-v2：加号用 Icon 不用 Text("+")——Text 的
-              // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
-              // Icons.add 是居中画的，加号正好落在背景框正中。
-              child: Icon(
-                Icons.add,
-                size: ThemeDefine.scaledFontSize(18),
-                color: ThemeDefine.selectedTextColor(context),
+    return SizedBox(
+      height: 26,
+      child: Row(
+        children: [
+          Expanded(
+            child: ReorderableListView(
+              scrollDirection: Axis.horizontal,
+              buildDefaultDragHandles: false,
+              onReorderItem: (oldIndex, newIndex) {
+                // index 0 是“所有”，不可拖、不可被插到前面。
+                // 注意：onReorderItem 的 newIndex 框架已按“移走旧项”调过，
+                // 回调里直接 removeAt/insert，不要再减一（旧 onReorder
+                // 才需要手动减一）。
+                if (oldIndex == 0) {
+                  return;
+                }
+                final combined = <String>[
+                  ThemeDefine.kAllGroupsId,
+                  ..._groupOrder,
+                ];
+                if (newIndex == 0) {
+                  newIndex = 1;
+                }
+                final id = combined.removeAt(oldIndex);
+                combined.insert(newIndex, id);
+                setState(() {
+                  _groupOrder = combined.sublist(1);
+                });
+                // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
+                _saveGroupOrder();
+              },
+              children: [
+                _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
+                for (final groupid in _groupOrder)
+                  // karing-v2：分组胶囊拖动排序——之前用
+                  // ReorderableDelayedDragStartListener，须按住 500ms
+                  // 不动才拖，按住就拖直接判负、看起来像拖不动（aa
+                  // 2026-12-07：创建的分组不能拖动排序）。换成和节点行
+                  // 一样的 _RowDragStartListener：鼠标按住直接拖，触屏
+                  // 仍长按拖以免挡住横向滚动；单击选分组不受影响。
+                  _RowDragStartListener(
+                    key: ValueKey("group-$groupid"),
+                    index: _groupOrder.indexOf(groupid) + 1,
+                    child: _pill(
+                      "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
+                      groupid,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: "新建分组",
+            child: InkWell(
+              onTap: _createGroup,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minWidth: 32,
+                  minHeight: 26,
+                ),
+                decoration: BoxDecoration(
+                  // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
+                  // “所有”胶囊同色（aa 2026-12-06 定）。
+                  color: accent,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: accent),
+                ),
+                alignment: Alignment.center,
+                // karing-v2：加号用 Icon 不用 Text("+")——Text 的
+                // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
+                // Icons.add 是居中画的，加号正好落在背景框正中。
+                child: Icon(
+                  Icons.add,
+                  size: ThemeDefine.scaledFontSize(18),
+                  color: ThemeDefine.selectedTextColor(context),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -2833,6 +2839,7 @@ class _GridDragRecognizer extends OneSequenceGestureRecognizer {
 /// 就调 SliverReorderableList.startItemDragReorder，只换识别器。
 class _RowDragStartListener extends StatelessWidget {
   const _RowDragStartListener({
+    super.key,
     required this.index,
     required this.child,
   });
@@ -2938,15 +2945,19 @@ class ServerTableCard extends StatefulWidget {
 enum _LatencySortMode { none, ascending, descending }
 
 class ServerTableCardState extends State<ServerTableCard> {
-  // karing-v2：表格列宽默认值（类型 105 / 别名 228 / 地址 246 / 端口 86 /
-  // 协议 64 / TLS 76 / 分组 76 / 延迟 105，总宽 986；默认收窄过，
-  // 比原来 1100 紧凑；用户拖过的列宽存配置里，不走这组默认值）。
+  // karing-v2：表格列宽默认值（数列 40 / 类型 56 / 别名 120 / 地址 140 /
+  // 端口 64 / 协议 52 / TLS 76 / 分组 76 / 延迟 105，总宽 729；
+  // aa 2026-12-08：类型前面加排序数字栏，表头叫“数列”、默认 3 位
+  // 数字宽；数列栏不给拖列宽手柄、左右留白 4px；协议栏 64 还是太宽、
+  // 只留到能显示 tcp/ws/grpc（4 个字母）就够，收到 52；用户拖过的
+  // 列宽存配置里，不走这组默认值）。
   static const List<(String, String, double)> _columns = [
-    ("type", "类型", 64),
-    ("alias", "别名", 160),
-    ("address", "地址", 180),
-    ("port", "端口", 86),
-    ("transport", "协议", 64),
+    ("index", "数列", 40),
+    ("type", "类型", 56),
+    ("alias", "别名", 120),
+    ("address", "地址", 140),
+    ("port", "端口", 64),
+    ("transport", "协议", 52),
     ("tls", "TLS", 76),
     ("group", "分组", 76),
     ("latency", "延迟", 105),
@@ -3009,6 +3020,10 @@ class ServerTableCardState extends State<ServerTableCard> {
   Future<void> testAll() => _testAll();
 
   Future<void> testCurrentGroup() => _testCurrentGroup();
+
+  /// karing-v2：顶栏“重启服务器”按钮的公开入口（首页经 GlobalKey
+  /// 调用；aa 2026-12-08：代理开关前加 v2rayN 同款重启服务器图标）。
+  Future<void> restartService() => _restartService();
 
   Future<void> testCurrentServer() async {
     ProxyConfig? server;
@@ -4469,7 +4484,11 @@ class ServerTableCardState extends State<ServerTableCard> {
           ? _s(raw, "auth_str")
           : _s(raw, "auth"),
     );
-    final alterIdCtl = TextEditingController(text: _s(raw, "alter_id"));
+    final alterIdCtl = TextEditingController(
+      // karing-v2：VMess 额外 ID 默认 0（aa 2026-12-08：v2rayN
+      // 面板里额外 ID 默认就是 0，空着新建时不好认）。
+      text: _s(raw, "alter_id").isEmpty ? "0" : _s(raw, "alter_id"),
+    );
     final sniCtl = TextEditingController(text: _s(tls, "server_name"));
     final hostCtl = TextEditingController(text: _transportHost(transport));
     final pathCtl = TextEditingController(text: _s(transport, "path"));
@@ -4491,6 +4510,12 @@ class ServerTableCardState extends State<ServerTableCard> {
         TextEditingController(text: _s(raw, "hop_interval"));
     final kcpSeedCtl = TextEditingController(
       text: _s(transport, "seed"),
+    );
+    // karing-v2：VMess Finalmask（aa 2026-12-08：v2rayN 面板里
+    // 传输方式那块有这个框；sing-box 不认它，只存下来、编辑时照
+    // 样显示，不影响代理）。
+    final finalmaskCtl = TextEditingController(
+      text: _s(raw, "finalmask"),
     );
     final xhttpExtraCtl = TextEditingController(
       text: _s(transport, "extra"),
@@ -4633,6 +4658,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     // SS 的 UDP over TCP（v2rayN 叫 UoT）：sing-box 里叫 uot。
     bool uot = raw["uot"] == true;
+    // karing-v2：VMess 开启 Mux 多路复用（aa 2026-12-08：v2rayN
+    // 面板里有这个开关；sing-box 出站认 mux.enabled，存 raw["mux"]）。
+    bool mux = _asMap(raw["mux"])["enabled"] == true;
     // TLS 安全类型：none=不启用，tls=普通 TLS，reality=Reality。
     String tlsMode;
     if (tls["enabled"] != true) {
@@ -4693,6 +4721,64 @@ class ServerTableCardState extends State<ServerTableCard> {
                               labelText: label,
                               border: const OutlineInputBorder(),
                               isDense: true,
+                            ),
+                          ),
+                        );
+                      }
+
+                      // karing-v2：数字微调框（aa 2026-12-08：端口框里加
+                      // 上下箭头微调数值）。上箭头 +1、下箭头 -1，夹在
+                      // min~max 之间；点箭头直接改 controller 的文字，
+                      // 保存时照常从 controller 读数，不用额外刷新。
+                      Widget numberField(
+                        String label,
+                        TextEditingController ctl, {
+                        int min = 1,
+                        int max = 65535,
+                      }) {
+                        void step(int delta) {
+                          final current =
+                              int.tryParse(ctl.text.trim()) ?? min;
+                          final next = (current + delta).clamp(min, max);
+                          ctl.text = next.toString();
+                          ctl.selection = TextSelection.collapsed(
+                            offset: ctl.text.length,
+                          );
+                        }
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: TextField(
+                            controller: ctl,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: label,
+                              border: const OutlineInputBorder(),
+                              isDense: true,
+                              suffixIcon: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  InkWell(
+                                    onTap: () => step(1),
+                                    child: const Icon(
+                                      Icons.keyboard_arrow_up,
+                                      size: 16,
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () => step(-1),
+                                    child: const Icon(
+                                      Icons.keyboard_arrow_down,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              suffixIconConstraints: const BoxConstraints(
+                                minWidth: 24,
+                                minHeight: 32,
+                              ),
                             ),
                           ),
                         );
@@ -4762,12 +4848,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                     const SizedBox(height: 8),
                     field("别名(remarks)", remarkCtl),
                     field("地址(address)", addressCtl),
-                    field(
-                      "端口(port)",
-                      portCtl,
-                      keyboardType: TextInputType.number,
-                    ),
-                    if (showUuid) field("用户ID(uuid)", uuidCtl),
+                    numberField("端口(port)", portCtl),
+                    // karing-v2：VMess 的用户 ID 带“生成”按钮、字段顺序
+                    // 按 v2rayN 来（aa 2026-12-08：一比一复制 v2 的
+                    // VMess 面板），所以 VMess 不走这里的通用用户 ID 框，
+                    // 在下面 isVmess 那块单独排；VLESS/TUIC 仍走这里。
+                    if (showUuid && !isVmess) field("用户ID(uuid)", uuidCtl),
                     if (isVless) ...[
                       dropdown(
                         "流控(flow)",
@@ -4787,16 +4873,61 @@ class ServerTableCardState extends State<ServerTableCard> {
                       ),
                     ],
                     if (isVmess) ...[
+                      // karing-v2：VMess 面板按 v2rayN 一比一排
+                      // （aa 2026-12-08）：用户 ID 带绿色“生成”按钮
+                      // （点一下随机生成一个 UUID 填进去）→ 额外 ID →
+                      // 加密方式 → 开启 Mux 多路复用。
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: uuidCtl,
+                                decoration: const InputDecoration(
+                                  labelText: "用户 ID (id)",
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    const Color(0xFF4CAF50),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () {
+                                uuidCtl.text = const Uuid().v4();
+                                uuidCtl.selection =
+                                    TextSelection.collapsed(
+                                  offset: uuidCtl.text.length,
+                                );
+                              },
+                              child: const Text("生成"),
+                            ),
+                          ],
+                        ),
+                      ),
+                      field(
+                        "额外 ID (alterId)",
+                        alterIdCtl,
+                        keyboardType: TextInputType.number,
+                      ),
                       dropdown(
                         "加密方式(security)",
                         security,
                         securityOptions,
                         (v) => setDialogState(() => security = v),
                       ),
-                      field(
-                        "AlterID",
-                        alterIdCtl,
-                        keyboardType: TextInputType.number,
+                      SwitchListTile(
+                        title: const Text("开启 Mux 多路复用"),
+                        value: mux,
+                        onChanged: (v) =>
+                            setDialogState(() => mux = v),
+                        contentPadding: EdgeInsets.zero,
                       ),
                     ],
                     if (showUserPass) ...[
@@ -4932,7 +5063,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       ),
                       // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                       // TCP 伪装类型（v2rayN 叫 RawHeaderType）。
-                      if (network == "tcp")
+                      if (network == "tcp") ...[
                         dropdown(
                           "伪装类型(type)",
                           tcpHeaderType,
@@ -4940,6 +5071,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                           (v) => setDialogState(() => tcpHeaderType = v),
                           labels: const {"": "无"},
                         ),
+                        // karing-v2：VMess Finalmask（aa 2026-12-08：
+                        // v2rayN 面板里传输方式那块有这个框）。
+                        if (isVmess) field("Finalmask", finalmaskCtl),
+                      ],
                       // karing-v2：KCP 伪装类型 + 种子。
                       if (network == "kcp") ...[
                         dropdown(
@@ -5031,19 +5166,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                             ),
                             const SizedBox(height: 16),
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                              // karing-v2：确定/取消都做成绿色、居中排
+                              // （aa 2026-12-08：一比一复制 v2 的面板，
+                              // v2 底部两个按钮都是绿的、居中）。
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(false),
-                                  child: const Text("取消"),
-                                ),
-                                const SizedBox(width: 8),
-                                // karing-v2：确定按钮按 v2rayN 做成绿色
-                                // （aa 2026-12-08：一比一复制 v2 的设计）。
                                 FilledButton(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF4CAF50),
+                                    backgroundColor:
+                                        const Color(0xFF4CAF50),
                                     foregroundColor: Colors.white,
                                   ),
                                   onPressed: () {
@@ -5085,6 +5216,17 @@ class ServerTableCardState extends State<ServerTableCard> {
                                     Navigator.of(dialogContext).pop(true);
                                   },
                                   child: const Text("确定"),
+                                ),
+                                const SizedBox(width: 16),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor:
+                                        const Color(0xFF4CAF50),
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(false),
+                                  child: const Text("取消"),
                                 ),
                               ],
                             ),
@@ -5167,6 +5309,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       alpnCtl,
       hopIntervalCtl,
       kcpSeedCtl,
+      finalmaskCtl,
       xhttpExtraCtl,
       vlessEncryptionCtl,
       wgPrivateKeyCtl,
@@ -5226,6 +5369,21 @@ class ServerTableCardState extends State<ServerTableCard> {
         raw.remove("alter_id");
       } else {
         raw["alter_id"] = alterId;
+      }
+      // karing-v2：VMess 开启 Mux 多路复用（aa 2026-12-08：v2rayN
+      // 面板里的开关；sing-box 出站认 mux.enabled）。
+      if (mux) {
+        raw["mux"] = {"enabled": true};
+      } else {
+        raw.remove("mux");
+      }
+      // karing-v2：VMess Finalmask（aa 2026-12-08：v2rayN 面板
+      // 里的框；sing-box 不认它，只存下来、编辑时照样显示）。
+      final finalmask = finalmaskCtl.text.trim();
+      if (finalmask.isEmpty) {
+        raw.remove("finalmask");
+      } else {
+        raw["finalmask"] = finalmask;
       }
     }
     if (showMethodPass) {
@@ -5710,28 +5868,58 @@ class ServerTableCardState extends State<ServerTableCard> {
       width: width,
       child: Row(
         children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 9,
-              ),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: ThemeDefine.scaledFontSize(13),
-                  fontWeight: ThemeDefine.kFontWeightBody,
-                  color: ThemeDefine.bodyTextColor(context),
+          if (key == "latency") ...[
+            // karing-v2：延迟列排序图标与每行 ⚡ 对齐在 4 位数字宽度之
+            // 后（aa 2026-12-08：图标往右移一点、刚好留出 4 位数的位置；
+            // 之前紧贴“延迟”二字的排法作废）。“延迟”与数字共用一个
+            // 40px 宽的格子、左对齐，图标跟在格子后面 4px。
+            Padding(
+              padding: const EdgeInsets.only(left: 10, top: 9, bottom: 9),
+              child: SizedBox(
+                width: 40,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(13),
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                    color: ThemeDefine.bodyTextColor(context),
+                  ),
                 ),
               ),
             ),
-          ),
-          // karing-v2：延迟列标题右旁边的排序图标，三档循环（从低到高
-          // → 从高到低 → 恢复原样，-1 垫底）；排过之后图标变主题色。
-          if (key == "latency") _latencySortButton(),
-          if (!isLast) ...[
+            const SizedBox(width: 4),
+            _latencySortButton(),
+            const Expanded(child: SizedBox()),
+          ] else
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: key == "index" ? 4 : 10,
+                  vertical: 9,
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(13),
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                    color: ThemeDefine.bodyTextColor(context),
+                  ),
+                ),
+              ),
+            ),
+          // karing-v2：数列栏不给拖列宽手柄（固定窄栏），只留一条 1px
+          // 分隔线；其他列照旧。
+          if (key == "index")
+            Container(
+              width: 1,
+              height: 18,
+              color: ThemeDefine.webBorder(context),
+            ),
+          if (key != "index" && !isLast) ...[
             MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
               child: GestureDetector(
@@ -5765,11 +5953,18 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  Widget _cell(String key, Widget child, {bool isLast = false}) {
+  Widget _cell(
+    String key,
+    Widget child, {
+    bool isLast = false,
+    EdgeInsetsGeometry padding =
+        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+  }) {
     return Container(
       width: _widths[key],
-      // karing-v2：单元格 padding 8px 10px（网页版）。
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      // karing-v2：单元格 padding 8px 10px（网页版）；数列栏左右只留
+      // 4px（窄栏，3 位数字刚好放下）。
+      padding: padding,
       decoration: isLast
           ? null
           : BoxDecoration(
@@ -5840,12 +6035,12 @@ class ServerTableCardState extends State<ServerTableCard> {
       context,
     );
     final isTesting = _testingTag == server.tag;
-    // karing-v2：⚡ 图标对齐（aa 2026-12-08：上一版按钮紧贴文字，
-    // 每行延迟数字宽度不同、⚡ 落点参差不齐）。延迟数字放进 40px
-    // 定宽格右对齐，按钮紧贴其后：数字右缘对齐、⚡ 上下成一条线，
-    // 数字与按钮之间只留 4px。
+    // karing-v2：延迟数字放在 40px 定宽格里左对齐（aa 2026-12-08：
+    // 数字左边缘与表头“延迟”同一起点；⚡ 移到格子后面、与标题排序
+    // 图标同 x，刚好留出 4 位数的位置；之前 ⚡ 紧贴数字、落点参差
+    // 不齐的排法作废）。
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.start,
       children: [
         SizedBox(
           width: 40,
@@ -5853,7 +6048,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.right,
+            textAlign: TextAlign.left,
             style: TextStyle(
               fontSize: ThemeDefine.scaledFontSize(14),
               fontWeight: ThemeDefine.kFontWeightBody,
@@ -5863,7 +6058,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         ),
         const SizedBox(width: 4),
         SizedBox(
-          width: 28,
+          width: 24,
           height: 28,
           child: IconButton(
             padding: EdgeInsets.zero,
@@ -6000,6 +6195,15 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
               child: Row(
                 children: [
+                  // karing-v2：排序数字栏（aa 2026-12-08）：类型前面加一
+                  // 栏显示节点序号（当前显示顺序，从 1 开始；拖动排序、
+                  // 延迟排序后数字跟着新顺序走）。数字只是行号，不参与拖动。
+                  _cell(
+                    'index',
+                    _cellText((index + 1).toString(), color: textColor),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  ),
                   // karing-v2：拖动排序只从类型这栏触发（aa 2026-12-08）：
                   // 类型格包 _RowDragStartListener（鼠标按住直接拖，触屏
                   // 长按拖），别的列按住拖不动、只负责点选/框选；鼠标悬
