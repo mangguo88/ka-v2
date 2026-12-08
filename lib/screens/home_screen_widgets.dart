@@ -26,7 +26,6 @@ import 'package:karing/screens/add_profile_by_scan_qrcode_screen.dart';
 import 'package:karing/screens/common_widget.dart';
 import 'package:karing/screens/dialog_utils.dart';
 import 'package:karing/screens/group_helper.dart';
-import 'package:karing/screens/my_profiles_edit_screen.dart';
 import 'package:karing/screens/theme_config.dart';
 import 'package:karing/screens/theme_define.dart';
 import 'package:karing/screens/themes.dart';
@@ -2122,63 +2121,6 @@ class GroupPillsBar extends StatefulWidget {
   /// 直接打开分组编辑页（完整设置弹窗：订阅链接、更新间隔、转换
   /// 目标、前置/落地代理、Socks 端口、排序都在里面），填完保存
   /// 才算建好；只填名字不保存也能留着空分组。
-  static Future<void> createGroup(
-    BuildContext context,
-    void Function(String groupid) onCreated,
-  ) async {
-    final name = await DialogUtils.showTextInputDialog(
-      context,
-      "新建分组",
-      "",
-      "分组名",
-      TextInputType.text,
-      null,
-      (value) => value.trim().isNotEmpty,
-    );
-    if (name == null || !context.mounted) {
-      return;
-    }
-    final remark = name.trim();
-    if (ServerManager.hasGroupByRemark(remark)) {
-      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
-      return;
-    }
-    final ok = ServerManager.addLocalCustomConfig(remark);
-    if (!ok) {
-      if (!context.mounted) {
-        return;
-      }
-      await DialogUtils.showAlertDialog(context, "新建分组失败，分组名可能已存在");
-      return;
-    }
-    String? newGroupId;
-    for (final item in ServerManager.getConfig().items) {
-      if (item.remark == remark) {
-        newGroupId = item.groupid;
-        break;
-      }
-    }
-    ServerManager.setDirty(true);
-    await ServerManager.saveServerConfig();
-    if (newGroupId != null) {
-      onCreated(newGroupId);
-      if (!context.mounted) {
-        return;
-      }
-      // 建好就打开完整设置页（v2rayN 订阅分组设置同款字段）。
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          settings: MyProfilesEditScreen.routeSettings(),
-          builder: (context) => MyProfilesEditScreen(
-            groupid: newGroupId!,
-            provider: null,
-          ),
-        ),
-      );
-    }
-  }
-
   @override
   State<GroupPillsBar> createState() => _GroupPillsBarState();
 }
@@ -2278,14 +2220,25 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     final createGroupId =
         isAll ? ServerManager.getCustomGroupId() : groupid;
     final group = ServerManager.getByGroupId(groupid);
+    // karing-v2：订阅分组只显示改名/隐藏-1节点/删除三项（aa
+    // 2026-12-08）；创建的本地分组只显示改名/隐藏-1节点/创建节点/
+    // 删除四项（aa 2026-12-08）。订阅分组的节点来自订阅链接，手动
+    // 建节点、再加订阅链接、新建分组都不适用；新建分组、添加订阅链接
+    // 是全局操作，只留在“所有”里。分组菜单各项行距收紧（每行 36px，
+    // “所有”仍用默认 48px）。
+    final isSubscribe = group?.isRemote() ?? false;
+    final menuItemHeight =
+        isAll ? kMinInteractiveDimension : 36.0;
     final result = await showMenu<String>(
       context: context,
       position: position,
       items: [
-        if (!isAll) const PopupMenuItem(value: "rename", child: Text("改名")),
-        if (!isBuiltin && !isAll)
-          const PopupMenuItem(value: "delete", child: Text("删除")),
-        const PopupMenuItem(value: "create", child: Text("新建分组")),
+        if (!isAll)
+          PopupMenuItem(
+            value: "rename",
+            height: menuItemHeight,
+            child: const Text("改名"),
+          ),
         // karing-v2：本分组隐藏 -1 节点（aa 2026-12-07：分组菜单里按
         // 分组开关，只影响本分组；aa 2026-12-08：改名“隐藏-1节点”，
         // 文字靠左对齐）。不用 CheckedPopupMenuItem——它左边会留一
@@ -2294,23 +2247,35 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         if (!isAll)
           PopupMenuItem(
             value: "hideInvalid",
+            height: menuItemHeight,
             child: Text(
               "隐藏-1节点${(group?.hideInvalidServer ?? false) ? " ✓" : ""}",
             ),
           ),
-        // karing-v2：给分组添加订阅链接（aa 2026-12-07）：打开订阅添
-        // 加页，粘贴链接后自动读取解析节点信息，更新间隔默认 12 小时、
-        // 可在那页改。
-        const PopupMenuItem(
-          value: "addSubscribe",
-          child: Text("添加订阅链接"),
-        ),
+        // karing-v2：新建分组（只在“所有”里；本地/订阅分组的菜单
+        // 不再放全局操作）。
+        if (isAll) const PopupMenuItem(value: "create", child: Text("新建分组")),
+        // karing-v2：给分组添加订阅链接（aa 2026-12-07；只在“所有”里）。
+        if (isAll)
+          const PopupMenuItem(
+            value: "addSubscribe",
+            child: Text("添加订阅链接"),
+          ),
         // karing-v2：创建节点（aa 2026-12-07）：弹出 v2rayN 同款新
         // 建节点列表（剪贴板导入/扫码/自定义/各协议），选一个就建。
-        const PopupMenuItem(
-          value: "createServer",
-          child: Text("创建节点"),
-        ),
+        // 本地分组和“所有”有，订阅分组没有。
+        if (!isSubscribe)
+          PopupMenuItem(
+            value: "createServer",
+            height: menuItemHeight,
+            child: const Text("创建节点"),
+          ),
+        if (!isBuiltin && !isAll)
+          PopupMenuItem(
+            value: "delete",
+            height: menuItemHeight,
+            child: const Text("删除"),
+          ),
       ],
     );
     if (!mounted || result == null) {
@@ -2526,8 +2491,23 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
   }
 
   Future<void> _createGroup() async {
-    await GroupPillsBar.createGroup(context, widget.onSelectGroup);
+    // karing-v2：点新建分组直接进添加订阅链接页（aa 2026-12-08）：
+    // 有订阅链接就添加，没有也照样建分组（链接为空时那页的 onAdd
+    // 建一个本地空分组）。建完刷新分组列表，新分组出现在胶囊栏里。
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: AddProfileByLinkOrContentScreen.routeSettings(),
+        builder: (context) => const AddProfileByLinkOrContentScreen(
+          name: null,
+          urlOrContent: "",
+        ),
+      ),
+    );
     widget.onGroupsChanged();
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   /// 分组改名：弹输入框填新名字，查重后保存并刷新胶囊和表格。
@@ -2652,94 +2632,87 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     );
   }
 
+  /// karing-v2：可拖动的分组胶囊（配合 Wrap 折行用）。按住胶囊拖到另
+  /// 一个胶囊上松开就换位；“所有”不可拖、也不可被插到前面（它不在
+  /// 这里，不包 Draggable）。鼠标按住直接拖，触屏长按拖。
+  Widget _draggablePill(String groupid) {
+    final pill = _pill(
+      "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
+      groupid,
+    );
+    return DragTarget<String>(
+      builder: (context, candidateData, rejectedData) {
+        return Draggable<String>(
+          data: groupid,
+          feedback: Material(color: Colors.transparent, child: pill),
+          childWhenDragging: Opacity(opacity: 0.4, child: pill),
+          child: pill,
+        );
+      },
+      onAcceptWithDetails: (details) {
+        final draggedId = details.data;
+        if (draggedId == groupid) {
+          return;
+        }
+        setState(() {
+          final order = List<String>.from(_groupOrder);
+          order.remove(draggedId);
+          final targetIndex = order.indexOf(groupid);
+          order.insert(targetIndex, draggedId);
+          _groupOrder = order;
+        });
+        // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
+        _saveGroupOrder();
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // 每帧对账一次：配置异步加载完重建时胶囊能跟上。
     _syncGroupOrder();
     final accent = ThemeDefine.accentColor(context);
-    return SizedBox(
-      height: 26,
-      child: Row(
-        children: [
-          Expanded(
-            child: ReorderableListView(
-              scrollDirection: Axis.horizontal,
-              buildDefaultDragHandles: false,
-              onReorderItem: (oldIndex, newIndex) {
-                // index 0 是“所有”，不可拖、不可被插到前面。
-                // 注意：onReorderItem 的 newIndex 框架已按“移走旧项”调过，
-                // 回调里直接 removeAt/insert，不要再减一（旧 onReorder
-                // 才需要手动减一）。
-                if (oldIndex == 0) {
-                  return;
-                }
-                final combined = <String>[
-                  ThemeDefine.kAllGroupsId,
-                  ..._groupOrder,
-                ];
-                if (newIndex == 0) {
-                  newIndex = 1;
-                }
-                final id = combined.removeAt(oldIndex);
-                combined.insert(newIndex, id);
-                setState(() {
-                  _groupOrder = combined.sublist(1);
-                });
-                // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
-                _saveGroupOrder();
-              },
-              children: [
-                _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
-                for (final groupid in _groupOrder)
-                  // karing-v2：分组胶囊拖动排序——之前用
-                  // ReorderableDelayedDragStartListener，须按住 500ms
-                  // 不动才拖，按住就拖直接判负、看起来像拖不动（aa
-                  // 2026-12-07：创建的分组不能拖动排序）。换成和节点行
-                  // 一样的 _RowDragStartListener：鼠标按住直接拖，触屏
-                  // 仍长按拖以免挡住横向滚动；单击选分组不受影响。
-                  _RowDragStartListener(
-                    key: ValueKey("group-$groupid"),
-                    index: _groupOrder.indexOf(groupid) + 1,
-                    child: _pill(
-                      "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
-                      groupid,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-          Tooltip(
-            message: "新建分组",
-            child: InkWell(
-              onTap: _createGroup,
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                constraints: const BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 26,
-                ),
-                decoration: BoxDecoration(
-                  // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
-                  // “所有”胶囊同色（aa 2026-12-06 定）。
-                  color: accent,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: accent),
-                ),
-                alignment: Alignment.center,
-                // karing-v2：加号用 Icon 不用 Text("+")——Text 的
-                // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
-                // Icons.add 是居中画的，加号正好落在背景框正中。
-                child: Icon(
-                  Icons.add,
-                  size: ThemeDefine.scaledFontSize(18),
-                  color: ThemeDefine.selectedTextColor(context),
-                ),
+    // karing-v2：分组胶囊自动折行（aa 2026-12-08：页面缩小时折成两
+    // 行，不要横向滚动藏起后面的分组）。横向 ReorderableListView 只
+    // 会横向滚动、不会折行，改成 Wrap；拖动排序改用 Draggable/
+    // DragTarget（按住胶囊拖到另一个胶囊上松开换位），“所有”不可拖。
+    // 胶囊自带右边 6px 间距，行间距 4px。
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 4,
+      children: [
+        _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
+        for (final groupid in _groupOrder) _draggablePill(groupid),
+        Tooltip(
+          message: "新建分组",
+          child: InkWell(
+            onTap: _createGroup,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              constraints: const BoxConstraints(
+                minWidth: 32,
+                minHeight: 26,
+              ),
+              decoration: BoxDecoration(
+                // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
+                // “所有”胶囊同色（aa 2026-12-06 定）。
+                color: accent,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: accent),
+              ),
+              alignment: Alignment.center,
+              // karing-v2：加号用 Icon 不用 Text("+")——Text 的
+              // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
+              // Icons.add 是居中画的，加号正好落在背景框正中。
+              child: Icon(
+                Icons.add,
+                size: ThemeDefine.scaledFontSize(18),
+                color: ThemeDefine.selectedTextColor(context),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -2860,7 +2833,6 @@ class _GridDragRecognizer extends OneSequenceGestureRecognizer {
 /// 就调 SliverReorderableList.startItemDragReorder，只换识别器。
 class _RowDragStartListener extends StatelessWidget {
   const _RowDragStartListener({
-    super.key,
     required this.index,
     required this.child,
   });
@@ -5868,20 +5840,25 @@ class ServerTableCardState extends State<ServerTableCard> {
       context,
     );
     final isTesting = _testingTag == server.tag;
-    // karing-v2：延迟文字只占自身宽度，⚡ 按钮紧贴其后（aa 2026-12-08：
-    // 原来延迟文字用 Expanded 撑满整列，把按钮顶到列最右，中间留
-    // 一大段空）。
+    // karing-v2：⚡ 图标对齐（aa 2026-12-08：上一版按钮紧贴文字，
+    // 每行延迟数字宽度不同、⚡ 落点参差不齐）。延迟数字放进 40px
+    // 定宽格右对齐，按钮紧贴其后：数字右缘对齐、⚡ 上下成一条线，
+    // 数字与按钮之间只留 4px。
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: ThemeDefine.scaledFontSize(14),
-            fontWeight: ThemeDefine.kFontWeightBody,
-            color: color,
+        SizedBox(
+          width: 40,
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: ThemeDefine.scaledFontSize(14),
+              fontWeight: ThemeDefine.kFontWeightBody,
+              color: color,
+            ),
           ),
         ),
         const SizedBox(width: 4),

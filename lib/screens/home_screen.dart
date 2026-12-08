@@ -2801,128 +2801,108 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         color: ThemeDefine.webToolbar(context),
         border: Border(top: BorderSide(color: ThemeDefine.webBorder(context))),
       ),
-      // karing-v2：状态栏分两行显示（aa 2026-12-07：一行太挤，节点名/
-      // 地址被截掉）。第一行：连接开关 + 本地端口；第二行：当前节点 +
-      // 延迟 + 测延迟按钮。节点/延迟都关时第二行不显示。
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      // karing-v2：状态栏改回一行显示（aa 2026-12-08：两行太宽）。
+      // 用 Wrap：宽屏时全在一行；页面缩小时超长的部分自动折到第二行，
+      // 不截掉、不隐藏；两行之间行距收紧（runSpacing 2）。
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 2,
         children: [
-          Row(
-            children: [
-              Tooltip(
-                message: stateTooltip,
-                child: Semantics(
-                  label: stateTooltip,
-                  button: true,
-                  enabled: !working,
-                  toggled: _state == FlutterVpnServiceState.connected,
-                  child: IconButton(
-                    tooltip: stateTooltip,
-                    focusNode: _focusNodeSwitch,
-                    iconSize: 20,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
-                    ),
-                    onPressed: working
-                        ? null
-                        : () async {
-                            _working = true;
-                            await onTapToggle("switch");
-                            _working = false;
-                            setState(() {});
-                          },
-                    icon: working
-                        ? RepaintBoundary(
-                            child: Rotation(
-                              child: Icon(
-                                CupertinoIcons.checkmark_shield,
-                                color: Colors.red,
-                              ),
-                            ),
-                          )
-                        : Icon(
-                            _state == FlutterVpnServiceState.connected
-                                ? CupertinoIcons.checkmark_shield
-                                : CupertinoIcons.xmark_shield,
-                            color:
-                                _state == FlutterVpnServiceState.connected
-                                ? Colors.green
-                                : Colors.red,
+          Tooltip(
+            message: stateTooltip,
+            child: Semantics(
+              label: stateTooltip,
+              button: true,
+              enabled: !working,
+              toggled: _state == FlutterVpnServiceState.connected,
+              child: IconButton(
+                tooltip: stateTooltip,
+                focusNode: _focusNodeSwitch,
+                iconSize: 20,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 28,
+                  minHeight: 28,
+                ),
+                onPressed: working
+                    ? null
+                    : () async {
+                        _working = true;
+                        await onTapToggle("switch");
+                        _working = false;
+                        setState(() {});
+                      },
+                icon: working
+                    ? RepaintBoundary(
+                        child: Rotation(
+                          child: Icon(
+                            CupertinoIcons.checkmark_shield,
+                            color: Colors.red,
                           ),
-                  ),
-                ),
+                        ),
+                      )
+                    : Icon(
+                        _state == FlutterVpnServiceState.connected
+                            ? CupertinoIcons.checkmark_shield
+                            : CupertinoIcons.xmark_shield,
+                        color: _state == FlutterVpnServiceState.connected
+                            ? Colors.green
+                            : Colors.red,
+                      ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: ThemeDefine.scaledFontSize(13),
-                  fontWeight: ThemeDefine.kFontWeightSecondary,
-                  color: ThemeDefine.webDim(context),
-                ),
-              ),
-            ],
+            ),
+          ),
+          Text(
+            "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
+            style: TextStyle(
+              fontSize: ThemeDefine.scaledFontSize(13),
+              fontWeight: ThemeDefine.kFontWeightSecondary,
+              color: ThemeDefine.webDim(context),
+            ),
           ),
           // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
-          // 两行间距收紧（aa 2026-12-08：原来太宽）：行间不留空，只靠
-          // 各行自身高度撑开。
-          if (ui.showCurrentServer || ui.showLatency) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () async {
-                      await onTapServerSelect();
-                    },
-                    child: Text.rich(
+          if (ui.showCurrentServer || ui.showLatency)
+            InkWell(
+              onTap: () async {
+                await onTapServerSelect();
+              },
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (ui.showCurrentServer)
                       TextSpan(
-                        children: [
-                          if (ui.showCurrentServer)
-                            TextSpan(
-                              text: serverText,
-                              style: TextStyle(
-                                color: ThemeDefine.bodyTextColor(context),
-                              ),
-                            ),
-                          if (ui.showLatency &&
-                              _currentServer.tag.isNotEmpty)
-                            TextSpan(
-                              text: " 延迟：$latencySuffix",
-                              style: TextStyle(color: latencyColor),
-                            ),
-                        ],
+                        text: serverText,
+                        style: TextStyle(
+                          color: ThemeDefine.bodyTextColor(context),
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: ThemeDefine.scaledFontSize(13),
-                        fontWeight: ThemeDefine.kFontWeightBody,
+                    if (ui.showLatency && _currentServer.tag.isNotEmpty)
+                      TextSpan(
+                        text: " 延迟：$latencySuffix",
+                        style: TextStyle(color: latencyColor),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                Tooltip(
-                  message: "测当前节点延迟",
-                  child: IconButton(
-                    icon: const Icon(Icons.bolt, size: 16),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 28,
-                      minHeight: 28,
-                    ),
-                    onPressed: () =>
-                        _tableKey.currentState?.testCurrentServer(),
-                  ),
+                style: TextStyle(
+                  fontSize: ThemeDefine.scaledFontSize(13),
+                  fontWeight: ThemeDefine.kFontWeightBody,
                 ),
-              ],
+              ),
             ),
-          ],
+          if (ui.showCurrentServer || ui.showLatency)
+            Tooltip(
+              message: "测当前节点延迟",
+              child: IconButton(
+                icon: const Icon(Icons.bolt, size: 16),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(
+                  minWidth: 28,
+                  minHeight: 28,
+                ),
+                onPressed: () => _tableKey.currentState?.testCurrentServer(),
+              ),
+            ),
         ],
       ),
     );

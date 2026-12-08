@@ -250,6 +250,39 @@ class _AddProfileByLinkOrContentScreenState
 
     String remark = _textControllerRemark.text.trim();
     String url = _textControllerLink.text.trim();
+    // karing-v2：新建分组不填订阅链接也能建（aa 2026-12-08：点新建
+    // 分组直接进这页，有链接就添加订阅，没链接也照样建一个本地空
+    // 分组）。链接为空时不走订阅流程，直接建本地分组。
+    if (url.isEmpty) {
+      if (remark.isEmpty) {
+        DialogUtils.showAlertDialog(context, tcontext.meta.remarkCannotEmpty);
+        return;
+      }
+      if (remark.length > kRemarkMaxLength) {
+        DialogUtils.showAlertDialog(context, tcontext.meta.remarkTooLong);
+        return;
+      }
+      if (ServerManager.hasGroupByRemark(remark)) {
+        DialogUtils.showAlertDialog(context, tcontext.meta.remarkExist);
+        return;
+      }
+      final ok = ServerManager.addLocalCustomConfig(remark);
+      if (!ok) {
+        DialogUtils.showAlertDialog(context, tcontext.meta.remarkExist);
+        return;
+      }
+      ServerManager.setDirty(true);
+      await ServerManager.saveServerConfig();
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, tcontext.meta.addSuccess);
+      if (!mounted) {
+        return;
+      }
+      Navigator.pop(context, true);
+      return;
+    }
     ReturnResultError? error = validAddSubscription(context, remark, url);
     if (error != null) {
       DialogUtils.showAlertDialog(context, error.message);
