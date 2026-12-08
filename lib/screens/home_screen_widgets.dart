@@ -2232,11 +2232,14 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       context: context,
       position: position,
       items: [
+        // karing-v2：分组菜单“改名”改为“编辑”（aa 2026-12-08）：
+        // 点编辑进添加配置链接页，改链接/备注/设置，保存后更新本分
+        // 组（订阅按新链接重新拉取），不再是只改名字的小弹窗。
         if (!isAll)
           PopupMenuItem(
-            value: "rename",
+            value: "edit",
             height: menuItemHeight,
-            child: const Text("改名"),
+            child: const Text("编辑"),
           ),
         // karing-v2：本分组隐藏 -1 节点（aa 2026-12-07：分组菜单里按
         // 分组开关，只影响本分组；aa 2026-12-08：改名“隐藏-1节点”，
@@ -2281,8 +2284,8 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       return;
     }
     switch (result) {
-      case "rename":
-        await _renameGroup(groupid);
+      case "edit":
+        await _editGroup(groupid);
         break;
       case "delete":
         await _deleteGroup(groupid);
@@ -2509,40 +2512,30 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
-  /// 分组改名：弹输入框填新名字，查重后保存并刷新胶囊和表格。
-  Future<void> _renameGroup(String groupid) async {
+  /// karing-v2：编辑分组（aa 2026-12-08：分组右键菜单“改名”改为
+  /// “编辑”，点编辑进添加配置链接页）。打开那页时带上本分组的备
+  /// 注和订阅链接，保存后更新本分组（订阅按新链接重新拉取），不
+  /// 新建分组；链接留空就是只改备注。改完刷新胶囊和表格。
+  Future<void> _editGroup(String groupid) async {
     final group = ServerManager.getByGroupId(groupid);
     if (group == null) {
       return;
     }
-    final name = await DialogUtils.showTextInputDialog(
+    await Navigator.push(
       context,
-      "分组改名",
-      group.remark,
-      "分组名",
-      TextInputType.text,
-      null,
-      (value) => value.trim().isNotEmpty,
+      MaterialPageRoute(
+        settings: AddProfileByLinkOrContentScreen.routeSettings(),
+        builder: (context) => AddProfileByLinkOrContentScreen(
+          name: group.remark,
+          urlOrContent: group.urlOrPath,
+          editGroupId: groupid,
+        ),
+      ),
     );
-    if (name == null || !mounted) {
-      return;
-    }
-    final remark = name.trim();
-    if (remark == group.remark) {
-      return;
-    }
-    if (ServerManager.hasGroupByRemark(remark)) {
-      await DialogUtils.showAlertDialog(context, "分组名「$remark」已存在");
-      return;
-    }
-    group.remark = remark;
-    ServerManager.setDirty(true);
-    await ServerManager.saveServerConfig();
-    if (!mounted) {
-      return;
-    }
-    setState(() {});
     widget.onGroupsChanged();
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   /// 删除分组：确认后调 ServerManager.removeGroup，删完切到“所有”。
@@ -2636,90 +2629,127 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     // 每帧对账一次：配置异步加载完重建时胶囊能跟上。
     _syncGroupOrder();
     final accent = ThemeDefine.accentColor(context);
-    return SizedBox(
-      height: 26,
-      child: Row(
-        children: [
-          Expanded(
-            child: ReorderableListView(
-              scrollDirection: Axis.horizontal,
-              buildDefaultDragHandles: false,
-              onReorderItem: (oldIndex, newIndex) {
-                // index 0 是“所有”，不可拖、不可被插到前面。
-                // 注意：onReorderItem 的 newIndex 框架已按“移走旧项”调过，
-                // 回调里直接 removeAt/insert，不要再减一（旧 onReorder
-                // 才需要手动减一）。
-                if (oldIndex == 0) {
-                  return;
-                }
-                final combined = <String>[
-                  ThemeDefine.kAllGroupsId,
-                  ..._groupOrder,
-                ];
-                if (newIndex == 0) {
-                  newIndex = 1;
-                }
-                final id = combined.removeAt(oldIndex);
-                combined.insert(newIndex, id);
-                setState(() {
-                  _groupOrder = combined.sublist(1);
-                });
-                // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
-                _saveGroupOrder();
-              },
-              children: [
-                _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
-                for (final groupid in _groupOrder)
-                  // karing-v2：分组胶囊拖动排序——之前用
-                  // ReorderableDelayedDragStartListener，须按住 500ms
-                  // 不动才拖，按住就拖直接判负、看起来像拖不动（aa
-                  // 2026-12-07：创建的分组不能拖动排序）。换成和节点行
-                  // 一样的 _RowDragStartListener：鼠标按住直接拖，触屏
-                  // 仍长按拖以免挡住横向滚动；单击选分组不受影响。
-                  _RowDragStartListener(
-                    key: ValueKey("group-$groupid"),
-                    index: _groupOrder.indexOf(groupid) + 1,
-                    child: _pill(
-                      "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
-                      groupid,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 4),
-          Tooltip(
-            message: "新建分组",
-            child: InkWell(
-              onTap: _createGroup,
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                constraints: const BoxConstraints(
-                  minWidth: 32,
-                  minHeight: 26,
+    // karing-v2：分组栏窄屏自动换行（aa 2026-12-08：页面缩小，分组栏
+    // 自动换行显示，不要把后面的分组藏在横向滚动里）。之前是横向
+    // ReorderableListView，窄屏时后面的分组要横滑才看得到；现在改
+    // 成 Wrap，一行放不下就折到第二行、全部看得见。拖动排序还在，
+    // 用 Draggable/DragTarget 实现（ReorderableListView 不能换行）；
+    // “所有”不可拖，拖到它上面插到最前面。_pill 自带右边 6px 间距，
+    // Wrap 的 spacing 用 0、只用 runSpacing 6 隔开两行，不然横向
+    // 间距会翻倍。
+    return Wrap(
+      spacing: 0,
+      runSpacing: 6,
+      children: [
+        _groupDropTarget(
+          ThemeDefine.kAllGroupsId,
+          _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
+        ),
+        for (final groupid in _groupOrder)
+          _groupDropTarget(
+            groupid,
+            Draggable<String>(
+              key: ValueKey("group-$groupid"),
+              data: groupid,
+              // karing-v2：拖动时原位留一个半透明的胶囊占位，布局
+              // 不跳；跟着鼠标走的是 feedback 里的胶囊。
+              childWhenDragging: Opacity(
+                opacity: 0.4,
+                child: _pill(
+                  "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
+                  groupid,
                 ),
-                decoration: BoxDecoration(
-                  // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
-                  // “所有”胶囊同色（aa 2026-12-06 定）。
-                  color: accent,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: accent),
+              ),
+              feedback: Material(
+                color: Colors.transparent,
+                child: _pill(
+                  "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
+                  groupid,
                 ),
-                alignment: Alignment.center,
-                // karing-v2：加号用 Icon 不用 Text("+")——Text 的
-                // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
-                // Icons.add 是居中画的，加号正好落在背景框正中。
-                child: Icon(
-                  Icons.add,
-                  size: ThemeDefine.scaledFontSize(18),
-                  color: ThemeDefine.selectedTextColor(context),
-                ),
+              ),
+              child: _pill(
+                "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
+                groupid,
               ),
             ),
           ),
-        ],
-      ),
+        Tooltip(
+          message: "新建分组",
+          child: InkWell(
+            onTap: _createGroup,
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              constraints: const BoxConstraints(
+                minWidth: 32,
+                minHeight: 26,
+              ),
+              decoration: BoxDecoration(
+                // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
+                // “所有”胶囊同色（aa 2026-12-06 定）。
+                color: accent,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: accent),
+              ),
+              alignment: Alignment.center,
+              // karing-v2：加号用 Icon 不用 Text("+")——Text 的
+              // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
+              // Icons.add 是居中画的，加号正好落在背景框正中。
+              child: Icon(
+                Icons.add,
+                size: ThemeDefine.scaledFontSize(18),
+                color: ThemeDefine.selectedTextColor(context),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
+  }
+
+  /// karing-v2：分组胶囊的拖放落点。拖一个分组到另一个胶囊上，就插
+  /// 到那个胶囊前面；拖到“所有”上插到最前面（第一个分组）。“所有”
+  /// 不可拖，也不能往自己身上放。
+  Widget _groupDropTarget(String targetGroupId, Widget child) {
+    return DragTarget<String>(
+      builder: (context, candidateData, rejectedData) => child,
+      onWillAcceptWithDetails: (details) {
+        final dragged = details.data;
+        return dragged != ThemeDefine.kAllGroupsId &&
+            dragged != targetGroupId;
+      },
+      onAcceptWithDetails: (details) {
+        _moveGroupTo(details.data, targetGroupId);
+      },
+    );
+  }
+
+  /// karing-v2：把分组拖到目标胶囊前面（目标是“所有”时插到最前面）。
+  /// 移走后目标位置会前移一位，要先算好再插。
+  void _moveGroupTo(String draggedId, String targetId) {
+    final order = List<String>.from(_groupOrder);
+    final oldIndex = order.indexOf(draggedId);
+    if (oldIndex < 0) {
+      return;
+    }
+    int targetIndex;
+    if (targetId == ThemeDefine.kAllGroupsId) {
+      targetIndex = 0;
+    } else {
+      targetIndex = order.indexOf(targetId);
+      if (targetIndex < 0) {
+        return;
+      }
+    }
+    order.removeAt(oldIndex);
+    if (oldIndex < targetIndex) {
+      targetIndex -= 1;
+    }
+    order.insert(targetIndex, draggedId);
+    setState(() {
+      _groupOrder = order;
+    });
+    // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
+    _saveGroupOrder();
   }
 }
 
@@ -2839,7 +2869,6 @@ class _GridDragRecognizer extends OneSequenceGestureRecognizer {
 /// 就调 SliverReorderableList.startItemDragReorder，只换识别器。
 class _RowDragStartListener extends StatelessWidget {
   const _RowDragStartListener({
-    super.key,
     required this.index,
     required this.child,
   });
@@ -2946,11 +2975,12 @@ enum _LatencySortMode { none, ascending, descending }
 
 class ServerTableCardState extends State<ServerTableCard> {
   // karing-v2：表格列宽默认值（数列 40 / 类型 56 / 别名 120 / 地址 140 /
-  // 端口 64 / 协议 52 / TLS 76 / 分组 76 / 延迟 105，总宽 729；
+  // 端口 64 / 协议 52 / TLS 76 / 分组 60 / 延迟 105，总宽 713；
   // aa 2026-12-08：类型前面加排序数字栏，表头叫“数列”、默认 3 位
   // 数字宽；数列栏不给拖列宽手柄、左右留白 4px；协议栏 64 还是太宽、
-  // 只留到能显示 tcp/ws/grpc（4 个字母）就够，收到 52；用户拖过的
-  // 列宽存配置里，不走这组默认值）。
+  // 只留到能显示 tcp/ws/grpc（4 个字母）就够，收到 52；分组栏 76
+  // 太宽（组名一般就“33”“自定义”几个字）、收到 60，组名长了省
+  // 略号截断、可以再拖宽；用户拖过的列宽存配置里，不走这组默认值）。
   static const List<(String, String, double)> _columns = [
     ("index", "数列", 40),
     ("type", "类型", 56),
@@ -2959,7 +2989,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     ("port", "端口", 64),
     ("transport", "协议", 52),
     ("tls", "TLS", 76),
-    ("group", "分组", 76),
+    ("group", "分组", 60),
     ("latency", "延迟", 105),
   ];
 
@@ -4719,7 +4749,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                             obscureText: obscure,
                             decoration: InputDecoration(
                               labelText: label,
-                              border: const OutlineInputBorder(),
+                              border: const UnderlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -4753,7 +4783,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
                               labelText: label,
-                              border: const OutlineInputBorder(),
+                              border: const UnderlineInputBorder(),
                               isDense: true,
                               suffixIcon: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -4799,7 +4829,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                                 : options.first,
                             decoration: InputDecoration(
                               labelText: label,
-                              border: const OutlineInputBorder(),
+                              border: const UnderlineInputBorder(),
                               isDense: true,
                             ),
                             items: options
@@ -4887,7 +4917,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                                 controller: uuidCtl,
                                 decoration: const InputDecoration(
                                   labelText: "用户 ID (id)",
-                                  border: OutlineInputBorder(),
+                                  border: UnderlineInputBorder(),
                                   isDense: true,
                                 ),
                               ),
@@ -5890,7 +5920,16 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
             const SizedBox(width: 4),
-            _latencySortButton(),
+            // karing-v2：排序图标的框与每行 ⚡ 的框同尺寸（24×28，
+            // aa 2026-12-08：排序图标与测延迟图标对齐）。之前排序按
+            // 钮是裸 IconButton，默认点按目标把它撑到 48 宽，图标中
+            // 心落在 78；⚡ 被 SizedBox 定死 24 宽、中心在 66，两边
+            // 差 12px。都定死 24×28，图标都落框正中、同一条竖线。
+            SizedBox(
+              width: 24,
+              height: 28,
+              child: _latencySortButton(),
+            ),
             const Expanded(child: SizedBox()),
           ] else
             Expanded(
@@ -6335,6 +6374,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     final rows = ReorderableListView.builder(
       scrollController: widget.scrollController,
+      // karing-v2：底部留 12px 空位（aa 2026-12-08：窄屏底部那条 10px
+      // 横向滚动条盖住了最后一行节点，往下移、不要盖在节点上）。滚动条
+      // 是盖在滚动区底边上的，列表底部多 12px 空位，滚动条就压在空位
+      // 上，不压节点。
+      padding: const EdgeInsets.only(bottom: 12),
       // karing-v2：框选进行中锁住滚动，不然拖框选的同时列表跟着滚。
       physics: _marqueeScrollLock
           ? const NeverScrollableScrollPhysics()
@@ -6479,22 +6523,73 @@ class ServerTableCardState extends State<ServerTableCard> {
               onChangeEnd: (_) => _saveGridCardWidth(),
             ),
           ),
-          // karing-v2：数字框加回背景框（aa 2026-12-06：光秃秃的不好看）。
-          // 查过 git：数字从 ee5c5f64 建九宫格栏起就是光秃秃的 Text，
-          // Flutter 代码里从来没给过它背景框，用户记得的框是网页预览
-          // 那边的输入框样式；现在按要求补上：面板底色 + 边框。
+          // karing-v2：数字框加上下微调箭头（aa 2026-12-08：九宫格这栏
+          // 按预览样式，数字右边要有上下箭头）。点上箭头 +1、下箭头
+          // -1，夹在滑条范围 105–340 里，改完即保存；滑条仍管大幅调。
+          // 框高 24，两个箭头各 12px 刚好放下。
           Container(
             height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.only(left: 8, right: 2),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: ThemeDefine.webPanel(context),
               border: Border.all(color: ThemeDefine.webBorder(context)),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: Text(
-              "${_gridCardWidth.round()}",
-              style: barTextStyle,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "${_gridCardWidth.round()}",
+                  style: barTextStyle,
+                ),
+                const SizedBox(width: 4),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _gridCardWidth = (_gridCardWidth + 1).clamp(
+                            ThemeDefine.kGridCardWidthMin,
+                            ThemeDefine.kGridCardWidthMax,
+                          );
+                        });
+                        _saveGridCardWidth();
+                      },
+                      child: SizedBox(
+                        width: 16,
+                        height: 12,
+                        child: Icon(
+                          Icons.keyboard_arrow_up,
+                          size: 12,
+                          color: ThemeDefine.bodyTextColor(context),
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _gridCardWidth = (_gridCardWidth - 1).clamp(
+                            ThemeDefine.kGridCardWidthMin,
+                            ThemeDefine.kGridCardWidthMax,
+                          );
+                        });
+                        _saveGridCardWidth();
+                      },
+                      child: SizedBox(
+                        width: 16,
+                        height: 12,
+                        child: Icon(
+                          Icons.keyboard_arrow_down,
+                          size: 12,
+                          color: ThemeDefine.bodyTextColor(context),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           // karing-v2：自定义滑条右旁边的排序图标，三档循环（从低到高

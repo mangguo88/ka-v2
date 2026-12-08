@@ -107,6 +107,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   bool _showRightPanel = true;
   int _rightTabIndex = 0;
 
+  // karing-v2：顶栏中间控件横向滚动的控制器（aa 2026-12-08：窗口窄时
+  // 后面的图标要能滑动查看）。给 Scrollbar 和 SingleChildScrollView
+  // 共用，滑块常显、可按住拖动。
+  final ScrollController _topBarScrollController = ScrollController();
+
   static const String userAgreementAgreedIdKey = 'userAgreementAgreedKey';
 
   final FocusNode _focusNodeSwitch = FocusNode(debugLabel: "switch");
@@ -2297,6 +2302,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   @override
   void dispose() {
+    _topBarScrollController.dispose();
     _focusNodeSwitch.dispose();
     _widgetOptions.focusToKeys.clear();
     _focusNodeRuntimeInfo.dispose();
@@ -2674,15 +2680,29 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: constraints.maxWidth,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: buildMiddleControls(),
+                    // karing-v2：顶栏中间控件加一条常显横向滚动条（aa
+                    // 2026-12-08：窗口窄时测延迟/规则/深色这些图标藏在
+                    // 后面，要能滑动查看）。之前只有 SingleChildScrollView、
+                    // 没有滑块，控件又占满整条栏、没空地方可抓着拖，鼠标
+                    // 滚轮还只竖滚、横向滑不动，看起来就像后面的图标没了；
+                    // 现在滑块常显、可按住拖动，拖滑块就能滑动查看后面的
+                    // 图标。
+                    return Scrollbar(
+                      controller: _topBarScrollController,
+                      thumbVisibility: true,
+                      thickness: 6,
+                      radius: const Radius.circular(3),
+                      child: SingleChildScrollView(
+                        controller: _topBarScrollController,
+                        scrollDirection: Axis.horizontal,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minWidth: constraints.maxWidth,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: buildMiddleControls(),
+                          ),
                         ),
                       ),
                     );
@@ -2805,7 +2825,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         : "[${_currentServer.getShowType()}] ${_currentServer.tag} "
               "(${_currentServer.server}:${_currentServer.serverport})";
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
         border: Border(top: BorderSide(color: ThemeDefine.webBorder(context))),
@@ -2813,7 +2833,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // karing-v2：状态栏改回一行显示（aa 2026-12-08：两行太宽）。
       // 用 Wrap：宽屏时全在一行；页面缩小时超长的部分自动折到第二行，
       // 不截掉、不隐藏；第二行靠左对齐（alignment start），两行之间
-      // 行距收紧到 0（aa 2026-12-08：两行显示行间距缩小）。
+      // 行距收紧到 0（aa 2026-12-08：两行显示行间距缩小）。光 runSpacing
+      // 为 0 还不够——两行行高由行里最高的按钮撑起，盾牌/闪电按钮原
+      // 来 minHeight 28，两行文字之间空出 10px；这次把两个按钮的
+      // minHeight 收到 20（盾牌图标 20、闪电图标 16，刚好放下），
+      // 两行文字之间只剩约 2px，才是真的收紧。
       child: Wrap(
         alignment: WrapAlignment.start,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -2834,7 +2858,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(
                   minWidth: 28,
-                  minHeight: 28,
+                  minHeight: 20,
                 ),
                 onPressed: working
                     ? null
@@ -2909,7 +2933,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(
                   minWidth: 28,
-                  minHeight: 28,
+                  minHeight: 20,
                 ),
                 onPressed: () => _tableKey.currentState?.testCurrentServer(),
               ),

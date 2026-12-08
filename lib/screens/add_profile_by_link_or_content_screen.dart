@@ -36,6 +36,10 @@ class AddProfileByLinkOrContentScreen extends LasyRenderingStatefulWidget {
   final bool? autoAdd;
   final bool? xhwid;
   final List<String> outboundDns;
+  // karing-v2：编辑分组时传本分组的 groupid（aa 2026-12-08：分组右
+  // 键“编辑”进这页改链接/备注）。非空时保存走更新本分组，不新建
+  // 分组；查重跳过本分组自己的链接和备注。
+  final String? editGroupId;
 
   const AddProfileByLinkOrContentScreen({
     super.key,
@@ -46,6 +50,7 @@ class AddProfileByLinkOrContentScreen extends LasyRenderingStatefulWidget {
     this.autoAdd,
     this.xhwid,
     this.outboundDns = const [],
+    this.editGroupId,
   });
 
   @override
@@ -217,8 +222,9 @@ class _AddProfileByLinkOrContentScreenState
   static ReturnResultError? validAddSubscription(
     BuildContext context,
     String remark,
-    String url,
-  ) {
+    String url, {
+    String? editGroupId,
+  }) {
     final tcontext = Translations.of(context);
     if (url.isEmpty) {
       return ReturnResultError(tcontext.meta.profileUrlOrContentCannotEmpty);
@@ -229,7 +235,14 @@ class _AddProfileByLinkOrContentScreenState
       return ReturnResultError(
           tcontext.meta.urlTooLong);
     }*/
-    if (ServerManager.hasGroupByUrlOrPath(url)) {
+    // karing-v2：编辑分组时，同名/同链接的查重跳过本分组自己的值
+    // （aa 2026-12-08：分组右键“编辑”进这页改链接/备注；不改链
+    // 接时提交不能报“已存在”）。换成别的分组已有的链接/备注仍报错。
+    final editGroup = editGroupId != null
+        ? ServerManager.getByGroupId(editGroupId)
+        : null;
+    if (ServerManager.hasGroupByUrlOrPath(url) &&
+        editGroup?.urlOrPath != url) {
       return ReturnResultError(tcontext.meta.profileExists);
     }
     if (remark.isEmpty) {
@@ -238,7 +251,8 @@ class _AddProfileByLinkOrContentScreenState
     if (remark.length > kRemarkMaxLength) {
       return ReturnResultError(tcontext.meta.remarkTooLong);
     }
-    if (ServerManager.hasGroupByRemark(remark)) {
+    if (ServerManager.hasGroupByRemark(remark) &&
+        editGroup?.remark != remark) {
       return ReturnResultError(tcontext.meta.remarkExist);
     }
 
@@ -262,6 +276,29 @@ class _AddProfileByLinkOrContentScreenState
         DialogUtils.showAlertDialog(context, tcontext.meta.remarkTooLong);
         return;
       }
+      // karing-v2：编辑分组且链接留空时，只改本分组的备注（aa
+      // 2026-12-08：分组右键“编辑”进这页；不新建分组，备注重名只
+      // 查重别的分组，没改备注直接返回）。
+      final editGroupId = widget.editGroupId;
+      if (editGroupId != null && editGroupId.isNotEmpty) {
+        final editGroup = ServerManager.getByGroupId(editGroupId);
+        if (editGroup == null) {
+          return;
+        }
+        if (remark != editGroup.remark &&
+            ServerManager.hasGroupByRemark(remark)) {
+          DialogUtils.showAlertDialog(context, tcontext.meta.remarkExist);
+          return;
+        }
+        editGroup.remark = remark;
+        ServerManager.setDirty(true);
+        await ServerManager.saveServerConfig();
+        if (!mounted) {
+          return;
+        }
+        Navigator.pop(context, true);
+        return;
+      }
       if (ServerManager.hasGroupByRemark(remark)) {
         DialogUtils.showAlertDialog(context, tcontext.meta.remarkExist);
         return;
@@ -283,7 +320,12 @@ class _AddProfileByLinkOrContentScreenState
       Navigator.pop(context, true);
       return;
     }
-    ReturnResultError? error = validAddSubscription(context, remark, url);
+    ReturnResultError? error = validAddSubscription(
+      context,
+      remark,
+      url,
+      editGroupId: widget.editGroupId,
+    );
     if (error != null) {
       DialogUtils.showAlertDialog(context, error.message);
       return;
@@ -292,7 +334,9 @@ class _AddProfileByLinkOrContentScreenState
     setState(() {});
 
     final result = await ServerManager.addRemoteConfig(
-      "",
+      // karing-v2：编辑分组时传本分组 groupid，loadFrom 走更新本分
+      // 组（aa 2026-12-08：分组右键“编辑”）；新建时传空串建新分组。
+      widget.editGroupId ?? "",
       remark,
       url,
       SubscriptionLinkType.unknown,
