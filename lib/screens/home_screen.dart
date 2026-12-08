@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:after_layout/after_layout.dart';
 import 'package:fast_cached_network_image/fast_cached_network_image.dart';
@@ -209,6 +210,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   bool _working = false;
   FlutterVpnServiceState _state = FlutterVpnServiceState.disconnected;
+
+  // karing-v2：底部栏流量跑动（aa 2026-12-09：节点正常时在底部栏
+  // 一行显示 proxy/direct 跑动速度，节点不正常（延迟 -1）时不显示）。
+  // Clash API 只给总速度、不给 direct 速度，这里用总量差分算：
+  // direct 速度 = direct 总量 1 秒增量，proxy 速度 = 总量增量 - direct
+  // 增量。_updateConnections 每秒跑一次，增量就是每秒速度。
+  num _prevUpTotal = -1;
+  num _prevDownTotal = -1;
+  num _prevUpDirect = -1;
+  num _prevDownDirect = -1;
+  final ValueNotifier<String> _statusTrafficNotifier =
+      ValueNotifier<String>("");
 
   Timer? _timerStateChecker;
   Timer? _timerConnectToCore;
@@ -778,6 +791,32 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         ProxyConfUtils.convertTrafficToStringDouble(con.downloadSpeed) +
         "/s";
 
+    // karing-v2：底部栏一行流量跑动（aa 2026-12-09）。用总量 1 秒
+    // 差分算 proxy/direct 速度：direct 增量就是 direct 速度，
+    // proxy 增量 = 总量增量 - direct 增量。第一次没上轮总量时不算，
+    // 只记下本轮总量、等下一秒再算。负数（服务重启总量回落）按 0 算。
+    if (_prevUpTotal >= 0 &&
+        _prevDownTotal >= 0 &&
+        _prevUpDirect >= 0 &&
+        _prevDownDirect >= 0) {
+      final directUp = (con.uploadTotalDirect - _prevUpDirect).clamp(0, 1 << 62);
+      final directDown =
+          (con.downloadTotalDirect - _prevDownDirect).clamp(0, 1 << 62);
+      final totalUp = (con.uploadTotal - _prevUpTotal).clamp(0, 1 << 62);
+      final totalDown = (con.downloadTotal - _prevDownTotal).clamp(0, 1 << 62);
+      final proxyUp = (totalUp - directUp).clamp(0, 1 << 62);
+      final proxyDown = (totalDown - directDown).clamp(0, 1 << 62);
+      _statusTrafficNotifier.value =
+          "proxy ↑${ProxyConfUtils.convertTrafficToStringDouble(proxyUp)}/s "
+          "↓${ProxyConfUtils.convertTrafficToStringDouble(proxyDown)}/s | "
+          "direct ↑${ProxyConfUtils.convertTrafficToStringDouble(directUp)}/s "
+          "↓${ProxyConfUtils.convertTrafficToStringDouble(directDown)}/s";
+    }
+    _prevUpTotal = con.uploadTotal;
+    _prevDownTotal = con.downloadTotal;
+    _prevUpDirect = con.uploadTotalDirect;
+    _prevDownDirect = con.downloadTotalDirect;
+
     if (SettingManager.getConfig().dev.devMode) {
       _widgetOptions.memoryInfo!.notifier.value =
           "${ProxyConfUtils.convertTrafficToStringDouble(con.memory)}/${ProxyConfUtils.convertTrafficToStringDouble(con.memoryTotal)}/${con.goroutines}";
@@ -818,6 +857,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     //Log.w("_disconnectToService");
     _timerConnectToCore?.cancel();
     _timerConnectToCore = null;
+    // karing-v2：断开后清掉流量差分基线和底部栏流量文字（aa 2026-12-09：
+    // 下次连上重新算，不拿旧总量算出离谱速度；断开时底部栏也不留旧流量）。
+    _prevUpTotal = -1;
+    _prevDownTotal = -1;
+    _prevUpDirect = -1;
+    _prevDownDirect = -1;
+    _statusTrafficNotifier.value = "";
     resetWidgetNotifier();
   }
 
@@ -1941,11 +1987,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 直接 return，之前双击只换了当前节点、代理没开、图标也不转；
       // 未连接时改调 start()（内部先 setServer 再启动服务，起来后
       // 离子圈转、系统代理按设置自动开）。
+      // karing-v2：双击用节点时同步打开系统代理（aa 2026-12-09 07:31：
+      // 开机后代理开关不同步开，只有双击节点使用节点时才同步打开。
+      // 所以这里只在双击这条路开代理，不放通用 start() 里、开机自启
+      // 不开）。启动/重载成功（err==null）才开，失败不开。
       if (_state == FlutterVpnServiceState.connected) {
-        await setServerAndReload("ServerTableCard");
+        final err = await setServerAndReload("ServerTableCard");
+        if (err == null) {
+          await VPNService.setSystemProxy(true);
+        }
       } else if (_state == FlutterVpnServiceState.disconnected ||
           _state == FlutterVpnServiceState.invalid) {
-        await start("ServerTableCard");
+        final err = await start("ServerTableCard");
+        if (err == null) {
+          await VPNService.setSystemProxy(true);
+        }
       } else {
         // 连接/断开进行中：节点已换，先提示用户稍候，不静默丢单。
         await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
@@ -1955,7 +2011,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // karing-v2：双击已是当前的节点、未连接时同样启动代理。
       if (_state == FlutterVpnServiceState.disconnected ||
           _state == FlutterVpnServiceState.invalid) {
-        await start("ServerTableCard");
+        final err = await start("ServerTableCard");
+        if (err == null) {
+          await VPNService.setSystemProxy(true);
+        }
       } else if (_state != FlutterVpnServiceState.connected) {
         await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
       }
@@ -2442,55 +2501,139 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           height: double.infinity,
           decoration: decoration,
           child: SafeArea(
-            child: Column(
-              children: [
-                // karing-v2：v2rayN 风格顶栏（品牌图标 + 视图切换 + 测延迟 +
-                // 代理/TUN 开关 + 代理模式 + 主题切换 + 设置）。
-                _buildTopBar(hasSettingBadge),
-                Expanded(
-                  child: Row(
+            // karing-v2：工具栏位置（aa 2026-12-09：设置里切置顶栏/
+            // 左侧栏两种模式）。left 时工具栏竖着放左边、分组胶囊留
+            // 在主区顶部；top 时就是原来的顶栏。表格/右侧栏/状态栏
+            // 两边共用同一份，不分叉。
+            child: SettingManager.getConfig().ui.toolbarPosition == "left"
+                ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _buildLeftToolbar(hasSettingBadge),
                       Expanded(
-                        // karing-v2：表头/九宫格调整栏锁死——卡片不再包在
-                        // SingleChildScrollView 里整卡滚，滚动发生在卡片
-                        // 内部的行列表/九宫格上；_scrollController 下传给
-                        // 卡片，键盘上下键翻页行为不变。
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                          child: ServerTableCard(
-                            key: _tableKey,
-                            servers: tableServers,
-                            groups: tableGroups,
-                            currentGroupId: tableGroupId,
-                            currentTag: _currentServer.tag,
-                            isGridView: _isGridView,
-                            scrollController: _scrollController,
-                            onTestingChanged: (value) {
-                              setState(() {
-                                _tableTesting = value;
-                              });
-                            },
-                            onSelectServer: _onTableSelectServer,
-                            onSelectGroup: (gid) {
-                              setState(() {
-                                _tableGroupId = gid;
-                              });
-                            },
-                          ),
+                        child: Column(
+                          children: [
+                            // 左侧栏模式：分组胶囊放主区顶部，带顶栏同
+                            // 款底色和底边框。
+                            Container(
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                              decoration: BoxDecoration(
+                                color: ThemeDefine.webToolbar(context),
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: ThemeDefine.webBorder(context),
+                                  ),
+                                ),
+                              ),
+                              child: _buildPillsBar(),
+                            ),
+                            Expanded(
+                              child: Row(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    // karing-v2：表头/九宫格调整栏锁死——卡片不再包在
+                                    // SingleChildScrollView 里整卡滚，滚动发生在卡片
+                                    // 内部的行列表/九宫格上；_scrollController 下传给
+                                    // 卡片，键盘上下键翻页行为不变。
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        8,
+                                        12,
+                                        8,
+                                      ),
+                                      child: ServerTableCard(
+                                        key: _tableKey,
+                                        servers: tableServers,
+                                        groups: tableGroups,
+                                        currentGroupId: tableGroupId,
+                                        currentTag: _currentServer.tag,
+                                        isGridView: _isGridView,
+                                        scrollController: _scrollController,
+                                        onTestingChanged: (value) {
+                                          setState(() {
+                                            _tableTesting = value;
+                                          });
+                                        },
+                                        onSelectServer: _onTableSelectServer,
+                                        onSelectGroup: (gid) {
+                                          setState(() {
+                                            _tableGroupId = gid;
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                  // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
+                                  if (_showRightPanel &&
+                                      windowSize.width >= 900)
+                                    SizedBox(
+                                      width: 320,
+                                      child: _buildRightPanel(),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            // karing-v2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
+                            // 测当前节点延迟）。
+                            _buildStatusBar(),
+                          ],
                         ),
                       ),
-                      // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
-                      if (_showRightPanel && windowSize.width >= 900)
-                        SizedBox(width: 320, child: _buildRightPanel()),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      // karing-v2：v2rayN 风格顶栏（品牌图标 + 视图切换 + 测延迟 +
+                      // 代理/TUN 开关 + 代理模式 + 主题切换 + 设置）。
+                      _buildTopBar(hasSettingBadge),
+                      Expanded(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              // karing-v2：表头/九宫格调整栏锁死——卡片不再包在
+                              // SingleChildScrollView 里整卡滚，滚动发生在卡片
+                              // 内部的行列表/九宫格上；_scrollController 下传给
+                              // 卡片，键盘上下键翻页行为不变。
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                                child: ServerTableCard(
+                                  key: _tableKey,
+                                  servers: tableServers,
+                                  groups: tableGroups,
+                                  currentGroupId: tableGroupId,
+                                  currentTag: _currentServer.tag,
+                                  isGridView: _isGridView,
+                                  scrollController: _scrollController,
+                                  onTestingChanged: (value) {
+                                    setState(() {
+                                      _tableTesting = value;
+                                    });
+                                  },
+                                  onSelectServer: _onTableSelectServer,
+                                  onSelectGroup: (gid) {
+                                    setState(() {
+                                      _tableGroupId = gid;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ),
+                            // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
+                            if (_showRightPanel && windowSize.width >= 900)
+                              SizedBox(width: 320, child: _buildRightPanel()),
+                          ],
+                        ),
+                      ),
+                      // karing-v2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
+                      // 测当前节点延迟）。
+                      _buildStatusBar(),
                     ],
                   ),
-                ),
-                // karing-v2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
-                // 测当前节点延迟）。
-                _buildStatusBar(),
-              ],
-            ),
           ),
         ),
       ),
@@ -2501,24 +2644,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 宽屏一行：品牌 → 分组胶囊 → 视图切换 → 测全部延迟 → 测当前分组延迟 →
   /// 代理/TUN 开关 → 代理模式下拉 → 深色切换 → 右侧栏按钮 → 设置齿轮；
   /// 窄屏自动换行（胶囊占满一行）。
-  Widget _buildTopBar(bool hasSettingBadge) {
-    final theme = Theme.of(context);
-    final windowSize = MediaQuery.of(context).size;
-    final connected = _state == FlutterVpnServiceState.connected;
-    final isDark = theme.brightness == Brightness.dark;
+
+  /// karing-v2：顶栏中间控件（aa 2026-12-09：工具栏位置可切换）。
+  /// 横向（top 置顶栏）时控件排成一行、间距用宽；竖向（left 左侧栏）
+  /// 时控件上下叠、间距用高。其余逻辑（开关、视图、测速、规则、下拉、
+  /// 深色、右侧栏、设置）两边共用同一份，不分叉。
+  List<Widget> _middleControlWidgets({
+    bool vertical = false,
+    required bool hasSettingBadge,
+  }) {
     final mode = proxyModeFromSetting();
-    final tableGroups = ServerManager.getConfig().items;
-    final tableGroupId = _tableGroupId.isEmpty
-        ? getCurrentGroupId()
-        : _tableGroupId;
-    // karing-v2：右侧栏按钮只在宽屏显示。
-    final showRightPanelButton = windowSize.width >= 900;
-    // karing-v2：顶栏中间控件（视图切换起，到深色切换止）。右侧栏开关和
-    // 设置齿轮固定在顶栏最右、不参与横向滚动——之前它们排在可滚动 Row
-    // 的末尾，窗口一窄就被挤出可视区，用户以为被删了。
-    // 测延迟进行中时在按钮旁显示小转圈（之前表头栏里的转圈，栏删了后
-    // 指示也没了，这里补回来）。
-    List<Widget> buildMiddleControls() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final showRightPanelButton = MediaQuery.of(context).size.width >= 900;
+    Widget gap(double v) =>
+        vertical ? SizedBox(height: v) : SizedBox(width: v);
       // karing-v2：代理/TUN 两个开关放最前面、列表图标前面（aa 2026-12-07 定）。
       // 视图切换两个图标分开排，是两个独立按钮、中间留空隙
       // （原来两个紧挨着、像一个整体；aa 2026-12-06 要求分开）。
@@ -2542,7 +2681,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
           ],
         ),
-        const SizedBox(width: 2),
+        gap(2),
         _TopBarSwitch(
           label: "代理",
           getValue: VPNService.getSystemProxyEnable,
@@ -2550,13 +2689,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           pollOnWindows: true,
           onLabelTap: onSystemProxyPressed,
         ),
-        const SizedBox(width: 4),
+        gap(4),
         _TopBarSwitch(
           label: "TUN",
           getValue: VPNService.getTunMode,
           onChanged: _onTunToggle,
         ),
-        const SizedBox(width: 4),
+        gap(4),
         // karing-v2：列表/九宫格两个图表按钮为一组、共一个背景框
         // （aa 2026-12-08）。两按钮在框里紧挨着，原来中间 2px
         // 的空去掉了；框与测速组之间留 2px。
@@ -2576,7 +2715,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
           ],
         ),
-        const SizedBox(width: 2),
+        gap(2),
         // karing-v2：两个测速图标为一组、共一个背景框（aa 2026-12-08）。
         // 测全部延迟 + 测当前分组延迟在框里紧挨着。
         _topIconBox(
@@ -2651,7 +2790,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
           ],
         ),
-        const SizedBox(width: 2),
+        gap(2),
         // karing-v2：右侧栏开关和设置齿轮也放进中间控件滚动区（aa
         // 2026-12-08：后面两个图标往下移了、全部对齐；设置图标在
         // 缩小版面时也要一样被隐藏、不是锁定不动）。原来它俩在滚动区
@@ -2675,7 +2814,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               ),
             ],
           ),
-        if (showRightPanelButton) const SizedBox(width: 2),
+        if (showRightPanelButton) gap(2),
         // karing-v2：设置齿轮也加背景框（aa 2026-12-08：工具图标
         // 都加背景框），单个图标一个框。
         _topIconBox(
@@ -2714,31 +2853,93 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
       ];
+  }
+
+
+  /// karing-v2：分组胶囊栏（aa 2026-12-09：工具栏位置可切换）。
+  /// 从 _buildTopBar 里抽出来，置顶栏模式放顶栏第二行、左侧栏模式
+  /// 放主区顶部，两边共用同一份。
+  Widget _buildPillsBar() {
+    final tableGroups = ServerManager.getConfig().items;
+    final tableGroupId = _tableGroupId.isEmpty
+        ? getCurrentGroupId()
+        : _tableGroupId;
+    final showPills = SettingManager.getConfig().ui.showDiversionGroup;
+    if (!showPills) {
+      return const SizedBox.shrink();
     }
+    return GroupPillsBar(
+      groups: tableGroups,
+      currentGroupId: tableGroupId,
+      onSelectGroup: (gid) {
+        setState(() {
+          _tableGroupId = gid;
+        });
+      },
+      onGroupsChanged: () => setState(() {}),
+      // karing-v2：创建节点（aa 2026-12-07）：分组菜单“创建节点”
+      // 里选协议/剪贴板导入，转给表格去建节点并打开编辑框。
+      onCreateServer: (gid, type) {
+        _tableKey.currentState?.createServer(gid, type);
+      },
+      onPasteServersToGroup: (gid) {
+        _tableKey.currentState?.pasteServersToGroup(gid);
+      },
+    );
+  }
+
+  /// karing-v2：左侧工具栏（aa 2026-12-09：工具栏位置切到左侧栏）。
+  /// 品牌放顶、中间控件竖着叠（共用 _middleControlWidgets 的竖向版），
+  /// 控件太多时可上下拖动滚动；分组胶囊不在这里，留在主区顶部。
+  Widget _buildLeftToolbar(bool hasSettingBadge) {
+    final connected = _state == FlutterVpnServiceState.connected;
+    final titleStyle = TextStyle(
+      fontSize: ThemeDefine.scaledFontSize(22),
+      fontWeight: ThemeDefine.kFontWeightBody,
+      color: ThemeDefine.bodyTextColor(context),
+    );
+    return Container(
+      width: 76,
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: ThemeDefine.webToolbar(context),
+        border: Border(right: BorderSide(color: ThemeDefine.webBorder(context))),
+      ),
+      child: Column(
+        children: [
+          _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
+          const SizedBox(height: 4),
+          Text("KA-V2", style: titleStyle),
+          const SizedBox(height: 10),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: _middleControlWidgets(
+                  vertical: true,
+                  hasSettingBadge: hasSettingBadge,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopBar(bool hasSettingBadge) {
+    final connected = _state == FlutterVpnServiceState.connected;
+    // karing-v2：顶栏中间控件（视图切换起，到深色切换止）。右侧栏开关和
+    // 设置齿轮固定在顶栏最右、不参与横向滚动——之前它们排在可滚动 Row
+    // 的末尾，窗口一窄就被挤出可视区，用户以为被删了。
+    // 测延迟进行中时在按钮旁显示小转圈（之前表头栏里的转圈，栏删了后
+    // 指示也没了，这里补回来）。
+    List<Widget> buildMiddleControls() =>
+        _middleControlWidgets(hasSettingBadge: hasSettingBadge);
 
     // karing-v2：分组胶囊单独一行，显示在置顶栏下面（之前跟顶栏挤在
     // 同一行，窗口一窄就把后面的齿轮/右侧栏开关挤出可视区）。
-    final showPills = SettingManager.getConfig().ui.showDiversionGroup;
-    final pills = showPills
-        ? GroupPillsBar(
-            groups: tableGroups,
-            currentGroupId: tableGroupId,
-            onSelectGroup: (gid) {
-              setState(() {
-                _tableGroupId = gid;
-              });
-            },
-            onGroupsChanged: () => setState(() {}),
-            // karing-v2：创建节点（aa 2026-12-07）：分组菜单“创建节点”
-            // 里选协议/剪贴板导入，转给表格去建节点并打开编辑框。
-            onCreateServer: (gid, type) {
-              _tableKey.currentState?.createServer(gid, type);
-            },
-            onPasteServersToGroup: (gid) {
-              _tableKey.currentState?.pasteServersToGroup(gid);
-            },
-          )
-        : const SizedBox.shrink();
+    // 胶囊栏抽成 _buildPillsBar，左侧栏模式也复用它。
+    final pills = _buildPillsBar();
     final titleStyle = TextStyle(
       fontSize: ThemeDefine.scaledFontSize(22),
       fontWeight: ThemeDefine.kFontWeightBody,
@@ -2766,26 +2967,25 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    // karing-v2：顶栏中间控件加一条常显横向滚动条（aa
-                    // 2026-12-08：窗口窄时测延迟/规则/深色这些图标藏在
-                    // 后面，要能滑动查看）。之前只有 SingleChildScrollView、
-                    // 没有滑块，控件又占满整条栏、没空地方可抓着拖，鼠标
-                    // 滚轮还只竖滚、横向滑不动，看起来就像后面的图标没了；
-                    // 现在滑块常显、可按住拖动，拖滑块就能滑动查看后面的
-                    // 图标。
-                    return Scrollbar(
-                      controller: _topBarScrollController,
-                      thumbVisibility: true,
-                      thickness: 6,
-                      radius: const Radius.circular(3),
+                    // karing-v2：顶栏滑条取消、改直接拖动工具栏（aa
+                    // 2026-12-09：滑条占地方又不好看）。Scrollbar
+                    // 整个去掉，底部给滑条留的 8px 空位也收掉；改
+                    // 用 ScrollConfiguration 让鼠标也能按住拖动横
+                    // 向滚动（默认只有触屏能拖、鼠标拖不动），按住
+                    // 工具栏空白处左右拖、图标跟着滑动；点图标还是
+                    // 点按，不冲突。
+                    return ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(
+                        dragDevices: {
+                          PointerDeviceKind.touch,
+                          PointerDeviceKind.mouse,
+                          PointerDeviceKind.trackpad,
+                          PointerDeviceKind.stylus,
+                        },
+                      ),
                       child: SingleChildScrollView(
                         controller: _topBarScrollController,
                         scrollDirection: Axis.horizontal,
-                        // karing-v2：滚动区底部留 8px（aa 2026-12-08 晚：
-                        // 6px 滚动条盖在功能图标上面了，往下移）。滚动条
-                        // 是盖在滚动区底边上的，内容底部多 8px 空位，
-                        // 滚动条就压在空位上、不压图标（留 2px 空隙）。
-                        padding: const EdgeInsets.only(bottom: 8),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             minWidth: constraints.maxWidth,
@@ -2806,7 +3006,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ],
           ),
           // 第二行：分组胶囊单独一行，在置顶栏下面显示。
-          if (showPills) ...[
+          if (SettingManager.getConfig().ui.showDiversionGroup) ...[
             const SizedBox(height: 8),
             pills,
           ],
@@ -3021,6 +3221,35 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               ),
             ),
           const SizedBox(width: 8),
+          // karing-v2：底部栏一行流量跑动（aa 2026-12-09：节点正常
+          // 才显示，proxy/direct 速度全在一行；节点不正常（延迟 -1/
+          // —）时不显示流量，延迟 -1 本来就显示在节点信息里）。流量
+          // 文字走 _statusTrafficNotifier，每秒更新只重建这一段。
+          ValueListenableBuilder<String>(
+            valueListenable: _statusTrafficNotifier,
+            builder: (context, traffic, _) {
+              final latencyOk = latencyText != "—" &&
+                  latencyText != "-1" &&
+                  latencyText.isNotEmpty;
+              if (!latencyOk || traffic.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    traffic,
+                    style: TextStyle(
+                      fontSize: ThemeDefine.scaledFontSize(13),
+                      fontWeight: ThemeDefine.kFontWeightSecondary,
+                      color: ThemeDefine.webDim(context),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              );
+            },
+          ),
             Tooltip(
               message: "测当前节点延迟",
               child: IconButton(

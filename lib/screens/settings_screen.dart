@@ -1200,6 +1200,27 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     groupOptions.add(
       GroupItem(
         options: [
+          // karing-v2：工具栏位置（aa 2026-12-09：置顶栏显示/左侧栏
+          // 显示两种模式，改完立即生效，不用重启；默认置顶栏。
+          // aa 2026-12-09 07:30：放设置里第一位。）
+          GroupItemOptions(
+            stringPickerOptions: GroupItemStringPickerOptions(
+              name: "工具栏位置",
+              selected: settingConfig.ui.toolbarPosition,
+              tupleStrings: [
+                Tuple2("top", "置顶栏"),
+                Tuple2("left", "左侧栏"),
+              ],
+              onPicker: (String? selected) async {
+                if (selected == null) {
+                  return;
+                }
+                settingConfig.ui.toolbarPosition = selected;
+                SettingManager.setDirty(true);
+                setState(() {});
+              },
+            ),
+          ),
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: tcontext.meta.language,

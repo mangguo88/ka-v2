@@ -3011,6 +3011,11 @@ class ServerTableCardState extends State<ServerTableCard> {
   List<ProxyConfig> _originalOrder = [];
   String _testingTag = "";
   String _selectedTag = "";
+  // karing-v2：表格行悬停的 tag（aa 2026-12-09：点节点后行变黑、鼠
+  // 标离开才变绿——InkWell 的 hover 遮罩在点选前就按旧色生成、点选
+  // 后重建也不更新，绿底被黑遮罩盖住。改用 MouseRegion 跟踪悬停、
+  // _rowBg 里算背景，选中行永远绿、悬停只对未选中的行生效）。
+  String _hoveredTag = "";
   // karing-v2：Ctrl+A 多选——当前页显示的节点 tag 集合（当前分组、
   // 当前视图里显示的全部节点；列表和九宫格共用同一份 _orderedServers，
   // 所以两个视图行为一致）。和 _selectedTag（单击高亮的单行，供
@@ -6207,6 +6212,12 @@ class ServerTableCardState extends State<ServerTableCard> {
         server.tag == _selectedTag) {
       return ThemeDefine.accentColor(context).withValues(alpha: 0.25);
     }
+    // karing-v2：悬停只对未选中的行生效（aa 2026-12-09：点节点后
+    // 行变黑、鼠标离开才变绿）。选中行上面已返回绿底，悬停不再盖
+    // 一层深色，点完立刻就是绿、不等鼠标离开。
+    if (server.tag == _hoveredTag) {
+      return ThemeDefine.webRowHover(context);
+    }
     return isAlt ? ThemeDefine.webRowAlt(context) : Colors.transparent;
   }
 
@@ -6217,9 +6228,30 @@ class ServerTableCardState extends State<ServerTableCard> {
     final Color textColor = selected
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);
-    return Material(
-      color: _rowBg(server, isAlt),
-      child: InkWell(
+    // karing-v2：行背景改由 _rowBg（Material 色）统一算，InkWell
+    // 的四层墨色全透明（aa 2026-12-09：点节点后行变黑、鼠标离开
+    // 才变绿——hover/splash/highlight/focus 任一层盖在绿底上都
+    // 会把绿遮黑；墨色透明后绿底直接露出来，点完立刻绿）。悬停
+    // 反馈改由外层 MouseRegion 记 _hoveredTag、_rowBg 里给未选
+    // 中行上悬停色，选中行不盖。
+    return MouseRegion(
+      onEnter: (_) {
+        if (_hoveredTag != server.tag) {
+          setState(() {
+            _hoveredTag = server.tag;
+          });
+        }
+      },
+      onExit: (_) {
+        if (_hoveredTag == server.tag) {
+          setState(() {
+            _hoveredTag = "";
+          });
+        }
+      },
+      child: Material(
+        color: _rowBg(server, isAlt),
+        child: InkWell(
             // karing-v2：已选中的节点（当前节点，实心主题色底）鼠标放上去
             // 时背景色不要消失（aa 2026-12-08）。InkWell 的 hoverColor
             // 会盖在 Material 底色上面，未选中行悬停变色是对的；但选中
@@ -6227,9 +6259,10 @@ class ServerTableCardState extends State<ServerTableCard> {
             // 选中行悬停色用透明、绿底原样保留。
             // karing-v2：单点行（淡绿底）悬停时也一样不盖（aa 2026-12-08
             // 第 6 点）：不然鼠标一放上去淡绿就被冲掉、看不出点了哪个。
-            hoverColor: (selected || server.tag == _selectedTag)
-                ? Colors.transparent
-                : ThemeDefine.webRowHover(context),
+            hoverColor: Colors.transparent,
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            focusColor: Colors.transparent,
             onTap: () {
               // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
               // karing-v2：自由多选（aa 2026-12-07：怎么自由选择多个节点）：
@@ -6344,7 +6377,8 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
           ),
-    );
+        ),
+      );
   }
 
   @override
@@ -6765,6 +6799,13 @@ class ServerTableCardState extends State<ServerTableCard> {
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
+        // karing-v2：卡片墨色全透明（aa 2026-12-09：跟列表行一样，
+        // 点卡片后 hover/splash 会把淡绿/实心绿盖黑；墨色透明后
+        // 绿底直接露出来，点完立刻绿）。
+        hoverColor: Colors.transparent,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        focusColor: Colors.transparent,
         onTap: () {
           // karing-v2：单击卡片只高亮，双击才设为当前节点并开代理（与列表一致）。
           // 单击同时清掉 Ctrl+A 的多选（标准行为：单选回到只选这一张）。

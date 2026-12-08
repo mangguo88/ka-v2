@@ -214,6 +214,11 @@ class SettingConfigItemUI {
   // 状态栏的字号都乘这个倍率，改完立即生效，不用重启）。
   double fontScale = 1.0;
 
+  // karing-v2：工具栏位置（aa 2026-12-09：设置里加工具栏位置切换，
+  // 两种模式——top 置顶栏显示（默认，现在的样子）、left 左侧栏显示
+  // （工具栏竖着放左边）。改完立即生效，不用重启。
+  String toolbarPosition = "top";
+
   Map<String, dynamic> toJson() => {
     'theme': theme,
     'theme_accent': themeAccent,
@@ -225,6 +230,7 @@ class SettingConfigItemUI {
     'show_latency': showLatency,
     'show_diversion_group': showDiversionGroup,
     'font_scale': fontScale,
+    'toolbar_position': toolbarPosition,
     'auto_orientation': autoOrientation,
     'hide_dock_icon': hideDockIcon,
     'exclude_from_recent': excludeFromRecent,
@@ -257,6 +263,11 @@ class SettingConfigItemUI {
         fontScale != 1.15 &&
         fontScale != 1.3) {
       fontScale = 1.0;
+    }
+    // karing-v2：工具栏位置只认 top/left，非法值回落到 top。
+    toolbarPosition = map["toolbar_position"] ?? "top";
+    if (toolbarPosition != "top" && toolbarPosition != "left") {
+      toolbarPosition = "top";
     }
     autoOrientation = map["auto_orientation"] ?? false; // Default value
     hideDockIcon = map["hide_dock_icon"] ?? false;
@@ -1980,7 +1991,9 @@ class SettingConfig {
   SettingConfigItemSniff sniff = SettingConfigItemSniff();
   SettingConfigItemAds ads = SettingConfigItemAds();
 
-  bool autoConnectAfterLaunch = true;
+  // karing-v2：开机自启默认关（aa 2026-12-09：没双击节点、服务不要
+  // 自动显示已连接状态——开机后不自动连，只有双击节点用节点时才连）。
+  bool autoConnectAfterLaunch = false;
   bool autoConnectAtBoot = false; //android
   List<String> allowedSenderPackages = []; //android
   IPStrategy ipStrategy = IPStrategy.ipv4Only;
@@ -2141,7 +2154,7 @@ class SettingConfig {
     sniff = SettingConfigItemSniff.fromJsonStatic(map["sniff"]);
     ads = SettingConfigItemAds.fromJsonStatic(map["ads"]);
 
-    autoConnectAfterLaunch = map["auto_connect_after_launch"] ?? true;
+    autoConnectAfterLaunch = map["auto_connect_after_launch"] ?? false;
     autoConnectAtBoot = map["auto_connect_at_boot"] ?? true;
     allowedSenderPackages = ConvertUtils.getListStringFromDynamic(
       map["allowed_sender_packages"],
