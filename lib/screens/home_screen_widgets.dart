@@ -3417,6 +3417,26 @@ class ServerTableCardState extends State<ServerTableCard> {
     return rect.contains(globalPosition);
   }
 
+  /// karing-v2：按下的点是否落在“类型”栏里（aa 2026-12-08：自由框选
+  /// 要恢复，能从节点行上直接拖框）。类型栏是拖动排序的手柄（鼠标
+  /// 按住直接拖、触屏长按拖），框选不能抢它；其他栏（别名/地址/端口
+  /// 等）按下拖动就是框选。类型栏是第 2 列，左起是数列栏宽 + 类型栏宽。
+  bool _isOnTypeColumn(Offset globalPosition) {
+    final tag = _hitItemAt(globalPosition);
+    if (tag == null) {
+      return false;
+    }
+    final rect = _itemRect(tag);
+    if (rect == null) {
+      return false;
+    }
+    final indexWidth = _widths["index"] ?? 40.0;
+    final typeWidth = _widths["type"] ?? 56.0;
+    final typeLeft = rect.left + indexWidth;
+    final typeRight = typeLeft + typeWidth;
+    return globalPosition.dx >= typeLeft && globalPosition.dx < typeRight;
+  }
+
   // ------------------------------------------------------------------
   // karing-v2：框选——空白处按住左键拖动，画橡皮筋矩形，框住多少选
   // 多少，松开确认。手势区分：空白处按下 → 框选；节点上按下 →
@@ -3486,8 +3506,10 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// karing-v2：框选层——Listener 包住节点区（不用手势竞技场那套
   /// 识别器：之前 _MarqueeRecognizer 在空白处按住拖动没反应，竞技场
   /// 里抢不过滚动识别器）。Listener 的 behavior 设成 opaque，整个
-  /// 节点区（包括行下面/行之间的空白）都收得到指针事件；按下时是
-  /// 空白处才开始框选，同时锁住列表滚动；松开结束并恢复滚动。
+  /// 节点区（包括行下面/行之间的空白）都收得到指针事件；按下时跳过
+  /// 表头和“类型”栏（拖动排序手柄）才开始框选，同时锁住列表滚动；
+  /// 松开结束并恢复滚动。节点行上也能起拖（aa 2026-12-08：自由框选
+  /// 恢复），空白处当然也能起拖。
   /// Stack 上盖一层选框（IgnorePointer，不挡点击）。
   Widget _marqueeArea(Widget child) {
     final accent = ThemeDefine.accentColor(context);
@@ -3499,7 +3521,12 @@ class ServerTableCardState extends State<ServerTableCard> {
           return;
         }
         final position = event.position;
-        if (_hitItemAt(position) != null || _isInHeader(position)) {
+        // karing-v2：自由框选恢复（aa 2026-12-08：之前框选只能从空白处
+        // 起拖，表格满了根本没空白、等于框选没了）。现在节点行上也能
+        // 起拖：只跳过表头（列宽柄/排序按钮）和“类型”栏（拖动排序手柄），
+        // 其他栏按下拖动就是框选。行单击/双击不受影响（点按不拖就不会
+        // 起框，松开即结束、框太小不选中）。
+        if (_isInHeader(position) || _isOnTypeColumn(position)) {
           return;
         }
         _marqueeScrollLock = true;
@@ -5745,7 +5772,13 @@ class ServerTableCardState extends State<ServerTableCard> {
       await DialogUtils.showAlertDialog(context, "剪贴板里没有可粘贴的节点链接");
       return;
     }
-    final group = ServerManager.getByGroupId(widget.currentGroupId);
+    // karing-v2：在“所有”页粘贴时落到内置“自定义”分组（aa 2026-12-08：
+    // 没建分组时也要能在当前“所有”页粘贴节点）。“所有”不是真实分组，
+    // getByGroupId("__all__") 拿不到分组，以前直接弹“找不到当前分组”
+    // 就退了；现在跟右键“创建节点”落“所有”时一样，默认进“自定义”。
+    final group = widget.currentGroupId == ThemeDefine.kAllGroupsId
+        ? ServerManager.getCustomGroup()
+        : ServerManager.getByGroupId(widget.currentGroupId);
     if (group == null) {
       if (!mounted) {
         return;
@@ -5941,8 +5974,12 @@ class ServerTableCardState extends State<ServerTableCard> {
           ] else
             Expanded(
               child: Padding(
+                // karing-v2：表头横向内边距 10 → 6（aa 2026-12-08：
+                // “协议”栏头名称漏了）。“协议”栏只有 52px 宽，两边
+                // 各 10px 只剩 32px 给“协议”二字，窄一点就被省略号
+                // 挤没了；改成各 6px，留 40px 给文字，52px 也放得下。
                 padding: EdgeInsets.symmetric(
-                  horizontal: key == "index" ? 4 : 10,
+                  horizontal: key == "index" ? 4 : 6,
                   vertical: 9,
                 ),
                 child: Text(
@@ -6432,17 +6469,26 @@ class ServerTableCardState extends State<ServerTableCard> {
     // karing-v2：窄屏时表格比窗口宽，底部加一条常显的横向滚动条
     // （aa 2026-12-07：节点下方增加拖动条，方便查看右侧被截掉的列），
     // 拖动条可以按住拖动横向滚动。
+    // karing-v2：滚动条单独占一行（aa 2026-12-08：底部移动条往下移、
+    // 不要盖在节点上、单独为一行）。之前只靠列表底部 16px 空位不够：
+    // 滚到中间时，盖在底边上的滚动条照样压住当时在视口底边的那行
+    // 节点。改成在 SingleChildScrollView 外包一层 12px 底部留白，
+    // 滚动条画在 Scrollbar 底边、也就是这 12px 留白里，节点行在
+    // 留白上面，任何滚动位置都不被盖住。
     return Scrollbar(
       controller: _tableHorizontalController,
       thumbVisibility: true,
       thickness: 10,
       radius: const Radius.circular(5),
-      child: SingleChildScrollView(
-        controller: _tableHorizontalController,
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: tableWidth,
-          child: table,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: SingleChildScrollView(
+          controller: _tableHorizontalController,
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: tableWidth,
+            child: table,
+          ),
         ),
       ),
     );
@@ -6467,9 +6513,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         height: 24,
         child: TextButton(
           style: TextButton.styleFrom(
-          // karing-v2：按钮横向内边距 6 → 4（aa 2026-12-08：九宫格栏
-            // 间距太大，按预览收紧）。
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+          // karing-v2：按钮横向内边距 4 → 2（aa 2026-12-08：九宫格栏
+            // 各项间距太宽，缩短）。
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             backgroundColor: active ? accent : null,
             foregroundColor: active
                 ? ThemeDefine.selectedTextColor(context)
@@ -6492,9 +6538,6 @@ class ServerTableCardState extends State<ServerTableCard> {
       );
     }
 
-    final customActive =
-        _gridCardWidth != ThemeDefine.kGridCardWidthCompact &&
-        _gridCardWidth != ThemeDefine.kGridCardWidthLoose;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       // karing-v2：这一行只按内容宽（aa 2026-12-08：真机九宫格栏
@@ -6507,23 +6550,13 @@ class ServerTableCardState extends State<ServerTableCard> {
           sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
           const SizedBox(width: 2),
           sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
-          const SizedBox(width: 2),
-          Container(
-            height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: customActive ? accent : null,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              "自定义",
-              style: customActive ? barActiveTextStyle : barTextStyle,
-            ),
-          ),
+          // karing-v2：“自定义”字样已取消展示（aa 2026-12-08 点名）。
+          // 自定义状态不再单独占一个按钮，滑条和数字框本身就能看出
+          // 当前宽度；省下的位置给滑条加长。紧凑/宽松都不亮时即
+          // 表示当前是自定义宽度。
           const SizedBox(width: 2),
           SizedBox(
-            width: 80,
+            width: 140,
             child: Slider(
               value: _gridCardWidth,
               min: ThemeDefine.kGridCardWidthMin,

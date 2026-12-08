@@ -2630,6 +2630,54 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           tooltip: isDark ? "浅色模式" : "深色模式",
           onPressed: _toggleTheme,
         ),
+        // karing-v2：右侧栏开关和设置齿轮也放进中间控件滚动区（aa
+        // 2026-12-08：后面两个图标往下移了、全部对齐；设置图标在
+        // 缩小版面时也要一样被隐藏、不是锁定不动）。原来它俩在滚动区
+        // 外面、直接挂在顶栏 Row 上垂直居中，而滚动区里的图标被底部
+        // 8px 留白顶到上面，两边差 6px 左右、看着就是后两个往下掉；
+        // 现在全进同一个 Row，同一条基线对齐，窄屏时一起滑走、再
+        // 滑回来，跟测延迟/规则/深色这些图标一个待遇。
+        if (showRightPanelButton)
+          _topIconButton(
+            icon: _showRightPanel ? Icons.info : Icons.info_outline,
+            tooltip: "右侧栏",
+            onPressed: () {
+              setState(() {
+                _showRightPanel = !_showRightPanel;
+              });
+            },
+          ),
+        Tooltip(
+          message: "设置",
+          child: InkWell(
+            onTap: onTapSetting,
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              children: [
+                // karing-v2：设置齿轮 24px 框、16px 图标（跟顶栏
+                // 图标按钮同尺寸；原来 28px 框）。
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: Icon(Icons.settings_outlined, size: 16),
+                ),
+                if (hasSettingBadge)
+                  Positioned(
+                    left: 5,
+                    top: 2,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ];
     }
 
@@ -2717,47 +2765,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   },
                 ),
               ),
-              if (showRightPanelButton)
-                _topIconButton(
-                  icon: _showRightPanel ? Icons.info : Icons.info_outline,
-                  tooltip: "右侧栏",
-                  onPressed: () {
-                    setState(() {
-                      _showRightPanel = !_showRightPanel;
-                    });
-                  },
-                ),
-              Tooltip(
-                message: "设置",
-                child: InkWell(
-                  onTap: onTapSetting,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Stack(
-                    children: [
-                      // karing-v2：设置齿轮 24px 框、16px 图标（跟顶栏
-                      // 图标按钮同尺寸；原来 28px 框）。
-                      const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: Icon(Icons.settings_outlined, size: 16),
-                      ),
-                      if (hasSettingBadge)
-                        Positioned(
-                          left: 5,
-                          top: 2,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              // karing-v2：右侧栏开关和设置齿轮已移进中间控件滚动区
+              // （buildMiddleControls 末尾），这里不再单独放一份，
+              // 不然窄屏时它俩固定不动、还跟滚动区里的图标上下错位。
             ],
           ),
           // 第二行：分组胶囊单独一行，在置顶栏下面显示。
@@ -2834,24 +2844,22 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               "(${_currentServer.server}:${_currentServer.serverport})";
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      decoration: BoxDecoration(
-        color: ThemeDefine.webToolbar(context),
-        border: Border(top: BorderSide(color: ThemeDefine.webBorder(context))),
-      ),
-      // karing-v2：状态栏改回一行显示（aa 2026-12-08：两行太宽）。
-      // 用 Wrap：宽屏时全在一行；页面缩小时超长的部分自动折到第二行，
-      // 不截掉、不隐藏；第二行靠左对齐（alignment start），两行之间
-      // 行距收紧到 0（aa 2026-12-08：两行显示行间距缩小）。光 runSpacing
-      // 为 0 还不够——两行行高由行里最高的按钮撑起，盾牌/闪电按钮原
-      // 来 minHeight 28，两行文字之间空出 10px；这次把两个按钮的
-      // minHeight 收到 20（盾牌图标 20、闪电图标 16，刚好放下），
-      // 两行文字之间只剩约 2px，才是真的收紧。
+      // karing-v2：底部状态栏不要背景框（aa 2026-12-08 点名）。
+      // 去掉 webToolbar 底色和顶部边框线，状态栏与页面底色融为一体。
+      // 一行时左组靠左、右组靠右（Wrap spaceBetween，两端分布、
+      // 不居中）；窄屏折成两行时，每行只有一个组，spaceBetween 下
+      // 单组靠左，两行都靠左对齐。两行之间行距仍是 0，按钮仍是
+      // shrinkWrap 20px，两行文字之间约 2px。
       child: Wrap(
-        alignment: WrapAlignment.start,
+        alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 8,
         runSpacing: 0,
         children: [
+          // 左组：盾牌 + 本地端口。
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
           Tooltip(
             message: stateTooltip,
             child: Semantics(
@@ -2904,6 +2912,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               ),
             ),
           ),
+          const SizedBox(width: 8),
           Text(
             "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
             style: TextStyle(
@@ -2912,9 +2921,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               color: ThemeDefine.webDim(context),
             ),
           ),
-          // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
+            ],
+          ),
+          // 右组：当前节点/延迟 + 闪电（首页显示开关都关时整组不显示）。
           if (ui.showCurrentServer || ui.showLatency)
-            InkWell(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+          // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
+          InkWell(
               onTap: () async {
                 await onTapServerSelect();
               },
@@ -2941,7 +2956,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
               ),
             ),
-          if (ui.showCurrentServer || ui.showLatency)
+          const SizedBox(width: 8),
             Tooltip(
               message: "测当前节点延迟",
               child: IconButton(
@@ -2958,6 +2973,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
                 onPressed: () => _tableKey.currentState?.testCurrentServer(),
               ),
+            ),
+              ],
             ),
         ],
       ),
