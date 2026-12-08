@@ -2695,6 +2695,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       child: SingleChildScrollView(
                         controller: _topBarScrollController,
                         scrollDirection: Axis.horizontal,
+                        // karing-v2：滚动区底部留 8px（aa 2026-12-08 晚：
+                        // 6px 滚动条盖在功能图标上面了，往下移）。滚动条
+                        // 是盖在滚动区底边上的，内容底部多 8px 空位，
+                        // 滚动条就压在空位上、不压图标（留 2px 空隙）。
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             minWidth: constraints.maxWidth,

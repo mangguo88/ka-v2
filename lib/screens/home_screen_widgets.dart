@@ -6381,11 +6381,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     final rows = ReorderableListView.builder(
       scrollController: widget.scrollController,
-      // karing-v2：底部留 12px 空位（aa 2026-12-08：窄屏底部那条 10px
-      // 横向滚动条盖住了最后一行节点，往下移、不要盖在节点上）。滚动条
-      // 是盖在滚动区底边上的，列表底部多 12px 空位，滚动条就压在空位
-      // 上，不压节点。
-      padding: const EdgeInsets.only(bottom: 12),
+      // karing-v2：底部留 16px 空位（aa 2026-12-08：窄屏底部那条 10px
+      // 横向滚动条盖住了最后一行节点，往下移、不要盖在节点上；12px
+      // 时只剩 2px 空隙、看着还是贴着，aa 21:19 说拖动条再往下移
+      // 点，收到 16px、空隙 6px）。滚动条是盖在滚动区底边上的，
+      // 列表底部多 16px 空位，滚动条就压在空位上，不压节点。
+      padding: const EdgeInsets.only(bottom: 16),
       // karing-v2：框选进行中锁住滚动，不然拖框选的同时列表跟着滚。
       physics: _marqueeScrollLock
           ? const NeverScrollableScrollPhysics()
