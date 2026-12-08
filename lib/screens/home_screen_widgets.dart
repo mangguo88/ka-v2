@@ -2271,22 +2271,33 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       Offset.zero & overlay.size,
     );
     final isBuiltin = groupid == ServerManager.getCustomGroupId();
+    // karing-v2：“所有”是虚拟分组（aa 2026-12-08：右键所有分组
+    // 同样实现）。它没有改名/删除/隐藏-1（按分组的设置不适用）；
+    // 创建节点/加订阅落到内置“自定义”分组。
+    final isAll = groupid == ThemeDefine.kAllGroupsId;
+    final createGroupId =
+        isAll ? ServerManager.getCustomGroupId() : groupid;
     final group = ServerManager.getByGroupId(groupid);
     final result = await showMenu<String>(
       context: context,
       position: position,
       items: [
-        const PopupMenuItem(value: "rename", child: Text("改名")),
-        if (!isBuiltin)
+        if (!isAll) const PopupMenuItem(value: "rename", child: Text("改名")),
+        if (!isBuiltin && !isAll)
           const PopupMenuItem(value: "delete", child: Text("删除")),
         const PopupMenuItem(value: "create", child: Text("新建分组")),
-        // karing-v2：本分组隐藏 -1 无效节点（aa 2026-12-07：分组菜单里
-        // 按分组开关，只影响本分组；打勾表示已开启）。
-        CheckedPopupMenuItem(
-          value: "hideInvalid",
-          checked: group?.hideInvalidServer ?? false,
-          child: const Text("隐藏-1无效节点"),
-        ),
+        // karing-v2：本分组隐藏 -1 节点（aa 2026-12-07：分组菜单里按
+        // 分组开关，只影响本分组；aa 2026-12-08：改名“隐藏-1节点”，
+        // 文字靠左对齐）。不用 CheckedPopupMenuItem——它左边会留一
+        // 块打勾区，把这行文字顶到比别的行靠右、对不齐；改成普通项，
+        // 开启时在文字后面加 ✓，所有行文字都从同一位置开始。
+        if (!isAll)
+          PopupMenuItem(
+            value: "hideInvalid",
+            child: Text(
+              "隐藏-1节点${(group?.hideInvalidServer ?? false) ? " ✓" : ""}",
+            ),
+          ),
         // karing-v2：给分组添加订阅链接（aa 2026-12-07）：打开订阅添
         // 加页，粘贴链接后自动读取解析节点信息，更新间隔默认 12 小时、
         // 可在那页改。
@@ -2322,7 +2333,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         await _addSubscribeLink();
         break;
       case "createServer":
-        await _showCreateServerMenu(groupid);
+        await _showCreateServerMenu(createGroupId);
         break;
     }
   }
@@ -2604,12 +2615,14 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     return InkWell(
       key: isAll ? ValueKey("group-$groupid") : null,
       onTap: () => widget.onSelectGroup(groupid),
-      onSecondaryTapDown: isAll
-          ? null
-          : (details) {
-              _groupTapPosition = details.globalPosition;
-            },
-      onSecondaryTap: isAll ? null : () => _showGroupMenu(groupid),
+      // karing-v2：右键菜单所有分组都有（aa 2026-12-08：鼠标右键
+      // 所有分组同样实现）。“所有”是虚拟分组，菜单里只留新建分组/
+      // 添加订阅链接/创建节点（改名/删除/隐藏-1 是按分组的，不适用），
+      // 创建节点落到内置“自定义”分组（见 _showGroupMenu）。
+      onSecondaryTapDown: (details) {
+        _groupTapPosition = details.globalPosition;
+      },
+      onSecondaryTap: () => _showGroupMenu(groupid),
       borderRadius: BorderRadius.circular(999),
       child: Container(
         constraints: const BoxConstraints(minHeight: 26),
@@ -2957,9 +2970,9 @@ class ServerTableCardState extends State<ServerTableCard> {
   // 协议 64 / TLS 76 / 分组 76 / 延迟 105，总宽 986；默认收窄过，
   // 比原来 1100 紧凑；用户拖过的列宽存配置里，不走这组默认值）。
   static const List<(String, String, double)> _columns = [
-    ("type", "类型", 105),
-    ("alias", "别名", 228),
-    ("address", "地址", 246),
+    ("type", "类型", 64),
+    ("alias", "别名", 160),
+    ("address", "地址", 180),
     ("port", "端口", 86),
     ("transport", "协议", 64),
     ("tls", "TLS", 76),
@@ -3006,8 +3019,6 @@ class ServerTableCardState extends State<ServerTableCard> {
   OverlayEntry? _gridDragOverlay;
   Offset _gridDragPointer = Offset.zero;
   Offset _secondaryTapPosition = Offset.zero;
-  // karing-v2：右键点下的那一行的全局矩形（编辑框贴着它弹）。
-  Rect _rowRect = Rect.zero;
   // karing-v2：表格键盘快捷键（Ctrl+C 复制选中节点、Ctrl+V 粘贴节点），
   // 只在表格获得焦点时生效，不全局抢快捷键。
   final FocusNode _tableFocusNode = FocusNode();
@@ -4662,32 +4673,16 @@ class ServerTableCardState extends State<ServerTableCard> {
     bool tlsInsecure = tls["insecure"] == true;
     String? error;
 
-    // karing-v2：编辑框贴着被点的行弹出（行正下方；下面放不下就弹到行上方）。
+    // karing-v2：编辑窗按 v2rayN 的样子居中显示（aa 2026-12-08：原
+    // 来贴着被点的行弹，行在下面时窗被压得很矮、内容要滚着看；改成
+    // 居中窗口，加长到屏高的 88%，一次展现全部编辑内容）。
+    // 宽 640（屏窄时留 16px 边）。
     final screenSize = MediaQuery.of(context).size;
     const dialogWidth = 640.0;
     final width = dialogWidth < screenSize.width - 16
         ? dialogWidth
         : screenSize.width - 16;
-    double left =
-        _rowRect.isEmpty ? _secondaryTapPosition.dx : _rowRect.left;
-    if (left + width > screenSize.width - 8) {
-      left = screenSize.width - width - 8;
-    }
-    if (left < 8) {
-      left = 8;
-    }
-    final anchorTop =
-        _rowRect.isEmpty ? _secondaryTapPosition.dy : _rowRect.top;
-    final anchorBottom =
-        _rowRect.isEmpty ? _secondaryTapPosition.dy : _rowRect.bottom;
-    const gap = 2.0;
-    final belowTop = anchorBottom + gap;
-    final belowHeight = screenSize.height - belowTop - 8;
-    final aboveHeight = anchorTop - gap - 8;
-    final showBelow = belowHeight >= 280 || belowHeight >= aboveHeight;
-    final rawMaxHeight = showBelow ? belowHeight : aboveHeight;
-    final dialogMaxHeight = rawMaxHeight > 0 ? rawMaxHeight : 200.0;
-    final aboveBottom = screenSize.height - anchorTop + gap;
+    final dialogMaxHeight = screenSize.height * 0.88;
 
     final saved = await showGeneralDialog<bool>(
       context: context,
@@ -4695,14 +4690,10 @@ class ServerTableCardState extends State<ServerTableCard> {
       barrierColor: Colors.black54,
       barrierLabel: "编辑节点",
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return Stack(
-          children: [
-            Positioned(
-              left: left,
-              top: showBelow ? belowTop : null,
-              bottom: showBelow ? null : aboveBottom,
-              width: width,
-              child: Material(
+        return Center(
+          child: SizedBox(
+            width: width,
+            child: Material(
                 color: DialogTheme.of(dialogContext).backgroundColor ??
                     Theme.of(dialogContext).colorScheme.surface,
                 elevation: 8,
@@ -5076,7 +5067,13 @@ class ServerTableCardState extends State<ServerTableCard> {
                                   child: const Text("取消"),
                                 ),
                                 const SizedBox(width: 8),
+                                // karing-v2：确定按钮按 v2rayN 做成绿色
+                                // （aa 2026-12-08：一比一复制 v2 的设计）。
                                 FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: const Color(0xFF4CAF50),
+                                    foregroundColor: Colors.white,
+                                  ),
                                   onPressed: () {
                                     final remark = remarkCtl.text.trim();
                                     final address = addressCtl.text.trim();
@@ -5127,7 +5124,6 @@ class ServerTableCardState extends State<ServerTableCard> {
                 ),
               ),
             ),
-          ],
         );
       },
     );
@@ -5872,20 +5868,23 @@ class ServerTableCardState extends State<ServerTableCard> {
       context,
     );
     final isTesting = _testingTag == server.tag;
+    // karing-v2：延迟文字只占自身宽度，⚡ 按钮紧贴其后（aa 2026-12-08：
+    // 原来延迟文字用 Expanded 撑满整列，把按钮顶到列最右，中间留
+    // 一大段空）。
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: ThemeDefine.scaledFontSize(14),
-              fontWeight: ThemeDefine.kFontWeightBody,
-              color: color,
-            ),
+        Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: ThemeDefine.scaledFontSize(14),
+            fontWeight: ThemeDefine.kFontWeightBody,
+            color: color,
           ),
         ),
+        const SizedBox(width: 4),
         SizedBox(
           width: 28,
           height: 28,
@@ -5951,18 +5950,16 @@ class ServerTableCardState extends State<ServerTableCard> {
     return isAlt ? ThemeDefine.webRowAlt(context) : Colors.transparent;
   }
 
-  Widget _row(ProxyConfig server, bool isAlt) {
+  Widget _row(ProxyConfig server, bool isAlt, int index) {
     // karing-v2：选中行实心主题色底（网页版效果图），文字黑色粗体
     // （浅色纯黑、深色纯白）；延迟数字保持绿/黄/红不变色。
     final selected = server.tag == widget.currentTag;
     final Color textColor = selected
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);
-    return Builder(
-      builder: (rowContext) {
-        return Material(
-          color: _rowBg(server, isAlt),
-          child: InkWell(
+    return Material(
+      color: _rowBg(server, isAlt),
+      child: InkWell(
             hoverColor: ThemeDefine.webRowHover(context),
             onTap: () {
               // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
@@ -6015,11 +6012,6 @@ class ServerTableCardState extends State<ServerTableCard> {
             onDoubleTap: () => widget.onSelectServer(server),
             onSecondaryTapDown: (details) {
               _secondaryTapPosition = details.globalPosition;
-              // karing-v2：记下这一行的全局矩形，编辑框贴着它弹。
-              final box = rowContext.findRenderObject() as RenderBox?;
-              if (box != null && box.hasSize) {
-                _rowRect = box.localToGlobal(Offset.zero) & box.size;
-              }
             },
             onSecondaryTap: () => _showRowMenu(server),
             child: Container(
@@ -6031,11 +6023,21 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
               child: Row(
                 children: [
-                  _cell(
-                    'type',
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: _protoTag(server.getShowType()),
+                  // karing-v2：拖动排序只从类型这栏触发（aa 2026-12-08）：
+                  // 类型格包 _RowDragStartListener（鼠标按住直接拖，触屏
+                  // 长按拖），别的列按住拖不动、只负责点选/框选；鼠标悬
+                  // 停在类型格上显示抓手光标，提示这里能拖。
+                  _RowDragStartListener(
+                    index: index,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.grab,
+                      child: _cell(
+                        'type',
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: _protoTag(server.getShowType()),
+                        ),
+                      ),
                     ),
                   ),
                   _cell('alias', _aliasCell(server, textColor)),
@@ -6064,8 +6066,6 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
           ),
-        );
-      },
     );
   }
 
@@ -6143,7 +6143,6 @@ class ServerTableCardState extends State<ServerTableCard> {
       ),
       child: Row(
         children: [
-          const SizedBox(width: 24),
           for (int i = 0; i < _columns.length; i++)
             _headerCell(
               _columns[i].$1,
@@ -6176,32 +6175,14 @@ class ServerTableCardState extends State<ServerTableCard> {
       itemBuilder: (context, index) {
         final server = _orderedServers[index];
         final isAlt = index.isOdd;
-        // karing-v2：整行都能拖动排序（aa 2026-12-07：之前只能抓住
-        // 24px 把手才拖得动）。_RowDragStartListener 包住整行：鼠标按住
-        // 直接拖（不用等 500ms，之前 Delayed 版按住就拖会直接判负、
-        // 看起来像功能失效了），触屏仍长按 500ms 后拖以免挡住滚动；
-        // 快速点选/双击不受影响；拖动时行跟着鼠标走、目标位置留空位
-        // （ReorderableListView 自带）。
-        return _RowDragStartListener(
+        // karing-v2：拖动排序只从类型这栏触发（aa 2026-12-08：之前整
+        // 行都能拖，容易误拖）。_RowDragStartListener 改包在 _row 里的
+        // 类型格上（鼠标按住直接拖，触屏长按拖），这里不再包整行；24px
+        // 拖动把手也去掉（类型格就是拖动区），表头那 24px 空位同步删
+        // 掉，列不错位。快速点选/双击/框选不受影响。
+        return Container(
           key: _itemKeyFor(server.tag),
-          index: index,
-          child: Container(
-            // karing-v2：行底色（含拖动把手区域）与 _row 里一致，
-            // 否则斑马纹/选中色在 24px 把手处断开。
-            color: _rowBg(server, isAlt),
-            child: Row(
-              children: [
-                const SizedBox(
-                  width: 24,
-                  child: Icon(
-                    Icons.drag_indicator,
-                    size: 16,
-                  ),
-                ),
-                Expanded(child: _row(server, isAlt)),
-              ],
-            ),
-          ),
+          child: _row(server, isAlt, index),
         );
       },
     );
@@ -6428,8 +6409,6 @@ class ServerTableCardState extends State<ServerTableCard> {
         onDoubleTap: () => widget.onSelectServer(server),
         onSecondaryTapDown: (details) {
           _secondaryTapPosition = details.globalPosition;
-          // karing-v2：九宫格没有行矩形，编辑框回落到右键点坐标。
-          _rowRect = Rect.zero;
         },
         onSecondaryTap: () => _showRowMenu(server),
         onLongPress: () => _showRowMenu(server),

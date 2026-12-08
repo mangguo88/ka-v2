@@ -2568,37 +2568,44 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             height: 16,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-        DropdownButton<Mode>(
-          value: mode,
-          underline: const SizedBox.shrink(),
-          style: TextStyle(
-            fontSize: ThemeDefine.scaledFontSize(14),
-            fontWeight: ThemeDefine.kFontWeightBody,
-            color: ThemeDefine.bodyTextColor(context),
-          ),
-          items: const [
-            DropdownMenuItem(
-              value: Mode.global,
-              child: Text("全局代理"),
-            ),
-            DropdownMenuItem(
-              value: Mode.bypass,
-              child: Text("绕过大陆"),
-            ),
-            DropdownMenuItem(
-              value: Mode.rule,
-              child: Text("规则"),
-            ),
-            DropdownMenuItem(
-              value: Mode.direct,
-              child: Text("直连"),
-            ),
+        // karing-v2：代理模式切换（aa 2026-12-08：折叠图标默认贴着前
+        // 面文字，不要固定距离）。不用 DropdownButton——它按最宽的那
+        // 项（全局代理/绕过大陆）定宽，选“规则”这种短词时箭头离文字
+        // 老远；改成 PopupMenuButton，按钮是“文字+箭头”的紧凑 Row，
+        // 宽跟着当前选项走，箭头永远贴着文字。
+        PopupMenuButton<Mode>(
+          tooltip: "代理模式",
+          initialValue: mode,
+          onSelected: (value) => _setOutboundMode(value),
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: Mode.global, child: Text("全局代理")),
+            PopupMenuItem(value: Mode.bypass, child: Text("绕过大陆")),
+            PopupMenuItem(value: Mode.rule, child: Text("规则")),
+            PopupMenuItem(value: Mode.direct, child: Text("直连")),
           ],
-          onChanged: (value) {
-            if (value != null) {
-              _setOutboundMode(value);
-            }
-          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                switch (mode) {
+                  Mode.global => "全局代理",
+                  Mode.bypass => "绕过大陆",
+                  Mode.rule => "规则",
+                  Mode.direct => "直连",
+                },
+                style: TextStyle(
+                  fontSize: ThemeDefine.scaledFontSize(14),
+                  fontWeight: ThemeDefine.kFontWeightBody,
+                  color: ThemeDefine.bodyTextColor(context),
+                ),
+              ),
+              Icon(
+                Icons.arrow_drop_down,
+                size: 18,
+                color: ThemeDefine.bodyTextColor(context),
+              ),
+            ],
+          ),
         ),
         _topIconButton(
           icon: isDark ? Icons.light_mode : Icons.dark_mode,
@@ -2789,7 +2796,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         : "[${_currentServer.getShowType()}] ${_currentServer.tag} "
               "(${_currentServer.server}:${_currentServer.serverport})";
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
         border: Border(top: BorderSide(color: ThemeDefine.webBorder(context))),
@@ -2862,8 +2869,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ],
           ),
           // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
+          // 两行间距收紧（aa 2026-12-08：原来太宽）：行间不留空，只靠
+          // 各行自身高度撑开。
           if (ui.showCurrentServer || ui.showLatency) ...[
-            const SizedBox(height: 4),
             Row(
               children: [
                 Expanded(
