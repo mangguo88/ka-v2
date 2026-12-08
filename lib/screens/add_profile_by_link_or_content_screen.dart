@@ -313,10 +313,9 @@ class _AddProfileByLinkOrContentScreenState
       if (!mounted) {
         return;
       }
-      await DialogUtils.showAlertDialog(context, tcontext.meta.addSuccess);
-      if (!mounted) {
-        return;
-      }
+      // karing-v2：创建分组成功后直接返回，不再弹“添加成功/确定”
+      // 对话框（aa 2026-12-08：回车或点勾就直接创建成功，不再
+      // 弹出确定按钮）。失败时（备注为空/过长/重名）仍弹提示。
       Navigator.pop(context, true);
       return;
     }

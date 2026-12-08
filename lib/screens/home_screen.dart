@@ -2533,10 +2533,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // karing-v2：顶栏间距按预览收紧（aa 2026-12-08：真机与预览
         // 相差太多，几项间距太大）。重启图标后 4 → 2，两个开关后
         // 8 → 4，列表图标后 4 → 2；其余图标本来就紧贴着。
-        _topIconButton(
-          icon: Icons.refresh,
-          tooltip: "重启服务器",
-          onPressed: () => _tableKey.currentState?.restartService(),
+        _topIconBox(
+          children: [
+            _topIconButton(
+              icon: Icons.refresh,
+              tooltip: "重启服务器",
+              onPressed: () => _tableKey.currentState?.restartService(),
+            ),
+          ],
         ),
         const SizedBox(width: 2),
         _TopBarSwitch(
@@ -2553,32 +2557,45 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           onChanged: _onTunToggle,
         ),
         const SizedBox(width: 4),
-        _topIconButton(
-          icon: Icons.view_list,
-          tooltip: "列表视图",
-          color: !_isGridView ? accent : inactiveColor,
-          onPressed: !_isGridView ? null : () => _setViewMode(false),
+        // karing-v2：列表/九宫格两个图表按钮为一组、共一个背景框
+        // （aa 2026-12-08）。两按钮在框里紧挨着，原来中间 2px
+        // 的空去掉了；框与测速组之间留 2px。
+        _topIconBox(
+          children: [
+            _topIconButton(
+              icon: Icons.view_list,
+              tooltip: "列表视图",
+              color: !_isGridView ? accent : inactiveColor,
+              onPressed: !_isGridView ? null : () => _setViewMode(false),
+            ),
+            _topIconButton(
+              icon: Icons.grid_view,
+              tooltip: "九宫格视图",
+              color: _isGridView ? accent : inactiveColor,
+              onPressed: _isGridView ? null : () => _setViewMode(true),
+            ),
+          ],
         ),
         const SizedBox(width: 2),
-        _topIconButton(
-          icon: Icons.grid_view,
-          tooltip: "九宫格视图",
-          color: _isGridView ? accent : inactiveColor,
-          onPressed: _isGridView ? null : () => _setViewMode(true),
-        ),
-        _topIconButton(
-          icon: Icons.bolt,
-          tooltip: "测试全部延迟",
-          onPressed: _tableTesting
-              ? null
-              : () => _tableKey.currentState?.testAll(),
-        ),
-        _topIconButton(
-          icon: Icons.speed,
-          tooltip: "测当前分组延迟",
-          onPressed: _tableTesting
-              ? null
-              : () => _tableKey.currentState?.testCurrentGroup(),
+        // karing-v2：两个测速图标为一组、共一个背景框（aa 2026-12-08）。
+        // 测全部延迟 + 测当前分组延迟在框里紧挨着。
+        _topIconBox(
+          children: [
+            _topIconButton(
+              icon: Icons.bolt,
+              tooltip: "测试全部延迟",
+              onPressed: _tableTesting
+                  ? null
+                  : () => _tableKey.currentState?.testAll(),
+            ),
+            _topIconButton(
+              icon: Icons.speed,
+              tooltip: "测当前分组延迟",
+              onPressed: _tableTesting
+                  ? null
+                  : () => _tableKey.currentState?.testCurrentGroup(),
+            ),
+          ],
         ),
         if (_tableTesting)
           const SizedBox(
@@ -2625,11 +2642,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ],
           ),
         ),
-        _topIconButton(
-          icon: isDark ? Icons.light_mode : Icons.dark_mode,
-          tooltip: isDark ? "浅色模式" : "深色模式",
-          onPressed: _toggleTheme,
+        _topIconBox(
+          children: [
+            _topIconButton(
+              icon: isDark ? Icons.light_mode : Icons.dark_mode,
+              tooltip: isDark ? "浅色模式" : "深色模式",
+              onPressed: _toggleTheme,
+            ),
+          ],
         ),
+        const SizedBox(width: 2),
         // karing-v2：右侧栏开关和设置齿轮也放进中间控件滚动区（aa
         // 2026-12-08：后面两个图标往下移了、全部对齐；设置图标在
         // 缩小版面时也要一样被隐藏、不是锁定不动）。原来它俩在滚动区
@@ -2637,46 +2659,59 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // 8px 留白顶到上面，两边差 6px 左右、看着就是后两个往下掉；
         // 现在全进同一个 Row，同一条基线对齐，窄屏时一起滑走、再
         // 滑回来，跟测延迟/规则/深色这些图标一个待遇。
+        // karing-v2：右侧栏开关也加背景框（aa 2026-12-08：工具图标
+        // 都加背景框），单个图标一个框。
         if (showRightPanelButton)
-          _topIconButton(
-            icon: _showRightPanel ? Icons.info : Icons.info_outline,
-            tooltip: "右侧栏",
-            onPressed: () {
-              setState(() {
-                _showRightPanel = !_showRightPanel;
-              });
-            },
+          _topIconBox(
+            children: [
+              _topIconButton(
+                icon: _showRightPanel ? Icons.info : Icons.info_outline,
+                tooltip: "右侧栏",
+                onPressed: () {
+                  setState(() {
+                    _showRightPanel = !_showRightPanel;
+                  });
+                },
+              ),
+            ],
           ),
-        Tooltip(
-          message: "设置",
-          child: InkWell(
-            onTap: onTapSetting,
-            borderRadius: BorderRadius.circular(12),
-            child: Stack(
-              children: [
-                // karing-v2：设置齿轮 24px 框、16px 图标（跟顶栏
-                // 图标按钮同尺寸；原来 28px 框）。
-                const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Icon(Icons.settings_outlined, size: 16),
-                ),
-                if (hasSettingBadge)
-                  Positioned(
-                    left: 5,
-                    top: 2,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.red,
-                        shape: BoxShape.circle,
-                      ),
+        if (showRightPanelButton) const SizedBox(width: 2),
+        // karing-v2：设置齿轮也加背景框（aa 2026-12-08：工具图标
+        // 都加背景框），单个图标一个框。
+        _topIconBox(
+          children: [
+            Tooltip(
+              message: "设置",
+              child: InkWell(
+                onTap: onTapSetting,
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  children: [
+                    // karing-v2：设置齿轮 24px 框、16px 图标（跟顶栏
+                    // 图标按钮同尺寸；原来 28px 框）。
+                    const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Icon(Icons.settings_outlined, size: 16),
                     ),
-                  ),
-              ],
+                    if (hasSettingBadge)
+                      Positioned(
+                        left: 5,
+                        top: 2,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
+          ],
         ),
       ];
     }
@@ -2809,6 +2844,24 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
+  /// karing-v2：顶栏工具图标的背景框（aa 2026-12-08：图标都加背景框，
+  /// 框不能太大）。盒子贴着图标走：底色 webPanel、边框 webBorder、
+  /// 圆角 6，不加内边距；单个 24px 图标的盒子就是 26px（含边框），
+  /// 两个图标一组的盒子就是 50px 宽。组内图标紧挨着、不留空。
+  Widget _topIconBox({required List<Widget> children}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: ThemeDefine.webPanel(context),
+        border: Border.all(color: ThemeDefine.webBorder(context)),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+
   /// karing-v2：底部状态栏（网页版效果图）——本地端口 + 当前节点与延迟 +
   /// 测当前节点延迟。点节点文字打开选节点页。
   /// 注意：网页版是静态预览、没有连接开关；Flutter 是真实客户端，盾牌按钮
@@ -2850,10 +2903,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 不居中）；窄屏折成两行时，每行只有一个组，spaceBetween 下
       // 单组靠左，两行都靠左对齐。两行之间行距仍是 0，按钮仍是
       // shrinkWrap 20px，两行文字之间约 2px。
+      // karing-v2：两栏中间隔开点、加一条分隔线（aa 2026-12-08）。
+      // Wrap 间距 8→16，两栏之间最少隔 16px；分隔线放在右组最前面、
+      // 跟着右组走（窄屏折行时线也在右组行首，不会单独飘到一行）。
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
+        spacing: 16,
         runSpacing: 0,
         children: [
           // 左组：盾牌 + 本地端口。
@@ -2928,6 +2984,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+          // karing-v2：两栏之间的分隔线（aa 2026-12-08）：1px 竖线、
+          // 高 20px、边框色，放在右组最前面，线后留 12px 再接节点文字。
+          Container(
+            width: 1,
+            height: 20,
+            color: ThemeDefine.webBorder(context),
+          ),
+          const SizedBox(width: 12),
           // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
           InkWell(
               onTap: () async {

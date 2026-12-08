@@ -6199,7 +6199,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (server.tag == widget.currentTag) {
       return ThemeDefine.accentColor(context);
     }
-    if (_multiSelectedTags.contains(server.tag)) {
+    // karing-v2：单点节点显示淡绿色（aa 2026-12-08：单点节点要能看
+    // 出点了哪个）。单击只设 _selectedTag、同时清掉多选，之前这
+    // 行没背景、跟没点过一样；现在单点行也给 0.25 淡绿底（跟多选
+    // 同色），当前节点仍是实心绿、不冲突。
+    if (_multiSelectedTags.contains(server.tag) ||
+        server.tag == _selectedTag) {
       return ThemeDefine.accentColor(context).withValues(alpha: 0.25);
     }
     return isAlt ? ThemeDefine.webRowAlt(context) : Colors.transparent;
@@ -6215,7 +6220,16 @@ class ServerTableCardState extends State<ServerTableCard> {
     return Material(
       color: _rowBg(server, isAlt),
       child: InkWell(
-            hoverColor: ThemeDefine.webRowHover(context),
+            // karing-v2：已选中的节点（当前节点，实心主题色底）鼠标放上去
+            // 时背景色不要消失（aa 2026-12-08）。InkWell 的 hoverColor
+            // 会盖在 Material 底色上面，未选中行悬停变色是对的；但选中
+            // 行再盖一层悬停色会把实心绿底冲淡、看着像背景消失了，所以
+            // 选中行悬停色用透明、绿底原样保留。
+            // karing-v2：单点行（淡绿底）悬停时也一样不盖（aa 2026-12-08
+            // 第 6 点）：不然鼠标一放上去淡绿就被冲掉、看不出点了哪个。
+            hoverColor: (selected || server.tag == _selectedTag)
+                ? Colors.transparent
+                : ThemeDefine.webRowHover(context),
             onTap: () {
               // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
               // karing-v2：自由多选（aa 2026-12-07：怎么自由选择多个节点）：
@@ -6368,7 +6382,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                 border: Border.all(color: ThemeDefine.webBorder(context)),
                 borderRadius: BorderRadius.circular(8),
               ),
-              padding: const EdgeInsets.all(8),
+              // karing-v2：九宫格栏上下边距缩短（aa 2026-12-08）。
+              // 栏上面板顶边距 8→4，只在九宫格视图下生效，表格视图
+              // 的顶边距仍是 8、不动；左右和底边距也不动。
+              padding: EdgeInsets.fromLTRB(
+                8,
+                widget.isGridView ? 4 : 8,
+                8,
+                8,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -6378,7 +6400,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                   // 卡片本身在首页 Expanded 里拿满高，不再靠外层滚动。
                   if (widget.isGridView) ...[
                     _buildGridBar(),
-                    const SizedBox(height: 8),
+                    // karing-v2：九宫格栏上下边距缩短（aa 2026-12-08）。
+                    // 栏上面板顶边距 8→4（上边 padding）、栏下与卡片
+                    // 之间的空 8→4，两边都收紧。
+                    const SizedBox(height: 4),
                     Expanded(child: _marqueeArea(_buildGrid())),
                   ] else
                     Expanded(
@@ -6547,9 +6572,25 @@ class ServerTableCardState extends State<ServerTableCard> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
-          const SizedBox(width: 2),
-          sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
+          // karing-v2：紧凑/宽松靠在一起、加背景框（aa 2026-12-08：
+          // 这两项离得太远）。两个按钮放进一个带底色+边框+圆角的
+          // 盒子里、中间不留空，看着就是一组分段开关；原来两按钮
+          // 之间 2px 的空也去掉了。盒子高 24，跟按钮同高。
+          Container(
+            height: 24,
+            decoration: BoxDecoration(
+              color: ThemeDefine.webPanel(context),
+              border: Border.all(color: ThemeDefine.webBorder(context)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
+                sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
+              ],
+            ),
+          ),
           // karing-v2：“自定义”字样已取消展示（aa 2026-12-08 点名）。
           // 自定义状态不再单独占一个按钮，滑条和数字框本身就能看出
           // 当前宽度；省下的位置给滑条加长。紧凑/宽松都不亮时即
@@ -6674,6 +6715,11 @@ class ServerTableCardState extends State<ServerTableCard> {
   Widget _gridCard(ProxyConfig server) {
     final selected = server.tag == widget.currentTag;
     final multiSelected = _multiSelectedTags.contains(server.tag);
+    // karing-v2：单点卡片也显示淡绿色（aa 2026-12-08 第 6 点，与
+    // 列表一致）。单击只设 _selectedTag、同时清掉多选，之前卡片没
+    // 背景、跟没点过一样；现在单点卡片也给 0.25 淡绿底（跟多选同
+    // 色），当前节点仍是实心绿、不冲突。
+    final singleSelected = server.tag == _selectedTag;
     // karing-v2：拖动中的卡片半透明，悬停的卡片描粗边框当落点指示。
     final isDragged = _gridDragTag == server.tag;
     final isDropTarget = _gridDropIndex >= 0 &&
@@ -6713,7 +6759,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         child: Material(
       color: selected
           ? accent
-          : multiSelected
+          : (multiSelected || singleSelected)
               ? accent.withValues(alpha: 0.25)
               : ThemeDefine.webPanel(context),
       borderRadius: BorderRadius.circular(8),
