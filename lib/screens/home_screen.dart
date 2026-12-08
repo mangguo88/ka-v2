@@ -2530,12 +2530,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // karing-v2：代理开关前加“重启服务器”图标（aa 2026-12-08：
         // v2rayN 同款重启服务器功能，不换节点、只把代理核心停掉再用
         // 当前配置重新拉起来；服务未运行时点它会提示“服务未在运行”）。
+        // karing-v2：顶栏间距按预览收紧（aa 2026-12-08：真机与预览
+        // 相差太多，几项间距太大）。重启图标后 4 → 2，两个开关后
+        // 8 → 4，列表图标后 4 → 2；其余图标本来就紧贴着。
         _topIconButton(
           icon: Icons.refresh,
           tooltip: "重启服务器",
           onPressed: () => _tableKey.currentState?.restartService(),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 2),
         _TopBarSwitch(
           label: "代理",
           getValue: VPNService.getSystemProxyEnable,
@@ -2543,20 +2546,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           pollOnWindows: true,
           onLabelTap: onSystemProxyPressed,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
         _TopBarSwitch(
           label: "TUN",
           getValue: VPNService.getTunMode,
           onChanged: _onTunToggle,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
         _topIconButton(
           icon: Icons.view_list,
           tooltip: "列表视图",
           color: !_isGridView ? accent : inactiveColor,
           onPressed: !_isGridView ? null : () => _setViewMode(false),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 2),
         _topIconButton(
           icon: Icons.grid_view,
           tooltip: "九宫格视图",
@@ -2865,6 +2868,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   minWidth: 28,
                   minHeight: 20,
                 ),
+                // karing-v2：盾牌按钮也要 shrinkWrap（aa 2026-12-08：
+                // 底部栏两行间距收不下去）。只写 constraints 不够，
+                // IconButton 默认 tapTargetSize padded 会按 48px
+                // 垫高，行高就被撑回 28+；shrinkWrap 后才真正 20px，
+                // 两行文字之间只剩约 2px。
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 onPressed: working
                     ? null
                     : () async {
@@ -2939,6 +2950,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 constraints: const BoxConstraints(
                   minWidth: 28,
                   minHeight: 20,
+                ),
+                // karing-v2：闪电按钮也要 shrinkWrap，同盾牌按钮
+                // （默认 padded 会按 48px 垫高，行高撑回 28+）。
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () => _tableKey.currentState?.testCurrentServer(),
               ),

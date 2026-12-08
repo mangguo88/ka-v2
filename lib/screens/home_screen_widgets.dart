@@ -6467,9 +6467,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         height: 24,
         child: TextButton(
           style: TextButton.styleFrom(
-            // karing-v2：调整栏间距收紧（aa 2026-12-06：这一行空隙太大），
-            // 按钮横向内边距 10 → 6。
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+          // karing-v2：按钮横向内边距 6 → 4（aa 2026-12-08：九宫格栏
+            // 间距太大，按预览收紧）。
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             backgroundColor: active ? accent : null,
             foregroundColor: active
                 ? ThemeDefine.selectedTextColor(context)
@@ -6497,7 +6497,12 @@ class ServerTableCardState extends State<ServerTableCard> {
         _gridCardWidth != ThemeDefine.kGridCardWidthLoose;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      // karing-v2：这一行只按内容宽（aa 2026-12-08：真机九宫格栏
+      // 几项间距太大、滑条拉得很长，跟预览差太多）。Row 默认
+      // mainAxisSize max 会撑满整行宽、把几项摊开；改成 min 只按
+      // 内容宽，几项紧贴在左边，跟预览一样。
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
           const SizedBox(width: 2),
@@ -6505,7 +6510,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           const SizedBox(width: 2),
           Container(
             height: 24,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: customActive ? accent : null,
@@ -6516,9 +6521,9 @@ class ServerTableCardState extends State<ServerTableCard> {
               style: customActive ? barActiveTextStyle : barTextStyle,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           SizedBox(
-            width: 96,
+            width: 80,
             child: Slider(
               value: _gridCardWidth,
               min: ThemeDefine.kGridCardWidthMin,
@@ -6602,7 +6607,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           ),
           // karing-v2：自定义滑条右旁边的排序图标，三档循环（从低到高
           // → 从高到低 → 恢复原样，-1 垫底）；排过之后图标变主题色。
-          const SizedBox(width: 4),
+          const SizedBox(width: 2),
           _latencySortButton(),
         ],
       ),
