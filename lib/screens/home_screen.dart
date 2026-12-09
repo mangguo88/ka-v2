@@ -2515,18 +2515,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       Expanded(
                         child: Column(
                           children: [
-                            // 左侧栏模式：分组胶囊放主区顶部，带顶栏同
-                            // 款底色和底边框。
+                            // 左侧栏模式：分组胶囊放主区顶部，不带背景框
+                            // （aa 2026-12-09：分组栏背景框取消、太难看——
+                            // 胶囊直接放页面底色上，底边框也不要）。
                             Container(
                               padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                              decoration: BoxDecoration(
-                                color: ThemeDefine.webToolbar(context),
-                                border: Border(
-                                  bottom: BorderSide(
-                                    color: ThemeDefine.webBorder(context),
-                                  ),
-                                ),
-                              ),
                               child: _buildPillsBar(),
                             ),
                             Expanded(
@@ -2658,8 +2651,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final mode = proxyModeFromSetting();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showRightPanelButton = MediaQuery.of(context).size.width >= 900;
+    // karing-v2：左侧栏间距统一 4px（aa 2026-12-09：竖排时重启/
+    // 代理/TUN/列表九宫格/测速/规则模式/深色/右侧栏/设置这 8 处
+    // 之间都是 4px）；置顶栏横排不动，还是原来传的 v。
     Widget gap(double v) =>
-        vertical ? SizedBox(height: v) : SizedBox(width: v);
+        vertical ? const SizedBox(height: 4) : SizedBox(width: v);
       // karing-v2：代理/TUN 两个开关放最前面、列表图标前面（aa 2026-12-07 定）。
       // 视图切换两个图标分开排，是两个独立按钮、中间留空隙
       // （原来两个紧挨着、像一个整体；aa 2026-12-06 要求分开）。
@@ -2752,6 +2748,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             height: 16,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
+        // karing-v2：测速框与规则模式之间竖排时留 4px（aa 2026-12-09：
+        // 左侧栏间距统一 4px；原来竖排是 0px 紧挨着。横排不动）。
+        if (vertical) gap(4),
         // karing-v2：代理模式切换（aa 2026-12-08：折叠图标默认贴着前
         // 面文字，不要固定距离）。不用 DropdownButton——它按最宽的那
         // 项（全局代理/绕过大陆）定宽，选“规则”这种短词时箭头离文字
@@ -2767,30 +2766,74 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             PopupMenuItem(value: Mode.rule, child: Text("规则")),
             PopupMenuItem(value: Mode.direct, child: Text("直连")),
           ],
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                switch (mode) {
-                  Mode.global => "全局代理",
-                  Mode.bypass => "绕过大陆",
-                  Mode.rule => "规则",
-                  Mode.direct => "直连",
-                },
-                style: TextStyle(
-                  fontSize: ThemeDefine.scaledFontSize(14),
-                  fontWeight: ThemeDefine.kFontWeightBody,
-                  color: ThemeDefine.bodyTextColor(context),
+          // karing-v2：竖排时图标在上、全部字竖着排、箭头在下
+          // （aa 2026-12-09：选方案二、图标+全部字体显示；横排时
+          // 还是“文字+箭头”横着显示，不动）。
+          child: vertical
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      switch (mode) {
+                        Mode.global => Icons.public,
+                        Mode.bypass => Icons.shield_outlined,
+                        Mode.rule => Icons.list,
+                        Mode.direct => Icons.arrow_forward,
+                      },
+                      size: 18,
+                      color: ThemeDefine.bodyTextColor(context),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      switch (mode) {
+                        Mode.global => "全\n局\n代\n理",
+                        Mode.bypass => "绕\n过\n大\n陆",
+                        Mode.rule => "规\n则",
+                        Mode.direct => "直\n连",
+                      },
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: ThemeDefine.scaledFontSize(14),
+                        height: 1.35,
+                        fontWeight: ThemeDefine.kFontWeightBody,
+                        color: ThemeDefine.bodyTextColor(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      size: 16,
+                      color: ThemeDefine.bodyTextColor(context),
+                    ),
+                  ],
+                )
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      switch (mode) {
+                        Mode.global => "全局代理",
+                        Mode.bypass => "绕过大陆",
+                        Mode.rule => "规则",
+                        Mode.direct => "直连",
+                      },
+                      style: TextStyle(
+                        fontSize: ThemeDefine.scaledFontSize(14),
+                        fontWeight: ThemeDefine.kFontWeightBody,
+                        color: ThemeDefine.bodyTextColor(context),
+                      ),
+                    ),
+                    Icon(
+                      Icons.arrow_drop_down,
+                      size: 18,
+                      color: ThemeDefine.bodyTextColor(context),
+                    ),
+                  ],
                 ),
-              ),
-              Icon(
-                Icons.arrow_drop_down,
-                size: 18,
-                color: ThemeDefine.bodyTextColor(context),
-              ),
-            ],
-          ),
         ),
+        // karing-v2：规则模式与深色切换之间竖排时留 4px（aa 2026-12-09：
+        // 左侧栏间距统一 4px；原来竖排是 0px 紧挨着。横排不动）。
+        if (vertical) gap(4),
         _topIconBox(
           children: [
             _topIconButton(

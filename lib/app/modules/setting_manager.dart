@@ -1401,7 +1401,9 @@ class SettingConfigItemProxy {
   static const String hostNetwork = '0.0.0.0';
 
   static int controlPortDefault = 3057;
-  // karing-v2：端口默认值对齐网页版（混合 10810、SOCKS 10808、HTTP 10809）。
+  // karing-v2：端口默认值（混合 10810 不变；SOCKS/HTTP 默认改 10818/
+  // 10819，aa 2026-12-09：10808/10809 跟 v2rayN 默认撞端口，每次都
+  // 要手动改太麻烦）。
   // 规则/直连/转发三路混合端口只有规则端口在网页版设置里出现，默认 10810；
   // 直连/转发端口沿用原默认值。
   static int kMixedDirectPortDefault = 3065;
@@ -1421,10 +1423,10 @@ class SettingConfigItemProxy {
   int mixedDirectPort = kMixedDirectPortDefault;
   int mixedForwardPort = kMixedForwardPortDefault;
   //独立 SOCKS/HTTP 端口：0 表示不启用，>0 才启用并建对应入站。
-  // karing-v2：独立 SOCKS/HTTP 端口（网页版默认值：SOCKS 10808、HTTP 10809）。
-  // 0 = 不启用（回落到混合端口）；已有配置沿用存的值，新配置默认 10808/10809。
-  int socksPort = 10808;
-  int httpPort = 10809;
+  // karing-v2：独立 SOCKS/HTTP 端口（默认 SOCKS 10818、HTTP 10819）。
+  // 0 = 不启用（回落到混合端口）；已有配置沿用存的值，新配置默认 10818/10819。
+  int socksPort = 10818;
+  int httpPort = 10819;
   //独立端口启用时优先用独立端口，否则沿用 mixed 规则端口。
   int get httpLocalPort => httpPort > 0 ? httpPort : mixedRulePort;
   int get socksLocalPort => socksPort > 0 ? socksPort : mixedRulePort;
@@ -1519,9 +1521,9 @@ class SettingConfigItemProxy {
     mixedRulePort = map["mixed_port"] ?? 0;
     mixedDirectPort = map["mixed_direct_port"] ?? 0;
     mixedForwardPort = map["mixed_forword_port"] ?? 0;
-    //独立端口默认 10808/10809（网页版默认值）；已有配置沿用存的值。
-    socksPort = map["socks_port"] ?? 10808;
-    httpPort = map["http_port"] ?? 10809;
+    //独立端口默认 10818/10819；已有配置沿用存的值。
+    socksPort = map["socks_port"] ?? 10818;
+    httpPort = map["http_port"] ?? 10819;
     mixedRuleNetSharePort = map["mixed_net_share_port"] ?? 0;
     mixedForwardNetSharePort = map["mixed_forword_net_share_port"] ?? 0;
     controlPort = map["control_port"] ?? 0;
