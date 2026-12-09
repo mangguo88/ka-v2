@@ -3210,9 +3210,24 @@ class ServerTableCardState extends State<ServerTableCard> {
             .uiScreen
             .hideInvalidServerSelectServer ||
         (currentGroup?.hideInvalidServer ?? false);
+    // karing-v2：在“所有”页粘贴节点后不自动显示（aa 2026-12-09：
+    // 粘贴完得点一次“所有”才出来）。根因是 widget.servers 是父级
+    // 上次 build 传下来的旧列表，粘贴只改了 ServerManager 里的
+    // 数据、父级没重建，widget.servers 里没有新节点，比 tag 认为
+    // 没变就直接 return。改成每次从 ServerManager 现取（“所有”=
+    // 全部分组合并，其他=该分组的 servers），父级没重建也能跟上。
+    final List<ProxyConfig> freshServers;
+    if (widget.currentGroupId == ThemeDefine.kAllGroupsId) {
+      freshServers = [];
+      for (final item in ServerManager.getConfig().items) {
+        freshServers.addAll(item.servers);
+      }
+    } else {
+      freshServers = currentGroup?.servers ?? [];
+    }
     final effectiveServers = hideInvalid
-        ? widget.servers.where((s) => !_isInvalidServer(s)).toList()
-        : widget.servers;
+        ? freshServers.where((s) => !_isInvalidServer(s)).toList()
+        : freshServers;
     final newTags = effectiveServers.map((e) => e.tag).toSet();
     final oldTags = _orderedServers.map((e) => e.tag).toSet();
     if (newTags.length == oldTags.length &&
@@ -6484,9 +6499,16 @@ class ServerTableCardState extends State<ServerTableCard> {
                 _widths.values.fold<double>(0.0, (a, b) => a + b);
             // karing-v2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
+            // karing-v2：节点信息栏背景透明度（aa 2026-12-09：背景图被
+            // 面板完全遮住，面板要在图片上展示、单独调透明度）。
+            final tableAlpha = SettingManager.getConfig()
+                .uiScreen
+                .getServerTableAlpha();
             return Container(
               decoration: BoxDecoration(
-                color: ThemeDefine.webPanel(context),
+                color: ThemeDefine.webPanel(
+                  context,
+                ).withAlpha(tableAlpha),
                 border: Border.all(color: ThemeDefine.webBorder(context)),
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -6533,7 +6555,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     final header = Container(
       key: _headerKey,
       decoration: BoxDecoration(
-        color: ThemeDefine.webThead(context),
+        color: ThemeDefine.webThead(
+          context,
+        ).withAlpha(SettingManager.getConfig().uiScreen.getServerTableAlpha()),
         border: Border(
           bottom: BorderSide(color: ThemeDefine.webBorder(context)),
         ),
@@ -6869,7 +6893,9 @@ class ServerTableCardState extends State<ServerTableCard> {
           ? accent
           : (multiSelected || singleSelected)
               ? accent.withValues(alpha: 0.25)
-              : ThemeDefine.webPanel(context),
+              : ThemeDefine.webPanel(context).withAlpha(
+                  SettingManager.getConfig().uiScreen.getServerTableAlpha(),
+                ),
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),

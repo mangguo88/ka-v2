@@ -2983,55 +2983,11 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         Tuple2("100", "100"),
         Tuple2("255", tcontext.meta.disable),
       ];
+      // karing-v2：主屏显示开关取消（aa 2026-12-09：当前节点/实时速度/
+      // 延迟/分流分组四项不要了）。底层 showCurrentServer/showSpeed/
+      // showLatency/showDiversionGroup 字段保留，默认值 true，主屏
+      // 上这四样继续显示，只是不再提供开关。
       List<GroupItemOptions> options = [
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            // karing-v2：首页显示开关——当前节点。
-            name: "当前节点",
-            switchValue: settingConfig.ui.showCurrentServer,
-            onSwitch: (bool value) async {
-              settingConfig.ui.showCurrentServer = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            // karing-v2：首页显示开关——实时速度。
-            name: "实时速度",
-            switchValue: settingConfig.ui.showSpeed,
-            onSwitch: (bool value) async {
-              settingConfig.ui.showSpeed = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            // karing-v2：首页显示开关——延迟。
-            name: "延迟",
-            switchValue: settingConfig.ui.showLatency,
-            onSwitch: (bool value) async {
-              settingConfig.ui.showLatency = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            // karing-v2：首页显示开关——分流分组（节点表格上方的分组胶囊行）。
-            name: "分流分组",
-            switchValue: settingConfig.ui.showDiversionGroup,
-            onSwitch: (bool value) async {
-              settingConfig.ui.showDiversionGroup = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
             name: tcontext.SettingsScreen.backgroundImage,
@@ -3060,6 +3016,33 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                 listen: false,
               ).setTheme(SettingManager.getConfig().ui.theme, true);
 
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          stringPickerOptions: GroupItemStringPickerOptions(
+            // karing-v2：节点信息栏背景透明度（aa 2026-12-09：背景图被
+            // 节点面板完全遮住，面板要在图片上展示、单独调透明度）。
+            // 名称中文直写，未走 i18n（同法律声明）；数值与控件透明度
+            // 同款：0 全透、255 不透明（显示为“禁用”即不透明）。
+            name: "节点信息背景透明度",
+            selected: settingConfig.uiScreen
+                .getServerTableAlpha()
+                .toString(),
+            tupleStrings: widgetsAlphaStrings,
+            onPicker: (String? selected) async {
+              if (selected == null ||
+                  selected ==
+                      settingConfig.uiScreen
+                          .getServerTableAlpha()
+                          .toString()) {
+                return;
+              }
+
+              settingConfig.uiScreen.serverTableAlpha =
+                  int.tryParse(selected) ?? 255;
+              SettingManager.setDirty(true);
               setState(() {});
             },
           ),

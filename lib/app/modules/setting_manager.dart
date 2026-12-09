@@ -369,6 +369,10 @@ class SettingConfigItemUIScreen {
   static bool fastCachedImageConfigInited = false;
   List<String> widgets = [];
   int widgetsAlpha = 255;
+  // karing-v2：节点信息栏背景透明度（aa 2026-12-09：背景图被节点
+  // 面板完全遮住，面板要在图片上展示、单独调透明度）。0=全透、
+  // 255=不透明，默认 255（与原来一致）。
+  int serverTableAlpha = 255;
 
   bool hideInvalidServerMyProfiles = false;
   bool hideInvalidServerSelectServer = false;
@@ -388,6 +392,7 @@ class SettingConfigItemUIScreen {
   Map<String, dynamic> toJson() => {
     'widgets': widgets,
     'widgets_alpha': widgetsAlpha,
+    'server_table_alpha': serverTableAlpha,
     'hide_invalid_server_my_profiles': hideInvalidServerMyProfiles,
     'hide_invalid_server_select_server': hideInvalidServerSelectServer,
     'hide_invalid_server_diversion_rules': hideInvalidServerDiversionRules,
@@ -415,6 +420,14 @@ class SettingConfigItemUIScreen {
     }
     if (widgetsAlpha < 0 || widgetsAlpha > 255) {
       widgetsAlpha = 255;
+    }
+    try {
+      serverTableAlpha = map['server_table_alpha'] ?? 255;
+    } catch (e) {
+      serverTableAlpha = 255;
+    }
+    if (serverTableAlpha < 0 || serverTableAlpha > 255) {
+      serverTableAlpha = 255;
     }
 
     hideInvalidServerMyProfiles =
@@ -493,6 +506,38 @@ class SettingConfigItemUIScreen {
       return 50;
     }
     if (widgetsAlpha >= 100 && widgetsAlpha < 255) {
+      return 100;
+    }
+    return 255;
+  }
+
+  // karing-v2：节点信息栏背景透明度（同 widgetsAlpha 口径：没设背景
+  // 图时一律不透明 255；有背景图时按设定值取整到 0/20/50/100/255）。
+  static List<int> serverTableAlphaInt = [0, 20, 50, 100, 255];
+
+  int getServerTableAlpha() {
+    if (backgroundImageType == backgroundTypeDisable) {
+      return 255;
+    }
+    if (backgroundImageUrl.isEmpty && backgroundImageLocal.isEmpty) {
+      return 255;
+    }
+    if (serverTableAlphaInt.contains(serverTableAlpha)) {
+      return serverTableAlpha;
+    }
+    if (serverTableAlpha < 0 || serverTableAlpha > 255) {
+      return 255;
+    }
+    if (serverTableAlpha >= 0 && serverTableAlpha < 20) {
+      return 0;
+    }
+    if (serverTableAlpha >= 20 && serverTableAlpha < 50) {
+      return 20;
+    }
+    if (serverTableAlpha >= 50 && serverTableAlpha < 100) {
+      return 50;
+    }
+    if (serverTableAlpha >= 100 && serverTableAlpha < 255) {
       return 100;
     }
     return 255;

@@ -125,6 +125,24 @@ class _UserAgreementScreenState
                               );
                             },
                           ),
+                          const SizedBox(width: 60),
+                          InkWell(
+                            // karing-v2：首次使用通知里加上法律声明（aa
+                            // 2026-12-09），与隐私政策并列；名称中文直写，
+                            // 未走 i18n（同关于页法律声明）。
+                            child: const Text(
+                              "法律声明",
+                              style: TextStyle(color: Colors.blueAccent),
+                            ),
+                            onTap: () async {
+                              await WebviewHelper.loadLocalHtml(
+                                context,
+                                "assets/txts/legal_statement.html",
+                                "legalStatement",
+                                title: "法律声明",
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ],
