@@ -3,7 +3,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/log.dart';
 
 typedef MethodCallHandler = dynamic Function(MethodCall);
 

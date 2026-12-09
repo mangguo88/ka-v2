@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/screens/widgets/routes.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/screens/widgets/routes.dart';
 
 abstract class LasyRenderingStatefulWidget extends StatefulWidget {
   const LasyRenderingStatefulWidget({super.key});

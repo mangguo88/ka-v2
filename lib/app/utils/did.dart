@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'package:karing/app/utils/app_registry_utils.dart';
-import 'package:karing/app/utils/secure_storage_utils.dart';
+import 'package:kav2/app/utils/app_registry_utils.dart';
+import 'package:kav2/app/utils/secure_storage_utils.dart';
 import 'package:uuid/uuid.dart';
 
 abstract final class Did {
@@ -43,12 +43,12 @@ abstract final class Did {
 
   static String _getDeviceIdKey() {
     if (Platform.isIOS) {
-      return 'KaringDevIdIOS';
+      return 'Kav2DevIdIOS';
     } else if (Platform.isMacOS) {
-      return 'KaringDevIdMacOS';
+      return 'Kav2DevIdMacOS';
     }
 
-    return 'KaringDevId';
+    return 'Kav2DevId';
   }
 
   static Future<String> getDid() async {

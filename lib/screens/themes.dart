@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:karing/screens/theme_data_dark.dart';
-import 'package:karing/screens/theme_data_light.dart';
-import 'package:karing/screens/theme_define.dart';
+import 'package:kav2/screens/theme_data_dark.dart';
+import 'package:kav2/screens/theme_data_light.dart';
+import 'package:kav2/screens/theme_define.dart';
 
 class Themes with ChangeNotifier {
   String _theme = '';

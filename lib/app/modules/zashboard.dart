@@ -3,9 +3,9 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/clash_api.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/clash_api.dart';
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as path;
 

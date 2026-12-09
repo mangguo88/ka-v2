@@ -7,21 +7,21 @@ import 'dart:math';
 import 'package:country/country.dart' as country;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/widgets.dart';
-import 'package:karing/app/runtime/type_checker.dart';
-import 'package:karing/app/utils/accessibility_utils.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/cloudflare_warp_api.dart';
-import 'package:karing/app/utils/convert_utils.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/network_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
-import 'package:karing/app/utils/singbox_outbound.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/widgets/text_field.dart';
+import 'package:kav2/app/runtime/type_checker.dart';
+import 'package:kav2/app/utils/accessibility_utils.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/cloudflare_warp_api.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/network_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/utils/singbox_outbound.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/widgets/text_field.dart';
 
 Map<String, dynamic> removeNotMap(Map<String, dynamic> object) {
   object.removeWhere((key, value) {

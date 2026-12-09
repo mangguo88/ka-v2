@@ -2,14 +2,14 @@
 
 import 'dart:async';
 
-import 'package:karing/screens/group_item_options.dart';
+import 'package:kav2/screens/group_item_options.dart';
 
 import 'package:flutter/material.dart';
 import 'package:after_layout/after_layout.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 
 class GroupScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings(String viewTag) {

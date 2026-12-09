@@ -7,61 +7,56 @@ import 'package:country/country.dart' as country;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/modules/zashboard.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_scheme_actions.dart';
-import 'package:karing/app/utils/auto_conf_utils.dart';
-import 'package:karing/app/utils/backup_and_sync_utils.dart';
-import 'package:karing/app/utils/did.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/network_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/tag_gen.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
-import 'package:karing/app/utils/version_compare_utils.dart';
-import 'package:karing/app/utils/zip_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/add_profile_by_import_from_file_screen.dart';
-import 'package:karing/screens/add_profile_by_link_or_content_screen.dart';
-import 'package:karing/screens/add_profile_by_scan_qrcode_screen.dart';
-import 'package:karing/screens/backup_and_sync_auto_backup_screen.dart';
-import 'package:karing/screens/backup_and_sync_icloud_screen.dart';
-import 'package:karing/screens/backup_and_sync_lan_sync_screen.dart';
-import 'package:karing/screens/backup_and_sync_webdav_screen.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/diversion_rule_detect_screen.dart';
-import 'package:karing/screens/diversion_rules_screen.dart';
-import 'package:karing/screens/dns_auto_setup_screen.dart';
-import 'package:karing/screens/dns_settings_screen.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/group_item_options.dart';
-import 'package:karing/screens/group_screen.dart';
-import 'package:karing/screens/home_tvos_screen.dart';
-import 'package:karing/screens/list_add_screen.dart';
-import 'package:karing/screens/map_string_and_list_add_screen.dart';
-import 'package:karing/screens/net_interfaces_screen.dart';
-import 'package:karing/screens/perapp_android_screen.dart';
-import 'package:karing/screens/perapp_macos_screen.dart';
-import 'package:karing/screens/qrcode_scan_screen.dart';
-import 'package:karing/screens/qrcode_screen.dart';
-import 'package:karing/screens/region_settings_screen.dart';
-import 'package:karing/screens/server_select_screen.dart';
-import 'package:karing/screens/statistics_records_screen.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/urltest_group_custom_screen.dart';
-import 'package:karing/screens/webview_helper.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/modules/zashboard.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_scheme_actions.dart';
+import 'package:kav2/app/utils/auto_conf_utils.dart';
+import 'package:kav2/app/utils/backup_and_sync_utils.dart';
+import 'package:kav2/app/utils/did.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/network_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/version_compare_utils.dart';
+import 'package:kav2/app/utils/zip_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/add_profile_by_import_from_file_screen.dart';
+import 'package:kav2/screens/add_profile_by_link_or_content_screen.dart';
+import 'package:kav2/screens/add_profile_by_scan_qrcode_screen.dart';
+import 'package:kav2/screens/backup_and_sync_auto_backup_screen.dart';
+import 'package:kav2/screens/backup_and_sync_icloud_screen.dart';
+import 'package:kav2/screens/backup_and_sync_lan_sync_screen.dart';
+import 'package:kav2/screens/backup_and_sync_webdav_screen.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/diversion_rule_detect_screen.dart';
+import 'package:kav2/screens/diversion_rules_screen.dart';
+import 'package:kav2/screens/dns_auto_setup_screen.dart';
+import 'package:kav2/screens/dns_settings_screen.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/group_screen.dart';
+import 'package:kav2/screens/home_tvos_screen.dart';
+import 'package:kav2/screens/list_add_screen.dart';
+import 'package:kav2/screens/map_string_and_list_add_screen.dart';
+import 'package:kav2/screens/net_interfaces_screen.dart';
+import 'package:kav2/screens/perapp_android_screen.dart';
+import 'package:kav2/screens/perapp_macos_screen.dart';
+import 'package:kav2/screens/qrcode_scan_screen.dart';
+import 'package:kav2/screens/region_settings_screen.dart';
+import 'package:kav2/screens/server_select_screen.dart';
+import 'package:kav2/screens/statistics_records_screen.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/urltest_group_custom_screen.dart';
+import 'package:kav2/screens/webview_helper.dart';
 import 'package:path/path.dart' as path;
 import 'package:share_plus/share_plus.dart';
 import 'package:tuple/tuple.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class ImportConfirmResult {
   Set<String>? whiletList;
@@ -72,172 +67,6 @@ class ImportConfirmResult {
 }
 
 class GroupHelper {
-  static List<GroupItemOptions> getOutlinkOptions(
-    BuildContext context,
-    String from,
-  ) {
-    final tcontext = Translations.of(context);
-    var remoteConfig = RemoteConfigManager.getConfig();
-    var provider = BoardProviderManager.getBindedProvider();
-    String getTranffic = remoteConfig.getTranffic;
-    bool isp = false;
-    if (provider != null) {
-      final item = ServerManager.getByProviderId(provider.id);
-      if (item != null) {
-        isp = true;
-        if (provider.planUrl.isNotEmpty) {
-          getTranffic = provider.planUrl;
-        } else {
-          if (provider.hideRecommendMenu) {
-            getTranffic = "";
-          }
-        }
-      }
-    }
-
-    List<GroupItemOptions> options = [];
-    options.addAll([
-      if (getTranffic.isNotEmpty) ...[
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.SettingsScreen.getTranffic,
-            onPush: () async {
-              String url = getTranffic;
-              if (!isp) {
-                url = await UrlLauncherUtils.reorganizationUrlWithAnchor(url);
-              }
-
-              if (!context.mounted) {
-                return;
-              }
-              await WebviewHelper.loadUrl(
-                context,
-                url,
-                "SSS_getTranffic",
-                title: tcontext.SettingsScreen.getTranffic,
-                inappWebViewOpenExternal: true,
-              );
-            },
-          ),
-        ),
-      ],
-      if (remoteConfig.tutorial.isNotEmpty) ...[
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.SettingsScreen.tutorial,
-            onPush: () async {
-              String url = await UrlLauncherUtils.reorganizationUrlWithAnchor(
-                remoteConfig.tutorial,
-              );
-              if (!context.mounted) {
-                return;
-              }
-              await WebviewHelper.loadUrl(
-                context,
-                url,
-                "SSS_tutorial",
-                title: tcontext.SettingsScreen.tutorial,
-              );
-            },
-          ),
-        ),
-      ],
-      if (remoteConfig.faq.isNotEmpty) ...[
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.meta.faq,
-            onPush: () async {
-              String url = await UrlLauncherUtils.reorganizationUrlWithAnchor(
-                remoteConfig.faq,
-              );
-              if (!context.mounted) {
-                return;
-              }
-              await WebviewHelper.loadUrl(
-                context,
-                url,
-                "SSS_faq",
-                title: tcontext.meta.faq,
-              );
-            },
-          ),
-        ),
-      ],
-      if (remoteConfig.rulesets.isNotEmpty) ...[
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.SettingsScreen.commonlyUsedRulesets,
-            onPush: () async {
-              String url = await UrlLauncherUtils.reorganizationUrlWithAnchor(
-                remoteConfig.rulesets,
-              );
-              if (!context.mounted) {
-                return;
-              }
-              await WebviewHelper.loadUrl(
-                context,
-                url,
-                "SSS_commonlyUsedRulesets",
-                title: tcontext.SettingsScreen.commonlyUsedRulesets,
-              );
-            },
-          ),
-        ),
-      ],
-      if (remoteConfig.htmlTools.isNotEmpty) ...[
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.meta.htmlTools,
-            onPush: () async {
-              String url = await UrlLauncherUtils.reorganizationUrlWithAnchor(
-                remoteConfig.htmlTools,
-              );
-              if (!context.mounted) {
-                return;
-              }
-              await WebviewHelper.loadUrl(
-                context,
-                url,
-                "SSS_htmlTools",
-                title: tcontext.meta.htmlTools,
-              );
-            },
-          ),
-        ),
-      ],
-      if (remoteConfig.download.isNotEmpty) ...[
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.meta.download,
-            onPush: () async {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  settings: QrcodeScreen.routeSettings(),
-                  builder: (context) => QrcodeScreen(
-                    content: remoteConfig.download,
-                    callback: () async {
-                      String url =
-                          await UrlLauncherUtils.reorganizationUrlWithAnchor(
-                            remoteConfig.download,
-                          );
-                      await UrlLauncherUtils.loadUrl(
-                        url,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    },
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    ]);
-
-    return options;
-  }
-
   static Future<Tuple2<List<String>, bool>> showUserAgent(
     BuildContext context,
     List<String> userAgent,
@@ -1335,11 +1164,6 @@ class GroupHelper {
     BuildContext context,
     bool popGetProfile,
   ) async {
-    Map<String, int> tagSets = {};
-    for (var item in ServerManager.getConfig().items) {
-      tagSets[item.remark] = 0;
-    }
-    var tagGen = TagGen(tags: tagSets);
     final tcontext = Translations.of(context);
     Future<List<GroupItem>> getOptions(
       BuildContext context,
@@ -1492,86 +1316,11 @@ class GroupHelper {
             },
           ),
         ),
-        if (!Platform.isIOS &&
-            !Platform.isMacOS &&
-            !RemoteConfigManager.getConfig().nowarp.contains(
-              SettingManager.getConfig().regionCode.toLowerCase(),
-            )) ...[
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "WARP",
-              onPush: () async {
-                DialogUtils.showLoadingDialog(context, text: "");
-                List<String> urls = [];
-                for (int i = 0; i < 5; ++i) {
-                  urls.add(
-                    "warp://auto?ifp=8-15&ifps=40-100&ifpd=20-250#Warp_$i",
-                  );
-                }
-                var result = await ServerManager.addRemoteConfig(
-                  "",
-                  tagGen.gen("WARP"),
-                  urls.join("\n"),
-                  SubscriptionLinkType.v2ray,
-                  true,
-                  [],
-                  false,
-                  ProxyFilter(),
-                  [],
-                  false,
-                  false,
-                  false,
-                  false,
-                  false,
-                  ProxyStrategy.preferProxy,
-                  null,
-                  null,
-                );
-                if (result.error == null) {
-                  ServerManager.setDirty(true);
-                }
-                if (!context.mounted) {
-                  return;
-                }
-                Navigator.pop(context);
-                if (result.error != null) {
-                  DialogUtils.showAlertDialog(
-                    context,
-                    result.error!.message,
-                    showCopy: true,
-                    showFAQ: true,
-                    withVersion: true,
-                  );
-                } else {
-                  DialogUtils.showAlertDialog(
-                    context,
-                    tcontext.meta.profileAddWrapSuccess,
-                  );
-                }
-              },
-            ),
-          ),
-        ],
       ];
-      var backup = GroupItem(
-        options: [
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.backupAndSync,
-              onPush: () async {
-                GroupHelper.showBackupAndSync(context);
-              },
-            ),
-          ),
-        ],
-      );
-      List<GroupItem> items = [
-        GroupItem(
-          options: GroupHelper.getOutlinkOptions(context, "showAddProfile"),
-        ),
-      ];
-
-      items.addAll([GroupItem(options: options), backup]);
+      // karing-v2：外链组取消（aa 2026-12-09：使用教程/常见问题/常用规则集/
+      // HTML工具集/下载全不要了）；备份与同步也移出本页（aa 2026-12-09：
+      // 单独放设置页“添加节点信息”下面，改名“备份与还原节点”）。
+      List<GroupItem> items = [GroupItem(options: options)];
       return items;
     }
 

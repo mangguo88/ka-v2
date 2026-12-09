@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/text_field.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/text_field.dart';
 
 class HashStringScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {

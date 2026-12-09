@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/log.dart';
 
 abstract final class RulesetCodesUtils {
   static final List<String> _sp = ["\r\n", "\n"];

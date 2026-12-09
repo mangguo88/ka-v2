@@ -4,12 +4,12 @@ import 'package:country/country.dart' as country;
 import 'package:dash_flags/dash_flags.dart' as country_flags;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/text_field.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/text_field.dart';
 
 class RegionSettingsScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {

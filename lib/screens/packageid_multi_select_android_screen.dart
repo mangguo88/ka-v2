@@ -3,17 +3,17 @@
 import 'package:android_package_manager/android_package_manager.dart';
 import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/package_manager_android.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/common_widget.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/group_item_options.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/text_field.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/package_manager_android.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/common_widget.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/text_field.dart';
 
 class PackageIdMultiSelectAndroidScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {

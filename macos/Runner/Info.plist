@@ -39,7 +39,7 @@
 		<string>http</string>
 		<string>https</string>
 		<string>itms-beta</string>
-		<string>karing</string>
+		<string>kav2</string>
 		<string>tg</string>
 	</array>
 	<key>CFBundleURLTypes</key>
@@ -48,10 +48,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>karing</string>
+			<string>kav2</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>karing</string>
+				<string>kav2</string>
 			</array>
 		</dict>
 	</array>

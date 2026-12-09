@@ -7,29 +7,29 @@ import 'package:fast_cached_network_image/fast_cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_single_instance/flutter_single_instance.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/auto_update_manager.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/private/sentry_utils_private.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/device_utils.dart';
-import 'package:karing/app/utils/http_overrides_utils.dart';
-//import 'package:karing/app/utils/geoip_subnet_utils.dart';
-//import 'package:karing/app/utils/file_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/auto_update_manager.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/private/sentry_utils_private.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/device_utils.dart';
+import 'package:kav2/app/utils/http_overrides_utils.dart';
+//import 'package:kav2/app/utils/geoip_subnet_utils.dart';
+//import 'package:kav2/app/utils/file_utils.dart';
 
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/sentry_utils.dart';
-import 'package:karing/app/utils/system_scheme_utils.dart';
-import 'package:karing/app/utils/windows_version_helper.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/my_app.dart';
-import 'package:karing/screens/launch_failed_screen.dart';
-import 'package:karing/windows_bounds.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/sentry_utils.dart';
+import 'package:kav2/app/utils/system_scheme_utils.dart';
+import 'package:kav2/app/utils/windows_version_helper.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/my_app.dart';
+import 'package:kav2/screens/launch_failed_screen.dart';
+import 'package:kav2/windows_bounds.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:vpn_service/vpn_service.dart';
@@ -225,7 +225,7 @@ Future<void> ensureSingleInstanceOrExit(List<String> args) async {
     if (args != null && args.isNotEmpty) {
       String schemeArg = args.firstWhere((element) {
         final arg = element.toString().trim();
-        return arg.startsWith(SystemSchemeUtils.getKaringSchemeWith()) ||
+        return arg.startsWith(SystemSchemeUtils.getKav2SchemeWith()) ||
             arg.startsWith(SystemSchemeUtils.getClashSchemeWith()) ||
             arg.startsWith(SystemSchemeUtils.getSingboxSchemeWith());
       }, orElse: () => '');

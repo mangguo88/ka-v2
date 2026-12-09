@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_scheme_actions.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/system_scheme_utils.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
-import 'package:karing/app/utils/vpn_action_handler.dart';
-import 'package:karing/screens/add_profile_by_link_or_content_screen.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/group_helper.dart';
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_scheme_actions.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/system_scheme_utils.dart';
+import 'package:kav2/app/utils/url_launcher_utils.dart';
+import 'package:kav2/app/utils/vpn_action_handler.dart';
+import 'package:kav2/screens/add_profile_by_link_or_content_screen.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/group_helper.dart';
 import 'package:window_manager/window_manager.dart';
 
 class SchemeHandler {
@@ -42,7 +42,7 @@ class SchemeHandler {
       if (uri.host == "import-remote-profile") {
         return await _installConfig(context, uri);
       }
-    } else if (uri.isScheme(SystemSchemeUtils.getKaringScheme())) {
+    } else if (uri.isScheme(SystemSchemeUtils.getKav2Scheme())) {
       if (uri.host == AppSchemeActions.connectAction()) {
         if (VpnActionHandler.vpnConnect != null) {
           bool background = false;
@@ -102,7 +102,7 @@ class SchemeHandler {
     try {
       name = uri.queryParameters["name"];
       url = uri.queryParameters["url"];
-      if (uri.scheme == SystemSchemeUtils.getKaringScheme()) {
+      if (uri.scheme == SystemSchemeUtils.getKav2Scheme()) {
         ispId = uri.queryParameters["isp-id"];
         ispUser = uri.queryParameters["isp-user"];
       }

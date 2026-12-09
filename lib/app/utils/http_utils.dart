@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/io_client.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
 //import 'package:http/http.dart' as http;
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/log.dart';
 import 'package:punycode_converter/punycode_converter.dart';
 import 'package:tuple/tuple.dart';
 import 'package:http/http.dart' as http;

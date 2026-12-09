@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'package:karing/app/utils/error_reporter_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/error_reporter_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
 import 'package:logger/logger.dart';
 
 class DevelopmentFilter extends LogFilter {

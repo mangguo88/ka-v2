@@ -1,15 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/modules/remote_isp_config_manager.dart';
-import 'package:karing/app/private/app_url_utils_private.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/did.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
+import 'package:kav2/app/modules/remote_isp_config_manager.dart';
+import 'package:kav2/app/private/app_url_utils_private.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/did.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
 
 enum BoardProviderType {
   v2board(name: "v2board"),

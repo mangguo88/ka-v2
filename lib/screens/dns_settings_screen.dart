@@ -4,24 +4,24 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
 
-import 'package:karing/app/utils/parallel_task_queue.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/common_widget.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/themes.dart';
-import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/sheet.dart';
-import 'package:karing/screens/widgets/text_field.dart';
-import 'package:karing/app/utils/uri_utils.dart';
+import 'package:kav2/app/utils/parallel_task_queue.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/common_widget.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/themes.dart';
+import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/sheet.dart';
+import 'package:kav2/screens/widgets/text_field.dart';
+import 'package:kav2/app/utils/uri_utils.dart';
 import 'package:provider/provider.dart';
 
 class DnsSettingsScreen extends LasyRenderingStatefulWidget {

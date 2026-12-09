@@ -7,7 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:karing/my_app.dart';
+import 'package:kav2/my_app.dart';
 
 void main(List<String> args) {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {

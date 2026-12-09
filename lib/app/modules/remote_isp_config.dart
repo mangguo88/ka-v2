@@ -1,4 +1,4 @@
-import 'package:karing/app/utils/convert_utils.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
 
 class RemoteIspConfigError {
   int ret = 0;

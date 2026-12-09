@@ -7,53 +7,47 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/auto_update_manager.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/modules/board_provider_notice_manager.dart';
-import 'package:karing/app/modules/notice_manager.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/accessibility_utils.dart';
-import 'package:karing/app/utils/cloudflare_warp_api.dart';
-import 'package:karing/app/utils/device_utils.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_outbound.dart';
-import 'package:karing/app/utils/system_scheme_utils.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/about_screen.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/group_helper.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/group_item_options.dart';
-import 'package:karing/screens/group_screen.dart';
-import 'package:karing/screens/inapp_webview_screen.dart';
-import 'package:karing/screens/language_settings_screen.dart';
-import 'package:karing/screens/list_add_screen.dart';
-import 'package:karing/screens/login_step_provider_screen.dart';
-import 'package:karing/screens/my_profiles_screen.dart';
-import 'package:karing/screens/packageid_multi_select_android_screen.dart';
-import 'package:karing/screens/qrcode_screen.dart';
-import 'package:karing/screens/richtext_viewer.screen.dart';
-import 'package:karing/screens/speedtest_settings_screen.dart';
-import 'package:karing/screens/text_to_qrcode_screen.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/themes.dart';
-import 'package:karing/screens/urltest_settings_screen.dart';
-import 'package:karing/screens/useragent_settings_screen.dart';
-import 'package:karing/screens/uwp_loopback_exemption_windows_screen.dart';
-import 'package:karing/screens/version_update_screen.dart';
-import 'package:karing/screens/webview_helper.dart';
-import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/text_field.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/auto_update_manager.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/modules/board_provider_notice_manager.dart';
+import 'package:kav2/app/modules/notice_manager.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/accessibility_utils.dart';
+import 'package:kav2/app/utils/cloudflare_warp_api.dart';
+import 'package:kav2/app/utils/device_utils.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/singbox_outbound.dart';
+import 'package:kav2/app/utils/system_scheme_utils.dart';
+import 'package:kav2/app/utils/url_launcher_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/about_screen.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/group_helper.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/group_screen.dart';
+import 'package:kav2/screens/inapp_webview_screen.dart';
+import 'package:kav2/screens/language_settings_screen.dart';
+import 'package:kav2/screens/list_add_screen.dart';
+import 'package:kav2/screens/packageid_multi_select_android_screen.dart';
+import 'package:kav2/screens/richtext_viewer.screen.dart';
+import 'package:kav2/screens/speedtest_settings_screen.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/themes.dart';
+import 'package:kav2/screens/urltest_settings_screen.dart';
+import 'package:kav2/screens/useragent_settings_screen.dart';
+import 'package:kav2/screens/version_update_screen.dart';
+import 'package:kav2/screens/webview_helper.dart';
+import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/text_field.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:tuple/tuple.dart';
@@ -72,7 +66,6 @@ class SettingsScreen extends LasyRenderingStatefulWidget {
 }
 
 class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
-  bool _ispUserHide = true;
   @override
   void initState() {
     super.initState();
@@ -264,29 +257,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     AutoUpdateCheckVersion versionCheck = AutoUpdateManager.getVersionCheck();
     String? installer = await AutoUpdateManager.checkReplace();
     var settingConfig = SettingManager.getConfig();
-    var remoteConfig = RemoteConfigManager.getConfig();
-    ServerConfigGroupItem? item;
-    String expireTime = "";
-    bool expiring = false;
-    String ispUser = "";
-    var provider = BoardProviderManager.getBindedProvider();
-    if (provider != null) {
-      item = ServerManager.getByProviderId(provider.id);
-      if (item == null) {
-        provider = null;
-      }
-    }
-    if (item != null) {
-      final isp = item.getISP();
-      ispUser = isp!.user;
-      if (item.traffic != null) {
-        Tuple2<bool, String> exp = item.traffic!.getExpireTime(
-          settingConfig.languageTag,
-        );
-        expiring = exp.item1;
-        expireTime = exp.item2;
-      }
-    }
 
     List<Notice> notices = NoticeManager.getNotices();
     final providerNotices = BoardProviderNoticeManager.getNotices();
@@ -308,131 +278,11 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       }
     }
     List<GroupItem> groupOptions = [];
-    if (provider != null) {
-      groupOptions.add(
-        GroupItem(
-          name: tcontext.meta.isp,
-          options: [
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: provider.name,
-                text: expireTime,
-                textColor: expiring ? Colors.red : null,
-                onPush: () async {
-                  await WebviewHelper.loadUrl(
-                    context,
-                    provider!.homeUrl,
-                    "SSS_isp",
-                    title: provider.name,
-                  );
-                },
-              ),
-            ),
-            if (ispUser.isNotEmpty) ...[
-              GroupItemOptions(
-                textOptions: GroupItemTextOptions(
-                  name: tcontext.meta.account,
-                  text: _ispUserHide ? "******" : ispUser,
-                  textWidthPercent: 0.6,
-                  onPush: () async {
-                    if (!_ispUserHide) {
-                      try {
-                        await Clipboard.setData(ClipboardData(text: ispUser));
-                      } catch (e) {}
-                    }
-                    _ispUserHide = !_ispUserHide;
-                    setState(() {});
-                  },
-                ),
-              ),
-            ],
-            if (provider.faqUrl.isNotEmpty) ...[
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.isp.faq(p: provider.name),
-                  onPush: () async {
-                    await WebviewHelper.loadUrl(
-                      context,
-                      provider!.faqUrl,
-                      "SSS_isp_faq",
-                      title: tcontext.isp.faq(p: provider.name),
-                    );
-                  },
-                ),
-              ),
-            ],
-            if (provider.clientServiceUrl.isNotEmpty) ...[
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.isp.customerService(p: provider.name),
-                  onPush: () async {
-                    await WebviewHelper.loadUrl(
-                      context,
-                      provider!.clientServiceUrl,
-                      "SSS_isp_customerService",
-                      title: tcontext.isp.customerService(p: provider.name),
-                    );
-                  },
-                ),
-              ),
-            ],
-            if (provider.subscriptionChannelUrl.isNotEmpty) ...[
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.isp.follow(p: provider.name),
-                  onPush: () async {
-                    await WebviewHelper.loadUrl(
-                      context,
-                      provider!.subscriptionChannelUrl,
-                      "SSS_isp_follow",
-                      title: tcontext.isp.follow(p: provider.name),
-                    );
-                  },
-                ),
-              ),
-            ],
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.isp.unbind(p: provider.name),
-                onPush: () async {
-                  BoardProviderManager.clear();
-                  setState(() {});
-                },
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      if (!Platform.isLinux) {
-        groupOptions.add(
-          GroupItem(
-            name: tcontext.meta.isp,
-            options: [
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.isp.bind,
-                  onPush: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        settings: LoginStepProviderScreen.routeSettings(),
-                        builder: (context) => const LoginStepProviderScreen(),
-                      ),
-                    );
-                    setState(() {});
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-    }
-
-    groupOptions.add(
-      GroupItem(options: GroupHelper.getOutlinkOptions(context, "settings")),
-    );
+    // karing-v2：VPN 服务商（机场）整组取消（aa 2026-12-09：不要了）。
+    // 原来这里按是否绑定分两支：已绑定显示账号/FAQ/客服/关注/解绑，
+    // 未绑定显示“绑定到[VPN服务商（机场）]”。
+    // karing-v2：外链组取消（aa 2026-12-09：使用教程/常见问题/常用规则集/
+    // HTML工具集/下载全不要了）。
 
     groupOptions.add(
       GroupItem(
@@ -465,113 +315,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         ],
       ),
     );
-
-      groupOptions.add(
-        GroupItem(
-          options: [
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.SettingsScreen.htmlBoard,
-                onPush: () async {
-                  bool ok = await startVPN();
-                  if (!ok) {
-                    return;
-                  }
-                  GroupHelper.showHtmlBoard(context, "settings");
-                },
-              ),
-            ),
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.SettingsScreen.speedTest,
-                onPush: () async {
-                  var setting = SettingManager.getConfig();
-                  await WebviewHelper.loadUrl(
-                    context,
-                    setting.speedTest,
-                    "SSS_speedTest",
-                    title: tcontext.SettingsScreen.speedTest,
-                  );
-                },
-              ),
-            ),
-            if (remoteConfig.dnsLeakDetection.isNotEmpty) ...[
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.SettingsScreen.dnsLeakDetection,
-                  onPush: () async {
-                    await WebviewHelper.loadUrl(
-                      context,
-                      remoteConfig.dnsLeakDetection,
-                      "SSS_dnsLeakDetection",
-                      title: tcontext.SettingsScreen.dnsLeakDetection,
-                    );
-                  },
-                ),
-              ),
-            ],
-            if (remoteConfig.proxyLeakDetection.isNotEmpty) ...[
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.SettingsScreen.proxyLeakDetection,
-                  onPush: () async {
-                    /*AnalyticsUtils.logEvent(
-                      analyticsEventType: analyticsEventTypeUA,
-                      name: 'SSS_proxyLeakDetection',
-                      repeatable: true,
-                    );*/
-                    if (Platform.isAndroid) {
-                      //disable x-requested-with: com.nebula.karing on android
-                      await UrlLauncherUtils.loadUrl(
-                        remoteConfig.proxyLeakDetection,
-                      );
-                    } else {
-                      await WebviewHelper.loadUrl(
-                        context,
-                        remoteConfig.proxyLeakDetection,
-                        "SSS_proxyLeakDetection",
-                        title: tcontext.SettingsScreen.proxyLeakDetection,
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.meta.textToQrcode,
-                onPush: () async {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      settings: TextToQrCodeScreen.routeSettings(),
-                      builder: (context) => const TextToQrCodeScreen(),
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (Platform.isWindows) ...[
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.meta.uwpExemption,
-                  onPush: () async {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        settings:
-                            UWPLoopbackExemptionWindowsScreen.routeSettings(),
-                        builder: (context) =>
-                            const UWPLoopbackExemptionWindowsScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
 
       groupOptions.add(
         GroupItem(
@@ -656,17 +399,14 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
+          // karing-v2：“我的配置”取消（aa 2026-12-09：不要了）。
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.myProfiles,
+              // karing-v2：备份与同步单独放出来，改名备份与还原节点，
+              // 放“添加节点信息”下面（aa 2026-12-09）。
+              name: tcontext.meta.backupAndSync,
               onPush: () async {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    settings: MyProfilesScreen.routeSettings(),
-                    builder: (context) => const MyProfilesScreen(),
-                  ),
-                );
+                GroupHelper.showBackupAndSync(context);
               },
             ),
           ),
@@ -899,21 +639,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               name: "Tailscale",
               onPush: () async {
                 onTapTailscale();
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.backupAndSync,
-              onPush: () async {
-                GroupHelper.showBackupAndSync(context);
               },
             ),
           ),
@@ -1559,40 +1284,20 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     groupOptions.add(
       GroupItem(
         options: [
-          if (remoteConfig.follow.isNotEmpty) ...[
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.SettingsScreen.follow,
-                onPush: () async {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      settings: QrcodeScreen.routeSettings(),
-                      builder: (context) =>
-                          QrcodeScreen(content: remoteConfig.follow),
-                    ),
-                  );
-                },
-              ),
+          // karing-v2：项目地址（aa 2026-12-09：关注我们/联系我们
+          // 取消，改成项目地址，点一下直接用系统浏览器打开项目
+          // 仓库 https://github.com/mangguo88/ka-v2）。
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "项目地址",
+              onPush: () async {
+                await UrlLauncherUtils.loadUrl(
+                  "https://github.com/mangguo88/ka-v2",
+                  mode: LaunchMode.externalApplication,
+                );
+              },
             ),
-          ],
-          if (remoteConfig.telegram.isNotEmpty) ...[
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.SettingsScreen.contactUs,
-                onPush: () async {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      settings: QrcodeScreen.routeSettings(),
-                      builder: (context) =>
-                          QrcodeScreen(content: remoteConfig.telegram),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+          ),
 
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
@@ -3626,17 +3331,17 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           switchOptions: GroupItemSwitchOptions(
             name: tcontext.SettingsScreen.handleKaringScheme,
             switchValue: SystemSchemeUtils.isRegistered(
-              SystemSchemeUtils.getKaringScheme(),
+              SystemSchemeUtils.getKav2Scheme(),
             ),
             onSwitch: (bool value) async {
               String? error;
               if (value) {
                 error = await SystemSchemeUtils.register(
-                  SystemSchemeUtils.getKaringScheme(),
+                  SystemSchemeUtils.getKav2Scheme(),
                 );
               } else {
                 error = SystemSchemeUtils.unregister(
-                  SystemSchemeUtils.getKaringScheme(),
+                  SystemSchemeUtils.getKav2Scheme(),
                 );
               }
               if (error != null) {

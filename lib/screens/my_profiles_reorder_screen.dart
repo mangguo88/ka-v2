@@ -1,12 +1,12 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 import 'package:tuple/tuple.dart';
 
 class MyProfilesReorderScreen extends LasyRenderingStatefulWidget {

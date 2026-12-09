@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/log.dart';
 
 abstract final class WindowsTunFixUtils {
   static Future<ReturnResultError?> getDriverList() async {

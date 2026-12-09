@@ -4,18 +4,18 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/auto_conf_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/group_helper.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/group_item_options.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/text_field.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/auto_conf_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/group_helper.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/text_field.dart';
 import 'package:path/path.dart' as path;
 
 class AddProfileByImportFromFileScreen extends LasyRenderingStatefulWidget {

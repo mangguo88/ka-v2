@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/webview_helper.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/webview_helper.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 
 enum StartFailedReason {
   exception(name: "exception"),

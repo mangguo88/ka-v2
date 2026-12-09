@@ -1,15 +1,13 @@
 // ignore_for_file: unused_catch_stack
 
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/assets_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
 
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/assets_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/webview_helper.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/webview_helper.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 
 class UserAgreementScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -117,14 +115,13 @@ class _UserAgreementScreenState
                               style: const TextStyle(color: Colors.blueAccent),
                             ),
                             onTap: () async {
-                              var remoteConfig =
-                                  RemoteConfigManager.getConfig();
-                              await WebviewHelper.loadUrl(
+                              // karing-v2：隐私政策改成本地 HTML（aa
+                              // 2026-12-09），不再读上游远程 URL。
+                              await WebviewHelper.loadLocalHtml(
                                 context,
-                                remoteConfig.privacyPolicy,
+                                "assets/txts/privacy_policy.html",
                                 "privacyPolicy",
                                 title: tcontext.meta.privacyPolicy,
-                                useInappWebViewForPC: true,
                               );
                             },
                           ),

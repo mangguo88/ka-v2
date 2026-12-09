@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/setting_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
 
 /// karing-v2：主题色 7 种拾取器里的一种（网页版效果图同款：主色/悬停色/亮色）。
 class ThemeAccentInfo {

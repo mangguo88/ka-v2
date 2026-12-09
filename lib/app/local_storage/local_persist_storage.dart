@@ -1,6 +1,6 @@
 /*import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:sqlite_async/sqlite_async.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/log.dart';
 
 class PersistStorage {
   static late SqliteDatabase _db;

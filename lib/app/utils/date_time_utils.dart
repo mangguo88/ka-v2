@@ -1,4 +1,4 @@
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/log.dart';
 
 abstract final class DateTimeUtils {
   static String? millisecondSecondsToDate(int ms) {

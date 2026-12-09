@@ -1,10 +1,10 @@
 import 'package:flutter/foundation.dart';
-import 'package:karing/app/modules/remote_isp_config_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/private/app_url_utils_private.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/did.dart';
-import 'package:karing/app/utils/install_referrer_utils.dart';
+import 'package:kav2/app/modules/remote_isp_config_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/private/app_url_utils_private.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/did.dart';
+import 'package:kav2/app/utils/install_referrer_utils.dart';
 
 abstract final class AppUrlUtils {
   static String getQueryParamsForAnalytics(int bodyLen) {

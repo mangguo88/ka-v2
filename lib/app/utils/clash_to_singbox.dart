@@ -2,9 +2,9 @@
 
 import 'dart:math';
 
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/clash_yaml.dart';
-import 'package:karing/app/utils/singbox_json.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/clash_yaml.dart';
+import 'package:kav2/app/utils/singbox_json.dart';
 
 abstract final class ClashToSingbox {
   static ReturnResultError? convert(

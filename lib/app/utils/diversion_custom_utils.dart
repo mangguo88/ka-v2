@@ -4,12 +4,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/convert_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/ruleset_codes_utils.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/ruleset_codes_utils.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
 
 class DiversionCustomRule {
   String outbound = "";

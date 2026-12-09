@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
-import 'package:karing/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
 
 import 'num.dart';
 

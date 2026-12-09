@@ -5,8 +5,8 @@
 // 统计库并列出记录,待原文件恢复后替换为真实查询。
 
 import 'package:flutter/material.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 
 class StatisticsRecordsScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {

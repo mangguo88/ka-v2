@@ -7,16 +7,16 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app_installer/app_installer.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/auto_update_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/install_referrer_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/auto_update_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/install_referrer_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class VersionUpdateScreen extends LasyRenderingStatefulWidget {

@@ -3,9 +3,9 @@
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/sentry_utils.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/sentry_utils.dart';
 
 abstract final class LocalNotifications {
   static FlutterLocalNotificationsPlugin? _localNotifications;

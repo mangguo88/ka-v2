@@ -4,18 +4,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/private/app_url_utils_private.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/did.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/notice_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/private/app_url_utils_private.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/did.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/notice_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:vpn_service/state.dart';
 
 class BoardProviderNoticeItem {
@@ -250,13 +250,13 @@ class BoardProviderNoticeLoadAndCheck {
         // parseNotice 本来就接受 dynamic body，直接传字符串即可。
         gnotice = await NoticeUtils.parseNotice(result.data!);
       } catch (err, _) {
-        Log.i('KaringUtils parseNotice exception ${err.toString()}');
+        Log.i('Kav2Utils parseNotice exception ${err.toString()}');
         _duration = const Duration(hours: 1);
         save();
         return;
       }
       if (gnotice == null) {
-        Log.i('KaringUtils parseNotice exception gnotice is null');
+        Log.i('Kav2Utils parseNotice exception gnotice is null');
         _duration = const Duration(hours: 1);
         save();
         return;

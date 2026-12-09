@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_install_referrer/flutter_install_referrer.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/log.dart';
 
 abstract final class InstallReferrerUtils {
   static InstallationAppReferrer? _referrer;

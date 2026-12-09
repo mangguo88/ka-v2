@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:karing/screens/theme_define.dart';
+import 'package:kav2/screens/theme_define.dart';
 
 class ThemeDataLight {
   static const Color mainColor = Colors.white;

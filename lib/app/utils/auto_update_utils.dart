@@ -4,10 +4,10 @@
 // ReturnResult<List<AutoupdateItem>>；lib/app/modules/remote_config_manager.dart:144
 // 调 AutoupdateUtils.getRemoteConfig(checkByProxy)，返回 ReturnResult<RemoteConfig>。
 // 注意类名是 AutoupdateUtils（小写 u），与本文件原有的 AutoUpdateUtils 不同。
-// 历史提交 dddc6aff（2026-02-28）证实作者把 KaringUtils.getAutoupdate/
+// 历史提交 dddc6aff（2026-02-28）证实作者把 Kav2Utils.getAutoupdate/
 // getRemoteConfig 改名搬到了这里，但新定义一直没推上来；10a12bd3 证实
 // getAutoupdate 的第 2 个参数就是 checkByProxy。
-// 两个函数的取数逻辑照抄同一份旧实现 KaringUtils.getAutoupdate/getRemoteConfig，
+// 两个函数的取数逻辑照抄同一份旧实现 Kav2Utils.getAutoupdate/getRemoteConfig，
 // 只把取端口改成 getPortsByPrefer(checkByProxy)。
 // body 参数的准确含义未能考证（调用方：距上次检查超 12 小时为 true）；
 // 这里不因 body 跳过取数，始终完整取一次，并在注释里留待核对。
@@ -15,13 +15,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/remote_config.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/version_compare_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/remote_config.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/version_compare_utils.dart';
 
 abstract final class AutoUpdateUtils {
   /// 当前版本是否低于最新版本（有新版本返回 true）。
@@ -64,9 +64,9 @@ abstract final class AutoUpdateUtils {
 
 /// 远端更新清单里的一条（调用方 auto_update_manager.dart 用到的字段：
 /// platform/updateChannel/version/url/abis/channels/sha256）。
-/// 与旧版 KaringAutoupdateItem 字段一致，另加 sha256；
+/// 与旧版 Kav2AutoupdateItem 字段一致，另加 sha256；
 /// fromJson 按同名字段读，version_channel 正确写进 this.updateChannel
-///（旧版 KaringAutoupdateItem.fromJson 里局部变量遮住了字段名，
+///（旧版 Kav2AutoupdateItem.fromJson 里局部变量遮住了字段名，
 ///  self-add 会抛 ConcurrentModificationError，这里不照抄那个写法）。
 class AutoupdateItem {
   String platform = "";

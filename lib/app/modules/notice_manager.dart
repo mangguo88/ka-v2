@@ -4,16 +4,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/karing_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/notice_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/karing_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/notice_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
 import 'package:vpn_service/state.dart';
 
 class NoticeItem {
@@ -200,7 +200,7 @@ class NoticeLoadAndCheck {
     _checking = true;
 
     try {
-      ReturnResult<RawNoticeItem> gnotice = await KaringUtils.getNotice(
+      ReturnResult<RawNoticeItem> gnotice = await Kav2Utils.getNotice(
         url,
         SettingManager.getConfig().checkByProxy,
       );

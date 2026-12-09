@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 
 class ListRemoveScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings(String viewTag) {

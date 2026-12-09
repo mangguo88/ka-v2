@@ -3,7 +3,7 @@
 import 'dart:io';
 import 'dart:ffi';
 
-import 'package:karing/app/runtime/return_result.dart';
+import 'package:kav2/app/runtime/return_result.dart';
 import 'package:win32_registry/win32_registry.dart';
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';

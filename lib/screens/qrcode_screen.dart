@@ -4,16 +4,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/qrcode_utils.dart';
-import 'package:karing/app/utils/windows_version_helper.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/webview_helper.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/qrcode_utils.dart';
+import 'package:kav2/app/utils/windows_version_helper.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/webview_helper.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 import 'package:path/path.dart' as path;
 import 'package:share_plus/share_plus.dart';
 

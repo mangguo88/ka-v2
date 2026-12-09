@@ -1,10 +1,10 @@
 // ignore_for_file: non_constant_identifier_names
-// karing-v2：Windows 真实现——直接拉起 karingService.exe 子进程。
+// karing-v2：Windows 真实现——直接拉起 kav2Service.exe 子进程。
 // 占位包之前 start() 假装成功、currentState 恒为 disconnected，
 // 导致测延迟永远报 "service is not running"、节点永远连不上。
 // 现在：prepareConfig 存下控制端口/核心配置路径/service.json 路径等，
 // start() 用 Process.start 拉起
-// "karingService.exe run -c service_core.json -s service.json"，
+// "kav2Service.exe run -c service_core.json -s service.json"，
 // 轮询 Clash API 控制端口直到通（或超时），currentState 按子进程
 // 存活状态返回，stop() 杀掉子进程。非 Windows 平台仍为空操作。
 // 注意：-s（service.json）必须传——run 命令的 karing 扩展启动时要
@@ -15,7 +15,7 @@
 // _clearBlockedInboundPorts）：残留进程可能占着入站端口却没占控制
 // 端口 3057（别的代理软件、另一个 KA-V2 的 core），控制端口检查放行、
 // core 一 bind 就 FATAL "Only one usage of each socket address"。
-// 占端口的是 karingService.exe 就按 PID 杀掉再起，是别的程序就报
+// 占端口的是 kav2Service.exe 就按 PID 杀掉再起，是别的程序就报
 // 明白话（进程名 + PID）让用户自己关。另：start() 有防并发守卫，
 // 两个 start() 同时跑会让两个 core 先后起来、第二个 bind 失败。
 import 'dart:async';
@@ -112,7 +112,7 @@ class FlutterVpnService {
   static VpnServiceConfig? _preparedConfig;
   static String _tunnelServicePath = '';
   // karing-v2：service.json（VpnServiceConfig 写盘后的路径），start()
-  // 要把它以 -s 传给 karingService.exe；之前 prepareConfig 收了
+  // 要把它以 -s 传给 kav2Service.exe；之前 prepareConfig 收了
   // configFilePath 却没存，run 只传了 -c，exe 读空路径直接 FATAL 退出。
   static String _serviceConfigPath = '';
   static Process? _serviceProcess;
@@ -330,7 +330,7 @@ class FlutterVpnService {
     return null;
   }
 
-  /// 用 tasklist 查 PID 对应的进程名（karingService.exe 这类）。
+  /// 用 tasklist 查 PID 对应的进程名（kav2Service.exe 这类）。
   static Future<String?> _imageNameForPid(int pid) async {
     try {
       final result = await Process.run(
@@ -356,7 +356,7 @@ class FlutterVpnService {
   /// karing-v2：启动前清入站端口。返回 null 表示端口全通、可以起；
   /// 返回错误表示有端口被占且处理不了，调用方直接报给用户、不再拉
   /// 起 core（否则 sing-box bind 失败 FATAL，弹窗里只剩一串栈）。
-  /// 占着端口的是 karingService.exe → 按 PID 杀掉、等端口释放再起
+  /// 占着端口的是 kav2Service.exe → 按 PID 杀掉、等端口释放再起
   /// （残留进程：上次崩溃/旧版没关干净、或并发启动的另一个 core）；
   /// 是别的程序 → 不杀，只报明白话（进程名 + PID），让用户自己关，
   /// 或去设置里改 SOCKS/HTTP/混合端口。
@@ -376,7 +376,7 @@ class FlutterVpnService {
       final who = image == null
           ? (pid == null ? '未知程序' : 'PID $pid')
           : '$image (PID $pid)';
-      if (image != null && image.toLowerCase() == 'karingservice.exe') {
+      if (image != null && image.toLowerCase() == 'kav2service.exe') {
         try {
           await Process.run(
             'taskkill',
@@ -395,7 +395,7 @@ class FlutterVpnService {
           continue;
         }
         return VpnServiceResultError(
-          '端口 $port 还被 karingService.exe (PID $pid) 占着（自动结束失败）。请打开任务管理器，手动结束 karingService.exe，再重新连接。',
+          '端口 $port 还被 kav2Service.exe (PID $pid) 占着（自动结束失败）。请打开任务管理器，手动结束 kav2Service.exe，再重新连接。',
         );
       }
       return VpnServiceResultError(
@@ -434,7 +434,7 @@ class FlutterVpnService {
     }
     // karing-v2：防并发重复拉起。两个 start() 同时跑时，await 之间
     // 的空隙会让第二个也通过“未在跑/控制端口未通”的检查，两个
-    // karingService.exe 先后起来、第二个 bind 10808 失败 FATAL。
+    // kav2Service.exe 先后起来、第二个 bind 10808 失败 FATAL。
     // 同一时刻只跑一个 _startImpl，后来的调用等同一个结果。
     final ongoing = _startFuture;
     if (ongoing != null) {
@@ -512,7 +512,7 @@ class FlutterVpnService {
     // karing-v2：启动前探入站端口（10808/10809/10810 等）。残留进程
     // 可能占着入站端口却没占控制端口 3057（别的代理软件、另一个
     // KA-V2 的 core、或并发启动的 core），那时上面的控制端口检查
-    // 放行，core 一 bind 就 FATAL。被占时这里先处理（karingService.exe
+    // 放行，core 一 bind 就 FATAL。被占时这里先处理（kav2Service.exe
     // 杀掉、别的程序报明白话），处理不了就不拉起。
     final blockedErr = await _clearBlockedInboundPorts();
     if (blockedErr != null) {
@@ -651,7 +651,7 @@ class FlutterVpnService {
     } else if (Platform.isWindows && await _isControlPortOpen()) {
       // 无跟踪进程但控制端口还占着：上次崩溃残留的 core，用 taskkill 清掉。
       try {
-        await Process.run('taskkill', ['/F', '/IM', 'karingService.exe'])
+        await Process.run('taskkill', ['/F', '/IM', 'kav2Service.exe'])
             .timeout(const Duration(seconds: 5));
       } catch (_) {}
     }

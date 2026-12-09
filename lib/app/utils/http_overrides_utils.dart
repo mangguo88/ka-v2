@@ -2,7 +2,7 @@
 
 import 'dart:io';
 
-class _KaringHttpOverrides extends HttpOverrides {
+class _Kav2HttpOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     final HttpClient client = super.createHttpClient(context);
@@ -18,6 +18,6 @@ class _KaringHttpOverrides extends HttpOverrides {
 /// HttpOverrides 安装工具：main() 启动最先调用。
 class HttpOverridesUtils {
   static void install() {
-    HttpOverrides.global = _KaringHttpOverrides();
+    HttpOverrides.global = _Kav2HttpOverrides();
   }
 }

@@ -1,5 +1,5 @@
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/theme_config.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/theme_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:re_editor/re_editor.dart';

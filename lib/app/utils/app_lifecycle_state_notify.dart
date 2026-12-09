@@ -1,5 +1,5 @@
-import 'package:karing/app/utils/analytics_utils.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/analytics_utils.dart';
+import 'package:kav2/app/utils/log.dart';
 
 class AppLifecycleStateNofity {
   static int _hashCode = 0;

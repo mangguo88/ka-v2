@@ -4,17 +4,17 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:build_info/build_info.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/remote_isp_config_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/app_url_utils.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/did.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/install_referrer_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/version_compare_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/remote_isp_config_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/app_url_utils.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/did.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/install_referrer_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/version_compare_utils.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 enum AnalyticsLevel { debug, info, warning, error, fatal }

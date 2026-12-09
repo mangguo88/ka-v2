@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:karing/screens/theme_define.dart';
+import 'package:kav2/screens/theme_define.dart';
 
 class ThemeDataDark {
   static const Color mainColor = Color(0xFF303030);

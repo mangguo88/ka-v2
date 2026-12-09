@@ -19,7 +19,7 @@
 // ignore: implementation_imports
 import 'package:convex_bottom_bar/src/painter.dart';
 import 'package:flutter/material.dart';
-import 'package:karing/screens/themes.dart';
+import 'package:kav2/screens/themes.dart';
 import 'package:provider/provider.dart';
 
 /// Single convex button widget

@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/path_utils.dart';
 
 abstract final class LocalStorage {
   static bool _loaded = false;

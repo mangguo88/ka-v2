@@ -5,7 +5,7 @@
 // expireTime/updateTime/title/content/url；
 // lib/app/modules/notice_manager.dart:15 只 import，未引用本文件任何符号。
 // RawNoticeItem 在本仓库其他位置无定义，由本文件定义，字段与
-// NoticeItem / KaringNoticeItem 的 JSON 键保持一致。
+// NoticeItem / Kav2NoticeItem 的 JSON 键保持一致。
 
 import 'dart:convert';
 

@@ -9,7 +9,7 @@
 
 import 'package:dash_flags/dash_flags.dart' as country_flags;
 import 'package:flutter/material.dart';
-import 'package:karing/app/utils/ip_country_cache.dart';
+import 'package:kav2/app/utils/ip_country_cache.dart';
 
 class RegionFlagUtils {
   /// 列表国旗高度（网页版 16x12）。

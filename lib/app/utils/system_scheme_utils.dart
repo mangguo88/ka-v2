@@ -4,15 +4,15 @@ import 'package:protocol_handler/protocol_handler.dart';
 import 'package:win32_registry/win32_registry.dart';
 
 class SystemSchemeUtils {
-  static const String _kKaringScheme = "karing";
+  static const String _kKav2Scheme = "kav2";
   static const String _kClashScheme = "clash";
   static const String _kSingboxScheme = "sing-box";
 
-  static String getKaringScheme() => _kKaringScheme;
+  static String getKav2Scheme() => _kKav2Scheme;
   static String getClashScheme() => _kClashScheme;
   static String getSingboxScheme() => _kSingboxScheme;
 
-  static String getKaringSchemeWith() => "$_kKaringScheme://";
+  static String getKav2SchemeWith() => "$_kKav2Scheme://";
   static String getClashSchemeWith() => "$_kClashScheme://";
   static String getSingboxSchemeWith() => "$_kSingboxScheme://";
 

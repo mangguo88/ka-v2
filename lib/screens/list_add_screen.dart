@@ -1,11 +1,11 @@
 // ignore_for_file: must_be_immutable
 
 import 'package:flutter/material.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 
 class ListAddScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings(String viewTag) {

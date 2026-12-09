@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/vpn_action_handler.dart';
-import 'package:karing/i18n/strings.g.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/vpn_action_handler.dart';
+import 'package:kav2/i18n/strings.g.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 class TrayMenuConnected {

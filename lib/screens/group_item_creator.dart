@@ -1,9 +1,9 @@
 // ignore_for_file: constant_identifier_names
 
 import 'package:flutter/material.dart';
-import 'package:karing/screens/group_item_options.dart';
-import 'package:karing/screens/group_item_widgets.dart';
-import 'package:karing/screens/theme_config.dart';
+import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/group_item_widgets.dart';
+import 'package:kav2/screens/theme_config.dart';
 
 class GroupItem {
   GroupItem({

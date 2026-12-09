@@ -1,13 +1,13 @@
 // ignore_for_file: unused_catch_stack
 
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/clash_to_singbox.dart';
-import 'package:karing/app/utils/clash_yaml.dart';
-import 'package:karing/app/utils/conf_parser.dart';
-import 'package:karing/app/utils/network_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_json.dart';
-import 'package:karing/app/utils/tag_gen.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/clash_to_singbox.dart';
+import 'package:kav2/app/utils/clash_yaml.dart';
+import 'package:kav2/app/utils/conf_parser.dart';
+import 'package:kav2/app/utils/network_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/singbox_json.dart';
+import 'package:kav2/app/utils/tag_gen.dart';
 
 /*
 [Interface]

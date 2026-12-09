@@ -10,9 +10,9 @@
 // 但不使用该名字，不受影响。
 
 import 'package:flutter/material.dart';
-import 'package:karing/app/utils/singbox_json.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/group_item_options.dart';
+import 'package:kav2/app/utils/singbox_json.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/group_item_options.dart';
 
 enum SingboxOutboundType {
   shadowsocks(name: "shadowsocks"),

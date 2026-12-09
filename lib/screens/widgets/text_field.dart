@@ -1,5 +1,5 @@
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/theme_config.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/theme_config.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';

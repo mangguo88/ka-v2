@@ -23,7 +23,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/log.dart';
 import 'package:win32_registry/win32_registry.dart';
 
 abstract final class WindowsSystemProxy {

@@ -14,70 +14,70 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inapp_notifications/flutter_inapp_notifications.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/auto_update_manager.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/modules/board_provider_notice_manager.dart';
-import 'package:karing/app/modules/notice_manager.dart';
-import 'package:karing/app/modules/proxy_cluster.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/modules/zashboard.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/accessibility_utils.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/app/utils/app_scheme_actions.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/clash_api.dart';
-import 'package:karing/app/utils/diversion_custom_utils.dart';
-import 'package:karing/app/utils/emoji_utils.dart';
-import 'package:karing/app/utils/error_reporter_utils.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/local_notifications_utils.dart';
-import 'package:karing/app/utils/local_storage.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/main_channel_utils.dart';
-import 'package:karing/app/utils/move_to_background_utils.dart';
-import 'package:karing/app/utils/network_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
-import 'package:karing/app/utils/stacktrace_utils.dart';
-import 'package:karing/app/utils/system_scheme_utils.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
-import 'package:karing/app/utils/vpn_action_handler.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/accessibility_screen.dart';
-import 'package:karing/screens/brand_icon.dart';
-import 'package:karing/screens/common_dialog.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/diversion_rules_custom_set_screen.dart';
-import 'package:karing/screens/diversion_rules_screen.dart';
-import 'package:karing/screens/group_helper.dart';
-import 'package:karing/screens/home_screen_widgets.dart';
-import 'package:karing/screens/language_settings_screen.dart';
-import 'package:karing/screens/local_image_provider.dart';
-import 'package:karing/screens/my_profiles_screen.dart';
-import 'package:karing/screens/net_check_screen.dart';
-import 'package:karing/screens/net_connections_screen.dart';
-import 'package:karing/screens/perapp_android_screen.dart';
-import 'package:karing/screens/region_settings_screen.dart';
-import 'package:karing/screens/richtext_viewer.screen.dart';
-import 'package:karing/screens/scheme_handler.dart';
-import 'package:karing/screens/server_select_screen.dart';
-import 'package:karing/screens/settings_screen.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/themes.dart';
-import 'package:karing/screens/tv_mode_screen.dart';
-import 'package:karing/screens/user_agreement_screen.dart';
-import 'package:karing/screens/webview_helper.dart';
-import 'package:karing/screens/widgets/framework.dart';
-import 'package:karing/screens/widgets/num.dart';
-import 'package:karing/screens/widgets/rotation.dart';
-import 'package:karing/screens/widgets/sheet.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/auto_update_manager.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/modules/board_provider_notice_manager.dart';
+import 'package:kav2/app/modules/notice_manager.dart';
+import 'package:kav2/app/modules/proxy_cluster.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/modules/zashboard.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/accessibility_utils.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/app_scheme_actions.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/clash_api.dart';
+import 'package:kav2/app/utils/diversion_custom_utils.dart';
+import 'package:kav2/app/utils/emoji_utils.dart';
+import 'package:kav2/app/utils/error_reporter_utils.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/local_notifications_utils.dart';
+import 'package:kav2/app/utils/local_storage.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/main_channel_utils.dart';
+import 'package:kav2/app/utils/move_to_background_utils.dart';
+import 'package:kav2/app/utils/network_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/utils/stacktrace_utils.dart';
+import 'package:kav2/app/utils/system_scheme_utils.dart';
+import 'package:kav2/app/utils/url_launcher_utils.dart';
+import 'package:kav2/app/utils/vpn_action_handler.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/accessibility_screen.dart';
+import 'package:kav2/screens/brand_icon.dart';
+import 'package:kav2/screens/common_dialog.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/diversion_rules_custom_set_screen.dart';
+import 'package:kav2/screens/diversion_rules_screen.dart';
+import 'package:kav2/screens/group_helper.dart';
+import 'package:kav2/screens/home_screen_widgets.dart';
+import 'package:kav2/screens/language_settings_screen.dart';
+import 'package:kav2/screens/local_image_provider.dart';
+import 'package:kav2/screens/my_profiles_screen.dart';
+import 'package:kav2/screens/net_check_screen.dart';
+import 'package:kav2/screens/net_connections_screen.dart';
+import 'package:kav2/screens/perapp_android_screen.dart';
+import 'package:kav2/screens/region_settings_screen.dart';
+import 'package:kav2/screens/richtext_viewer.screen.dart';
+import 'package:kav2/screens/scheme_handler.dart';
+import 'package:kav2/screens/server_select_screen.dart';
+import 'package:kav2/screens/settings_screen.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/themes.dart';
+import 'package:kav2/screens/tv_mode_screen.dart';
+import 'package:kav2/screens/user_agreement_screen.dart';
+import 'package:kav2/screens/webview_helper.dart';
+import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/num.dart';
+import 'package:kav2/screens/widgets/rotation.dart';
+import 'package:kav2/screens/widgets/sheet.dart';
 import 'package:path/path.dart' as path;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:protocol_handler/protocol_handler.dart';
@@ -1094,7 +1094,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
     if (Platform.isWindows || Platform.isLinux) {
       final registerErr = await SystemSchemeUtils.register(
-        SystemSchemeUtils.getKaringScheme(),
+        SystemSchemeUtils.getKav2Scheme(),
       );
       if (registerErr != null) {
         Log.w("register karing scheme failed: $registerErr");
@@ -3002,7 +3002,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         children: [
           _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
           const SizedBox(height: 4),
-          Text("KA-V2", style: titleStyle, textAlign: TextAlign.center),
+          Text("KAV2", style: titleStyle, textAlign: TextAlign.center),
           const SizedBox(height: 10),
           Expanded(
             child: SingleChildScrollView(
@@ -3060,7 +3060,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               _BrandIcon(
                   spinning: connected && _currentServer.tag.isNotEmpty),
               const SizedBox(width: 8),
-              Text("KA-V2", style: titleStyle),
+              Text("KAV2", style: titleStyle),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {

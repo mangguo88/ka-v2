@@ -2,11 +2,11 @@
 
 import 'dart:math';
 
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/cloudflare_warp_api.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/network_utils.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/cloudflare_warp_api.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/network_utils.dart';
 import 'package:tuple/tuple.dart';
 
 const int kWireGuardMtu = 1280 - 160;

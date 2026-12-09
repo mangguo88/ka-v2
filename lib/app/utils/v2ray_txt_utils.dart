@@ -2,19 +2,19 @@
 
 import 'dart:convert';
 
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/clash_to_singbox.dart';
-import 'package:karing/app/utils/clash_yaml.dart';
-import 'package:karing/app/utils/cloudflare_warp_utils.dart';
-import 'package:karing/app/utils/convert_utils.dart';
-import 'package:karing/app/utils/network_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_json.dart';
-import 'package:karing/app/utils/singbox_json_utils.dart';
-import 'package:karing/app/utils/stacktrace_utils.dart';
-import 'package:karing/app/utils/tag_gen.dart';
-import 'package:karing/app/utils/uri_utils.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/clash_to_singbox.dart';
+import 'package:kav2/app/utils/clash_yaml.dart';
+import 'package:kav2/app/utils/cloudflare_warp_utils.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
+import 'package:kav2/app/utils/network_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/singbox_json.dart';
+import 'package:kav2/app/utils/singbox_json_utils.dart';
+import 'package:kav2/app/utils/stacktrace_utils.dart';
+import 'package:kav2/app/utils/tag_gen.dart';
+import 'package:kav2/app/utils/uri_utils.dart';
 
 class V2RayVemss {
   String? v; //: "2",

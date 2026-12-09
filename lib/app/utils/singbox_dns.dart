@@ -5,8 +5,8 @@
 // 注意：解析出的 tag 命名规则、batch 服务器的 wire 格式原作者未公开，
 // 这里用确定性的最小实现（见 singboxDnsTryParseList 注释）。
 
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
 
 /// DNS 查询的域名解析器配置（调用方用命名参数 server/strategy 构造）。
 class SingboxDNSDomainResolver {

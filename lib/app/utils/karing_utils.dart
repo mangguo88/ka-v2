@@ -3,20 +3,20 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/remote_config.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/remote_isp_config.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/install_referrer_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/notice_utils.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/remote_config.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/remote_isp_config.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/install_referrer_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/notice_utils.dart';
+import 'package:kav2/app/utils/url_launcher_utils.dart';
 
-class KaringAutoupdateItem {
+class Kav2AutoupdateItem {
   String platform = "";
 
   List<String> channels = [];
@@ -53,7 +53,7 @@ class KaringAutoupdateItem {
   }
 }
 
-class KaringNoticeItem {
+class Kav2NoticeItem {
   String platform = "";
   String channel = "";
   String updateTime = "";
@@ -80,8 +80,8 @@ class KaringNoticeItem {
   }
 }
 
-abstract final class KaringUtils {
-  static Future<ReturnResult<List<KaringAutoupdateItem>>>
+abstract final class Kav2Utils {
+  static Future<ReturnResult<List<Kav2AutoupdateItem>>>
       getAutoupdate() async {
     String url = RemoteConfigManager.getConfig().autoUpdate;
     late ReturnResult<String> response;
@@ -93,7 +93,7 @@ abstract final class KaringUtils {
         break;
       }
     }
-    List<KaringAutoupdateItem> items = [];
+    List<Kav2AutoupdateItem> items = [];
     if (response.error != null) {
       return ReturnResult(error: response.error);
     }
@@ -102,7 +102,7 @@ abstract final class KaringUtils {
         var decodedResponse = jsonDecode(response.data!);
         if (decodedResponse is List) {
           for (var i in decodedResponse) {
-            KaringAutoupdateItem item = KaringAutoupdateItem();
+            Kav2AutoupdateItem item = Kav2AutoupdateItem();
             item.fromJson(i);
             if (item.platform == Platform.operatingSystem) {
               items.add(item);
@@ -111,7 +111,7 @@ abstract final class KaringUtils {
         }
       }
     } catch (err, _) {
-      Log.i('KaringUtils getAutoupdate exception ${err.toString()}');
+      Log.i('Kav2Utils getAutoupdate exception ${err.toString()}');
     }
     return ReturnResult(data: items);
   }
@@ -138,7 +138,7 @@ abstract final class KaringUtils {
         rc.fromJson(decodedResponse);
       }
     } catch (err, _) {
-      Log.i('KaringUtils getRemoteConfig exception ${err.toString()}');
+      Log.i('Kav2Utils getRemoteConfig exception ${err.toString()}');
     }
     return ReturnResult(data: rc);
   }
@@ -172,19 +172,19 @@ abstract final class KaringUtils {
         rc.fromJson(decodedResponse);
       }
     } catch (err, _) {
-      Log.i('KaringUtils getRemoteISPConfig exception ${err.toString()}');
+      Log.i('Kav2Utils getRemoteISPConfig exception ${err.toString()}');
     }
     return ReturnResult(data: rc);
   }
 
   // 2026-12-03 修：调用方 notice_manager.dart:203 传 2 个参数
   // getNotice(url, checkByProxy) 且要 ReturnResult<RawNoticeItem>，
-  // 旧版只有 1 个参数、返回 ReturnResult<KaringNoticeItem>。
+  // 旧版只有 1 个参数、返回 ReturnResult<Kav2NoticeItem>。
   // 历史提交 1f52c28e 证实新版调用形式就是 (url, checkByProxy)，
   // 只是定义一直没推上来。checkByProxy 为 true 时走代理端口
   // （getPortsByPrefer(true) 优先转发端口，与 auto_update_manager
   // checkByProxy 时只用 mixedForwardPort 的做法一致）；返回时把
-  // KaringNoticeItem 的 5 个公共字段转成 RawNoticeItem，过滤逻辑
+  // Kav2NoticeItem 的 5 个公共字段转成 RawNoticeItem，过滤逻辑
   // （平台/渠道/地区/版本/过期）与旧版一字未动。
   static Future<ReturnResult<RawNoticeItem>> getNotice(
       String url, bool checkByProxy) async {
@@ -216,7 +216,7 @@ abstract final class KaringUtils {
         if (decodedResponse is List) {
           String channelName = await InstallReferrerUtils.getString();
           for (var i in decodedResponse) {
-            KaringNoticeItem item = KaringNoticeItem();
+            Kav2NoticeItem item = Kav2NoticeItem();
             item.fromJson(i);
             if (item.platform == Platform.operatingSystem) {
               List channels = item.channel.split(",");
@@ -245,12 +245,12 @@ abstract final class KaringUtils {
         }
       }
     } catch (err, _) {
-      Log.i('KaringUtils getNotice exception ${err.toString()}');
+      Log.i('Kav2Utils getNotice exception ${err.toString()}');
     }
     return ReturnResult(error: ReturnResultError("not found"));
   }
 
-  static RawNoticeItem _toRawNoticeItem(KaringNoticeItem item) {
+  static RawNoticeItem _toRawNoticeItem(Kav2NoticeItem item) {
     RawNoticeItem ret = RawNoticeItem();
     ret.updateTime = item.updateTime;
     ret.expireTime = item.expireTime;

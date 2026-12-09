@@ -2,8 +2,8 @@
 
 import 'dart:convert';
 
-import 'package:karing/app/utils/convert_utils.dart';
-import 'package:karing/app/utils/emoji_utils.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
+import 'package:kav2/app/utils/emoji_utils.dart';
 import 'package:yaml/yaml.dart';
 
 //doc https://wiki.metacubex.one/config/proxies/

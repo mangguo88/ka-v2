@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/screens/scheme_handler.dart';
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/screens/scheme_handler.dart';
 
 class WebviewISPHelper {
   static Map<String, Function> getJavaScriptHandlers() {

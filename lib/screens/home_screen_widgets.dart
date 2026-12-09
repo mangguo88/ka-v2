@@ -7,34 +7,34 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/accessibility_utils.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/app/utils/clash_api.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/region_flag_utils.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
-import 'package:karing/app/utils/v2ray_txt_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/add_profile_by_link_or_content_screen.dart';
-import 'package:karing/screens/add_profile_by_scan_qrcode_screen.dart';
-import 'package:karing/screens/common_widget.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/group_helper.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/themes.dart';
-import 'package:karing/screens/widgets/card.dart';
-import 'package:karing/screens/widgets/constant.dart';
-import 'package:karing/screens/widgets/grid.dart';
-import 'package:karing/screens/widgets/sheet.dart';
-import 'package:karing/screens/widgets/tab.dart';
-import 'package:karing/screens/widgets/text.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/accessibility_utils.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/clash_api.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/region_flag_utils.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/utils/v2ray_txt_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/add_profile_by_link_or_content_screen.dart';
+import 'package:kav2/screens/add_profile_by_scan_qrcode_screen.dart';
+import 'package:kav2/screens/common_widget.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/group_helper.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/themes.dart';
+import 'package:kav2/screens/widgets/card.dart';
+import 'package:kav2/screens/widgets/constant.dart';
+import 'package:kav2/screens/widgets/grid.dart';
+import 'package:kav2/screens/widgets/sheet.dart';
+import 'package:kav2/screens/widgets/tab.dart';
+import 'package:kav2/screens/widgets/text.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:tuple/tuple.dart';
@@ -2642,13 +2642,18 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     // “所有”不可拖，拖到它上面插到最前面。_pill 自带右边 6px 间距，
     // Wrap 的 spacing 用 0、只用 runSpacing 6 隔开两行，不然横向
     // 间距会翻倍。
+    // karing-v2：“所有”胶囊显示全部节点数量（aa 2026-12-09：所有
+    // 这里能显示所有节点数量吗。跟“所有”视图一致：全部组
+    // 的节点数相加，不按 enable 过滤）。
+    final allCount =
+        widget.groups.fold<int>(0, (sum, g) => sum + g.servers.length);
     return Wrap(
       spacing: 0,
       runSpacing: 6,
       children: [
         _groupDropTarget(
           ThemeDefine.kAllGroupsId,
-          _pill("所有", ThemeDefine.kAllGroupsId, isAll: true),
+          _pill("所有 ($allCount)", ThemeDefine.kAllGroupsId, isAll: true),
         ),
         for (final groupid in _groupOrder)
           _groupDropTarget(

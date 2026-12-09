@@ -1,8 +1,8 @@
 import 'dart:ui';
 
 import 'package:flutter_single_instance/flutter_single_instance.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/platform_utils.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 
 class WindowBounds {

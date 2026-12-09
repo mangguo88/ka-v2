@@ -2,8 +2,8 @@
 
 import "dart:io";
 
-import "package:karing/app/utils/app_utils.dart";
-import "package:karing/app/utils/file_utils.dart";
+import "package:kav2/app/utils/app_utils.dart";
+import "package:kav2/app/utils/file_utils.dart";
 import "package:path/path.dart" as path;
 import "package:path_provider/path_provider.dart";
 import "package:vpn_service/vpn_service.dart";
@@ -222,9 +222,9 @@ class PathUtils {
 
   static String serviceExeName() {
     if (Platform.isLinux) {
-      return "karingService.so";
+      return "kav2Service.so";
     } else if (Platform.isWindows) {
-      return "karingService.exe";
+      return "kav2Service.exe";
     }
     return "";
   }

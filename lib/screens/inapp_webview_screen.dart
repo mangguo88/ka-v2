@@ -6,14 +6,14 @@ import 'package:tuple/tuple.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/url_launcher_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:vpn_service/vpn_service.dart';
 
@@ -185,9 +185,9 @@ class InAppWebViewScreen extends StatefulWidget {
   final bool setJSWindowObject;
   final bool refreshWhenLoaded;
   final String injectJs;
-  final bool appendKaringToUseragent;
+  final bool appendKav2ToUseragent;
   final String jsObjectName;
-  final String appendMoreKaringToUseragent;
+  final String appendMoreKav2ToUseragent;
   final Map<String, Function> javaScriptHandlers;
   final dynamic javaScriptHandlerArgument;
   final bool clearAllCookies;
@@ -211,8 +211,8 @@ class InAppWebViewScreen extends StatefulWidget {
     this.setJSWindowObject = false,
     this.refreshWhenLoaded = false,
     this.injectJs = "",
-    this.appendKaringToUseragent = false,
-    this.appendMoreKaringToUseragent = "",
+    this.appendKav2ToUseragent = false,
+    this.appendMoreKav2ToUseragent = "",
     this.jsObjectName = "karing",
     this.javaScriptHandlers = const {},
     this.javaScriptHandlerArgument,
@@ -258,9 +258,9 @@ class _InAppWebViewScreenState extends State<InAppWebViewScreen> {
       headers: widget.headers,
     );
     String useragent = InAppWebViewScreen._defaultUserAgentWithKaring;
-    if (widget.appendMoreKaringToUseragent.isNotEmpty) {
+    if (widget.appendMoreKav2ToUseragent.isNotEmpty) {
       useragent =
-          "${InAppWebViewScreen._defaultUserAgentWithKaring} ${widget.appendMoreKaringToUseragent}";
+          "${InAppWebViewScreen._defaultUserAgentWithKaring} ${widget.appendMoreKav2ToUseragent}";
     }
     _settings = InAppWebViewSettings(
       isInspectable: widget.enableDebug,
@@ -268,7 +268,7 @@ class _InAppWebViewScreenState extends State<InAppWebViewScreen> {
       allowsInlineMediaPlayback: true,
       //iframeAllow: "camera; microphone",
       iframeAllowFullscreen: false,
-      userAgent: widget.appendKaringToUseragent
+      userAgent: widget.appendKav2ToUseragent
           ? useragent
           : InAppWebViewScreen._defaultUserAgent,
       useShouldOverrideUrlLoading: true,
@@ -826,7 +826,7 @@ class _InAppWebViewScreenState extends State<InAppWebViewScreen> {
           self.onerror(event);
         }
     });
-    window.karing.callHandler('openUrl', 'karing://install-config?url=dHJvamFuOi8vNDFiZWM0OTItY2Q3OS00YjU3LTlhMTUtN2QyYmIwMGZjZmNhQDE2My4xMjMuMTkyLjU3OjQ0Mz9hbGxvd0luc2VjdXJlPTEjJUYwJTlGJTg3JUJBJUYwJTlGJTg3JUI4JTIwX1VTXyVFNyVCRSU4RSVFNSU5QiVCRHx0cm9qYW46Ly9hOGY1NGY0ZS0xZDlkLTQ0ZTQtOWVmNy01MGVlN2JhODk1NjFAamsuamtrLmtpc3NraXNzLnBybzoxODg3P2FsbG93SW5zZWN1cmU9MSMlRjAlOUYlODclQjAlRjAlOUYlODclQjclMjBfS1JfJUU5JTlGJUE5JUU1JTlCJUJE#testname').then(function(result) {
+    window.karing.callHandler('openUrl', 'kav2://install-config?url=dHJvamFuOi8vNDFiZWM0OTItY2Q3OS00YjU3LTlhMTUtN2QyYmIwMGZjZmNhQDE2My4xMjMuMTkyLjU3OjQ0Mz9hbGxvd0luc2VjdXJlPTEjJUYwJTlGJTg3JUJBJUYwJTlGJTg3JUI4JTIwX1VTXyVFNyVCRSU4RSVFNSU5QiVCRHx0cm9qYW46Ly9hOGY1NGY0ZS0xZDlkLTQ0ZTQtOWVmNy01MGVlN2JhODk1NjFAamsuamtrLmtpc3NraXNzLnBybzoxODg3P2FsbG93SW5zZWN1cmU9MSMlRjAlOUYlODclQjAlRjAlOUYlODclQjclMjBfS1JfJUU5JTlGJUE5JUU1JTlCJUJE#testname').then(function(result) {
         console.log(result);
         return result;
     }).catch(function() {
@@ -836,7 +836,7 @@ class _InAppWebViewScreenState extends State<InAppWebViewScreen> {
           self.onerror(event);
         }
     });
-     window.karing.callHandler('openUrl', 'karing://disconnect').then(function(result) {
+     window.karing.callHandler('openUrl', 'kav2://disconnect').then(function(result) {
         console.log(result);
         return result;
     }).catch(function() {

@@ -1,18 +1,18 @@
 //import 'package:device_info_plus/device_info_plus.dart';
 
 import 'package:flutter/cupertino.dart';
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/auto_update_manager.dart';
-import 'package:karing/app/modules/board_provider_notice_manager.dart';
-import 'package:karing/app/modules/notice_manager.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/main_channel_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/common_dialog.dart';
-import 'package:karing/screens/dialog_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/auto_update_manager.dart';
+import 'package:kav2/app/modules/board_provider_notice_manager.dart';
+import 'package:kav2/app/modules/notice_manager.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/main_channel_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/common_dialog.dart';
+import 'package:kav2/screens/dialog_utils.dart';
 
 class Biz {
   static final List<void Function()> onEventInitFinish = [];

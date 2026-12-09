@@ -1,4 +1,4 @@
-import 'package:karing/app/utils/network_utils.dart';
+import 'package:kav2/app/utils/network_utils.dart';
 
 class UriUtils {
   static Uri? parseUrlFixIPV6(String url) {

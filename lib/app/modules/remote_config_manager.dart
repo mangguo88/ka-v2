@@ -4,20 +4,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/modules/remote_config.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/private/app_url_utils_private.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/auto_update_utils.dart';
-import 'package:karing/app/utils/did.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/version_compare_utils.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/modules/remote_config.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/private/app_url_utils_private.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/auto_update_utils.dart';
+import 'package:kav2/app/utils/did.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/version_compare_utils.dart';
 import 'package:vpn_service/state.dart';
 
 class RemoteConfigManager {

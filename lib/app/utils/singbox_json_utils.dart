@@ -1,11 +1,11 @@
 import 'dart:convert';
 
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
-import 'package:karing/app/utils/singbox_json.dart';
-import 'package:karing/app/utils/stacktrace_utils.dart';
-import 'package:karing/app/utils/tag_gen.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/utils/singbox_json.dart';
+import 'package:kav2/app/utils/stacktrace_utils.dart';
+import 'package:kav2/app/utils/tag_gen.dart';
 
 class SingboxJsonUtils {
   static ReturnResult<bool> tryJsonConvert(

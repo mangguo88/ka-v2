@@ -3,12 +3,12 @@
 import 'dart:io';
 
 import 'package:intl/intl.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/auto_conf_utils.dart';
-import 'package:karing/app/utils/convert_utils.dart';
-import 'package:karing/app/utils/date_time_utils.dart';
-import 'package:karing/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/auto_conf_utils.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
+import 'package:kav2/app/utils/date_time_utils.dart';
+import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:tuple/tuple.dart';
 
 class ProxyConfig extends SingboxOutboundOptions {

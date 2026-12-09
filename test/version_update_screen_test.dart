@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/version_update_screen.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/version_update_screen.dart';
 
 void main() {
   testWidgets('Not Now returns to the previous page', (tester) async {

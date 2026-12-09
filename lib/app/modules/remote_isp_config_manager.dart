@@ -4,8 +4,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:karing/app/modules/remote_isp_config.dart';
-import 'package:karing/app/utils/path_utils.dart';
+import 'package:kav2/app/modules/remote_isp_config.dart';
+import 'package:kav2/app/utils/path_utils.dart';
 
 class RemoteISPConfigManager {
   static RemoteISPConfig _config = RemoteISPConfig();

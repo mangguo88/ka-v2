@@ -2,19 +2,19 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/board_provider_manager.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/inapp_webview_screen.dart'
+import 'package:kav2/app/modules/board_provider_manager.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/url_launcher_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/inapp_webview_screen.dart'
     show InAppWebViewScreen;
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/theme_define.dart';
-import 'package:karing/screens/webview_isp_helper.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/theme_define.dart';
+import 'package:kav2/screens/webview_isp_helper.dart';
 
 class LoginStepProviderScreen extends StatefulWidget {
   static RouteSettings routeSettings() {

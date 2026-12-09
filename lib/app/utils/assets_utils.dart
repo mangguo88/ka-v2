@@ -15,10 +15,6 @@ abstract class AssetsUtils {
         : 'assets/txts/user_agreement_en.txt';
   }
 
-  static String privacyPolicyPath() {
-    return 'assets/txts/privacy_policy_en.txt';
-  }
-
   static Future<String> loadUserAgreement(bool isChinese) async {
     final path = userAgreementPath(isChinese: isChinese);
     try {

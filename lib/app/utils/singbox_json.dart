@@ -2,16 +2,16 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/convert_utils.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
 
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/group_item_options.dart';
-import 'package:karing/screens/group_screen.dart';
-import 'package:karing/screens/list_add_screen.dart';
-import 'package:karing/screens/map_string_and_list_add_screen.dart';
-import 'package:karing/screens/map_string_and_string_add_screen.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/group_screen.dart';
+import 'package:kav2/screens/list_add_screen.dart';
+import 'package:kav2/screens/map_string_and_list_add_screen.dart';
+import 'package:kav2/screens/map_string_and_string_add_screen.dart';
 import 'package:tuple/tuple.dart';
 
 enum SingboxOutboundType {

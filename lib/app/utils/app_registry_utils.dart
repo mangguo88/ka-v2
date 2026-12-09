@@ -2,7 +2,7 @@
 
 import 'dart:io';
 
-import 'package:karing/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
 import 'package:win32_registry/win32_registry.dart';
 
 abstract final class AppRegistryUtils {

@@ -4,13 +4,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:karing/app/utils/accessibility_utils.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/sentry_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/widgets/dropdown.dart';
+import 'package:kav2/app/utils/accessibility_utils.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/sentry_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/widgets/dropdown.dart';
 import 'package:tuple/tuple.dart';
 import 'package:vpn_service/vpn_service.dart';
 

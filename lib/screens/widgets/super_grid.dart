@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:defer_pointer/defer_pointer.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/screens/widgets/constant.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/screens/widgets/constant.dart';
 import 'num.dart';
 import 'function.dart';
 import 'activate_box.dart';

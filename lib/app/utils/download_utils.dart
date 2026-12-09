@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:karing/app/local_services/vpn_service.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/http_utils.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
+import 'package:kav2/app/utils/log.dart';
 
 abstract final class DownloadUtils {
   static Future<ReturnResult<HttpHeaders>> download(

@@ -1,7 +1,7 @@
 import 'dart:io';
 
-import 'package:karing/app/utils/convert_utils.dart';
-import 'package:karing/app/utils/install_referrer_utils.dart';
+import 'package:kav2/app/utils/convert_utils.dart';
+import 'package:kav2/app/utils/install_referrer_utils.dart';
 
 class RemoteConfigChannel {
   String platform = "";
@@ -99,12 +99,14 @@ class RemoteConfig {
   static const String kDefaultRulesets =
       "https://github.com/KaringX/karing-ruleset";
   static const String kDefaultDownload = "https://$kDefaultHost/download/";
-  static const String kDefaultTelegram = "https://t.me/KaringApp";
+  // karing-v2：Telegram 群链接取消（aa 2026-12-09：不要了）。
+  // 原来是上游 Karing 的群 https://t.me/KaringApp，现在默认值改空；
+  // 界面上已没有任何地方用 remoteConfig.telegram（第 20 点已删
+  // “联系我们”），字段和序列化留着无害，兼容旧配置。
+  static const String kDefaultTelegram = "";
   static const String kDefaultFollow = "https://github.com/KaringX/karing";
   static const String kDefaultHtmlTools = "https://tools.karing.app/";
   static const String kDefaultConnect = "https://clashmi.app/go";
-  static const String kDefaultPrivacyPolicy =
-      "https://dot.$kDefaultHost/privacy_policy.txt";
   static const String kDefaultDnsLeakDetection = "https://browserleaks.com/dns";
   static const String kDefaultProxyLeakDetection =
       "https://browserleaks.com/ip";
@@ -146,7 +148,6 @@ class RemoteConfig {
   String download = kDefaultDownload;
   String telegram = kDefaultTelegram;
   String follow = kDefaultFollow;
-  String privacyPolicy = kDefaultPrivacyPolicy;
   String dnsLeakDetection = kDefaultDnsLeakDetection;
   String proxyLeakDetection = kDefaultProxyLeakDetection;
   String geosite = kDefaultGeoSite;
@@ -200,9 +201,6 @@ class RemoteConfig {
     }
     if (follow != kDefaultFollow) {
       ret["follow"] = follow;
-    }
-    if (privacyPolicy != kDefaultPrivacyPolicy) {
-      ret["privacy_policy"] = privacyPolicy;
     }
     if (dnsLeakDetection != kDefaultDnsLeakDetection) {
       ret["dns_leak_detection"] = dnsLeakDetection;
@@ -287,7 +285,6 @@ class RemoteConfig {
     download = map["download"] ?? kDefaultDownload;
     telegram = map["telegram"] ?? kDefaultTelegram;
     follow = map["follow"] ?? kDefaultFollow;
-    privacyPolicy = map["privacy_policy"] ?? kDefaultPrivacyPolicy;
     dnsLeakDetection = map["dns_leak_detection"] ?? kDefaultDnsLeakDetection;
     proxyLeakDetection =
         map["proxy_leak_detection"] ?? kDefaultProxyLeakDetection;

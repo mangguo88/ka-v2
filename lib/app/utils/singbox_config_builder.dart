@@ -2,21 +2,21 @@
 
 import 'dart:io';
 
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/remote_isp_config_manager.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/deep_copy_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/network_utils.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_outbound.dart'
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/remote_isp_config_manager.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/deep_copy_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/network_utils.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/singbox_outbound.dart'
     hide SingboxOutboundOptions;
-import 'package:karing/i18n/strings.g.dart';
+import 'package:kav2/i18n/strings.g.dart';
 import 'package:tuple/tuple.dart';
 
 enum SingboxExportType {

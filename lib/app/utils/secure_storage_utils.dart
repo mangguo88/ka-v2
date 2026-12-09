@@ -1,8 +1,8 @@
 // ignore_for_file: unused_catch_stack, empty_catches
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/secure_storage.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/secure_storage.dart';
 
 class SecureStorageUtils {
   static FlutterSecureStorage? _storage;

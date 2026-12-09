@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:collection/collection.dart';
 
-import 'package:karing/app/modules/remote_config.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/utils/install_referrer_utils.dart';
+import 'package:kav2/app/modules/remote_config.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/utils/install_referrer_utils.dart';
 
 abstract class AppleUtils {
   static String getTestFlightUrl() {

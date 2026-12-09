@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
-import 'package:karing/app/runtime/return_result.dart';
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/runtime/return_result.dart';
+import 'package:kav2/app/utils/log.dart';
 import 'package:zxing2/qrcode.dart';
 
 class QrcodeUtils {

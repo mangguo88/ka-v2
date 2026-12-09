@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'dart:math' as math;
 
-import 'package:karing/screens/widgets/num.dart';
+import 'package:kav2/screens/widgets/num.dart';
 
 typedef WrapBuilder = Widget Function(Widget child);
 

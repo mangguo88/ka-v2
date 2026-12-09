@@ -5,30 +5,30 @@ import 'dart:io';
 import 'package:build_info/build_info.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:karing/app/modules/auto_update_manager.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/remote_config_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/app_utils.dart';
-import 'package:karing/app/utils/file_utils.dart';
-import 'package:karing/app/utils/install_referrer_utils.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/path_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/proxy_conf_utils.dart';
-import 'package:karing/app/utils/singbox_json_utils.dart';
-import 'package:karing/app/utils/url_launcher_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/brand_icon.dart';
-import 'package:karing/screens/dialog_utils.dart';
-import 'package:karing/screens/file_content_viewer_screen.dart';
-import 'package:karing/screens/group_item_creator.dart';
-import 'package:karing/screens/group_item_options.dart';
-import 'package:karing/screens/group_screen.dart';
-import 'package:karing/screens/hash_string_screen.dart';
-import 'package:karing/screens/theme_config.dart';
-import 'package:karing/screens/webview_helper.dart';
-import 'package:karing/screens/widgets/framework.dart';
+import 'package:kav2/app/modules/auto_update_manager.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/app_utils.dart';
+import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/install_referrer_utils.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/path_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/singbox_json_utils.dart';
+import 'package:kav2/app/utils/url_launcher_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/brand_icon.dart';
+import 'package:kav2/screens/dialog_utils.dart';
+import 'package:kav2/screens/file_content_viewer_screen.dart';
+import 'package:kav2/screens/group_item_creator.dart';
+import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/group_screen.dart';
+import 'package:kav2/screens/hash_string_screen.dart';
+import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/webview_helper.dart';
+import 'package:kav2/screens/widgets/framework.dart';
 import 'package:path/path.dart' as path;
 import 'package:tuple/tuple.dart';
 
@@ -263,13 +263,29 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
           pushOptions: GroupItemPushOptions(
             name: tcontext.meta.privacyPolicy,
             onPush: () async {
-              var remoteConfig = RemoteConfigManager.getConfig();
-              await WebviewHelper.loadUrl(
+              // karing-v2：隐私政策改成本地 HTML（aa 2026-12-09），不再读
+              // 上游远程 URL。
+              await WebviewHelper.loadLocalHtml(
                 context,
-                remoteConfig.privacyPolicy,
+                "assets/txts/privacy_policy.html",
                 "privacyPolicy",
                 title: tcontext.meta.privacyPolicy,
-                useInappWebViewForPC: true,
+              );
+            },
+          ),
+        ),
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            // karing-v2：法律声明与隐私政策拆成两项（aa 2026-12-09）。
+            // 名称中文直写，未走 i18n：28 个语言文件都要加 key 再重生成
+            // 改动太大，且声明页本身已是中文。
+            name: "法律声明",
+            onPush: () async {
+              await WebviewHelper.loadLocalHtml(
+                context,
+                "assets/txts/legal_statement.html",
+                "legalStatement",
+                title: "法律声明",
               );
             },
           ),

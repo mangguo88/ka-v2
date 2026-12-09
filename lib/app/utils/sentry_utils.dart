@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
-import 'package:karing/app/utils/analytics_utils.dart';
-import 'package:karing/app/utils/did.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/stacktrace_utils.dart';
-import 'package:karing/app/utils/zip_utils.dart';
+import 'package:kav2/app/utils/analytics_utils.dart';
+import 'package:kav2/app/utils/did.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/stacktrace_utils.dart';
+import 'package:kav2/app/utils/zip_utils.dart';
 import 'package:path/path.dart' as path;
 import 'package:sentry_flutter/sentry_flutter.dart';
 

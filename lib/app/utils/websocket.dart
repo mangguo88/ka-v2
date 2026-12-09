@@ -4,7 +4,7 @@ import 'dart:async';
 
 import 'dart:io';
 
-import 'package:karing/app/utils/log.dart';
+import 'package:kav2/app/utils/log.dart';
 import 'package:web_socket_channel/io.dart';
 
 class Websocket {

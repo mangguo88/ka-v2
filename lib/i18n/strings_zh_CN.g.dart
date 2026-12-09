@@ -766,7 +766,7 @@ class Translations$meta$zh_CN implements Translations$meta$en {
 	@override String get qrcodeScanResultFailed => '解析图片失败,请确保截图为有效的二维码';
 	@override String get qrcodeScanResultEmpty => '扫描结果为空';
 	@override String get screenshot => '截图';
-	@override String get backupAndSync => '备份与同步';
+	@override String get backupAndSync => '备份与还原节点';
 	@override String get autoBackup => '自动备份';
 	@override String get noProfileGotAutoBackup => '如果[${_root.meta.myProfiles}]等数据丢失,可以从[${_root.meta.backupAndSync}-${_root.meta.autoBackup}]或其他备份源(比如iCloud或Webdav等)恢复数据';
 	@override String get autoBackupAddProfile => '添加配置后';
@@ -838,7 +838,7 @@ class Translations$meta$zh_CN implements Translations$meta$en {
 	@override String get rulesetGeoIp => 'GeoIP';
 	@override String get rulesetAcl => 'ACL';
 	@override String get getProfile => '获取配置';
-	@override String get addProfile => '添加配置';
+	@override String get addProfile => '添加节点信息';
 	@override String get myProfiles => '我的配置';
 	@override String get profileEdit => '编辑配置';
 	@override String get profileEditUrlExist => 'URL已存在,请使用其他URL';
@@ -1418,7 +1418,7 @@ extension on TranslationsZhCn {
 			'meta.qrcodeScanResultFailed' => '解析图片失败,请确保截图为有效的二维码',
 			'meta.qrcodeScanResultEmpty' => '扫描结果为空',
 			'meta.screenshot' => '截图',
-			'meta.backupAndSync' => '备份与同步',
+			'meta.backupAndSync' => '备份与还原节点',
 			'meta.autoBackup' => '自动备份',
 			'meta.noProfileGotAutoBackup' => '如果[${_root.meta.myProfiles}]等数据丢失,可以从[${_root.meta.backupAndSync}-${_root.meta.autoBackup}]或其他备份源(比如iCloud或Webdav等)恢复数据',
 			'meta.autoBackupAddProfile' => '添加配置后',
@@ -1490,7 +1490,7 @@ extension on TranslationsZhCn {
 			'meta.rulesetGeoIp' => 'GeoIP',
 			'meta.rulesetAcl' => 'ACL',
 			'meta.getProfile' => '获取配置',
-			'meta.addProfile' => '添加配置',
+			'meta.addProfile' => '添加节点信息',
 			'meta.myProfiles' => '我的配置',
 			'meta.profileEdit' => '编辑配置',
 			'meta.profileEditUrlExist' => 'URL已存在,请使用其他URL',

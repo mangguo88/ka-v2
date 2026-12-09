@@ -8,25 +8,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inapp_notifications/flutter_inapp_notifications.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:karing/app/modules/biz.dart';
-import 'package:karing/app/modules/server_manager.dart';
-import 'package:karing/app/modules/setting_manager.dart';
-import 'package:karing/app/utils/app_args.dart';
-import 'package:karing/app/utils/app_lifecycle_state_notify.dart';
-import 'package:karing/app/utils/log.dart';
-import 'package:karing/app/utils/move_to_background_utils.dart';
-import 'package:karing/app/utils/platform_utils.dart';
-import 'package:karing/app/utils/sentry_utils.dart';
-import 'package:karing/app/utils/system_scheme_utils.dart';
-import 'package:karing/i18n/strings.g.dart';
-import 'package:karing/screens/home_screen.dart';
-import 'package:karing/screens/launch_failed_screen.dart';
-import 'package:karing/screens/scheme_handler.dart';
-import 'package:karing/screens/theme_data_dark.dart';
-import 'package:karing/screens/themes.dart';
-import 'package:karing/screens/widgets/routes.dart';
-import 'package:karing/tray.dart';
-import 'package:karing/windows_bounds.dart';
+import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
+import 'package:kav2/app/utils/app_args.dart';
+import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/move_to_background_utils.dart';
+import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/sentry_utils.dart';
+import 'package:kav2/app/utils/system_scheme_utils.dart';
+import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/home_screen.dart';
+import 'package:kav2/screens/launch_failed_screen.dart';
+import 'package:kav2/screens/scheme_handler.dart';
+import 'package:kav2/screens/theme_data_dark.dart';
+import 'package:kav2/screens/themes.dart';
+import 'package:kav2/screens/widgets/routes.dart';
+import 'package:kav2/tray.dart';
+import 'package:kav2/windows_bounds.dart';
 import 'package:provider/provider.dart';
 import 'package:vpn_service/vpn_service.dart';
 import 'package:window_manager/window_manager.dart';
@@ -142,7 +142,7 @@ class MyAppState extends State<MyApp>
   Widget build(BuildContext context) {
     String schemeArg = widget.args.firstWhere((element) {
       return element.trim().startsWith(
-            SystemSchemeUtils.getKaringSchemeWith(),
+            SystemSchemeUtils.getKav2SchemeWith(),
           ) ||
           element.trim().startsWith(SystemSchemeUtils.getClashSchemeWith()) ||
           element.trim().startsWith(SystemSchemeUtils.getSingboxSchemeWith());
@@ -194,7 +194,7 @@ class MyAppState extends State<MyApp>
                         WidgetsBinding.instance.addPostFrameCallback((_) async {
                           final navigator = Navigator.maybeOf(context);
                           if (name.startsWith(
-                                SystemSchemeUtils.getKaringSchemeWith(),
+                                SystemSchemeUtils.getKav2SchemeWith(),
                               ) &&
                               context.mounted) {
                             await SchemeHandler.handle(context, name);
