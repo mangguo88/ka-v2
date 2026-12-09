@@ -1987,21 +1987,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 直接 return，之前双击只换了当前节点、代理没开、图标也不转；
       // 未连接时改调 start()（内部先 setServer 再启动服务，起来后
       // 离子圈转、系统代理按设置自动开）。
-      // karing-v2：双击用节点时同步打开系统代理（aa 2026-12-09 07:31：
-      // 开机后代理开关不同步开，只有双击节点使用节点时才同步打开。
-      // 所以这里只在双击这条路开代理，不放通用 start() 里、开机自启
-      // 不开）。启动/重载成功（err==null）才开，失败不开。
+      // karing-v2：双击只启动服务、不碰电脑系统代理（aa 2026-12-09：
+      // 双击开代理是绕过大陆模式上网，不是把电脑代理开关也开启——
+      // 电脑代理一开就变成全局上网了。系统代理只由“连接后自动设置
+      // 系统代理”开关（start()/restart() 里按开关决定）或顶栏代理
+      // 开关手动控制，双击不绕过开关直接开）。
       if (_state == FlutterVpnServiceState.connected) {
-        final err = await setServerAndReload("ServerTableCard");
-        if (err == null) {
-          await VPNService.setSystemProxy(true);
-        }
+        await setServerAndReload("ServerTableCard");
       } else if (_state == FlutterVpnServiceState.disconnected ||
           _state == FlutterVpnServiceState.invalid) {
-        final err = await start("ServerTableCard");
-        if (err == null) {
-          await VPNService.setSystemProxy(true);
-        }
+        await start("ServerTableCard");
       } else {
         // 连接/断开进行中：节点已换，先提示用户稍候，不静默丢单。
         await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
@@ -2011,10 +2006,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // karing-v2：双击已是当前的节点、未连接时同样启动代理。
       if (_state == FlutterVpnServiceState.disconnected ||
           _state == FlutterVpnServiceState.invalid) {
-        final err = await start("ServerTableCard");
-        if (err == null) {
-          await VPNService.setSystemProxy(true);
-        }
+        await start("ServerTableCard");
       } else if (_state != FlutterVpnServiceState.connected) {
         await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
       }
@@ -2280,6 +2272,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   void onOutboundModeChanged(Mode mode) async {
     await setServerAndReload("outbound_mode");
+    // karing-v2：代理模式联动电脑系统代理（aa 2026-12-09：只有设置
+    // 全局代理才打开电脑代理开关，设置别的模式（绕过大陆/规则/
+    // 直连）这个开关自动关闭、电脑代理开关也关闭）。放重载后面，
+    // 避免 restart() 里按 autoSetSystemProxy 设的代理盖掉这里的
+    // 决定。只在服务已连接时改——服务没跑时开系统代理会指向没监听
+    // 的本地端口、直接断网。
+    final state = await VPNService.getState();
+    if (state == FlutterVpnServiceState.connected) {
+      await VPNService.setSystemProxy(mode == Mode.global);
+    }
   }
 
   void onTunChanged(bool value) async {
@@ -2688,18 +2690,24 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           onChanged: _onSystemProxyToggle,
           pollOnWindows: true,
           onLabelTap: onSystemProxyPressed,
+          // karing-v2：竖排时标签在上、开关在下（aa 2026-12-09）。
+          vertical: vertical,
         ),
         gap(4),
         _TopBarSwitch(
           label: "TUN",
           getValue: VPNService.getTunMode,
           onChanged: _onTunToggle,
+          // karing-v2：竖排时标签在上、开关在下（aa 2026-12-09）。
+          vertical: vertical,
         ),
         gap(4),
         // karing-v2：列表/九宫格两个图表按钮为一组、共一个背景框
         // （aa 2026-12-08）。两按钮在框里紧挨着，原来中间 2px
         // 的空去掉了；框与测速组之间留 2px。
+        // karing-v2：竖排时两个图标上下叠、不并排（aa 2026-12-09）。
         _topIconBox(
+          vertical: vertical,
           children: [
             _topIconButton(
               icon: Icons.view_list,
@@ -2718,7 +2726,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         gap(2),
         // karing-v2：两个测速图标为一组、共一个背景框（aa 2026-12-08）。
         // 测全部延迟 + 测当前分组延迟在框里紧挨着。
+        // karing-v2：竖排时两个图标上下叠、不并排（aa 2026-12-09）。
         _topIconBox(
+          vertical: vertical,
           children: [
             _topIconButton(
               icon: Icons.bolt,
@@ -2893,8 +2903,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 控件太多时可上下拖动滚动；分组胶囊不在这里，留在主区顶部。
   Widget _buildLeftToolbar(bool hasSettingBadge) {
     final connected = _state == FlutterVpnServiceState.connected;
+    // karing-v2：左侧栏 KA-V2 字缩小（aa 2026-12-09：原来 22 号字
+    // 在 76px 栏里放不下、折成“KA-”/“V2”两行；改 14 号、一行显示、
+    // 居中）。品牌图标已在上面，字只是辅助。
     final titleStyle = TextStyle(
-      fontSize: ThemeDefine.scaledFontSize(22),
+      fontSize: ThemeDefine.scaledFontSize(14),
       fontWeight: ThemeDefine.kFontWeightBody,
       color: ThemeDefine.bodyTextColor(context),
     );
@@ -2909,7 +2922,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         children: [
           _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
           const SizedBox(height: 4),
-          Text("KA-V2", style: titleStyle),
+          Text("KA-V2", style: titleStyle, textAlign: TextAlign.center),
           const SizedBox(height: 10),
           Expanded(
             child: SingleChildScrollView(
@@ -3048,17 +3061,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 框不能太大）。盒子贴着图标走：底色 webPanel、边框 webBorder、
   /// 圆角 6，不加内边距；单个 24px 图标的盒子就是 26px（含边框），
   /// 两个图标一组的盒子就是 50px 宽。组内图标紧挨着、不留空。
-  Widget _topIconBox({required List<Widget> children}) {
+  /// 竖排时（aa 2026-12-09：左侧栏里列表/九宫格、两个测速图标
+  /// 不要并排、全部竖着叠），盒子改成 Column、图标上下叠。
+  Widget _topIconBox({required List<Widget> children, bool vertical = false}) {
     return Container(
       decoration: BoxDecoration(
         color: ThemeDefine.webPanel(context),
         border: Border.all(color: ThemeDefine.webBorder(context)),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: children,
-      ),
+      child: vertical
+          ? Column(mainAxisSize: MainAxisSize.min, children: children)
+          : Row(mainAxisSize: MainAxisSize.min, children: children),
     );
   }
 
@@ -3179,10 +3193,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ),
             ],
           ),
-          // 右组：当前节点/延迟 + 闪电（首页显示开关都关时整组不显示）。
+          // 右组：当前节点/延迟 + 流量 + 闪电（首页显示开关都关时整组不显示）。
+          // karing-v2：右组改 Wrap（aa 2026-12-09：版面缩小时流量
+          // 要作为第三行显示、不是隐藏起来——原来是 Row，右组一宽、
+          // 流量就被挤出可视区；改 Wrap 后流量那一段（分隔线+文字）
+          // 是一个整体子项，窄了就整段换到下一行，不会被截掉）。
           if (ui.showCurrentServer || ui.showLatency)
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
           // karing-v2：两栏之间的分隔线（aa 2026-12-08）：1px 竖线、
           // 高 20px、边框色，放在右组最前面，线后留 12px 再接节点文字。
@@ -3237,6 +3255,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  // karing-v2：延迟与流量之间也加一条分隔线（aa 2026-12-09：
+                  // 跟两栏之间的那条一样，1px 竖线、高 20px、边框色，
+                  // 线后留 12px 再接流量文字）。分隔线放在流量这段里，
+                  // 跟着流量一起换行，不会单独飘到一行。
+                  Container(
+                    width: 1,
+                    height: 20,
+                    color: ThemeDefine.webBorder(context),
+                  ),
+                  const SizedBox(width: 12),
                   Text(
                     traffic,
                     style: TextStyle(
@@ -3759,6 +3787,7 @@ class _TopBarSwitch extends StatefulWidget {
     required this.onChanged,
     this.pollOnWindows = false,
     this.onLabelTap,
+    this.vertical = false,
   });
 
   final String label;
@@ -3766,6 +3795,9 @@ class _TopBarSwitch extends StatefulWidget {
   final Future<void> Function(bool value) onChanged;
   final bool pollOnWindows;
   final void Function()? onLabelTap;
+  // karing-v2：竖排（aa 2026-12-09：左侧栏里标签和开关各占一行、
+  // 不并排）。默认 false（置顶栏横排不变）。
+  final bool vertical;
 
   @override
   State<_TopBarSwitch> createState() => _TopBarSwitchState();
@@ -3806,31 +3838,45 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
 
   @override
   Widget build(BuildContext context) {
+    final labelWidget = InkWell(
+      onTap: widget.onLabelTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Text(widget.label, style: const TextStyle(fontSize: 13)),
+    );
+    // karing-v2：开关改成手绘迷你开关（原来 Switch.adaptive +
+    // Transform.scale(0.7) 是错的：M3 原生开关布局约 60×48、轨道
+    // 51×31，0.7 缩放后视觉仍约 42×34，塞在 26×20 的盒子里向左右
+    // 各溢出约 8px——Transform 只缩放绘制、不裁剪，溢出的开关就盖
+    // 住了左边的“代理/TUN”文字和右边的控件，这就是重叠的根因；之前
+    // 注释写的“默认 36×20、缩放后 25×14”是错的）。
+    // 迷你开关轨道 26×13，高度和 13px 标签字同高；点按区 30×20，
+    // 视觉本身不溢出；开是主题绿、关是灰。
+    final switchWidget = _MiniSwitch(
+      value: _value,
+      enabled: _loaded,
+      onChanged: (value) async {
+        await widget.onChanged(value);
+        await _refresh();
+      },
+    );
+    // karing-v2：竖排时标签在上、开关在下，各占一行、居中
+    // （aa 2026-12-09：左侧栏里代理/TUN 标签和开关不要并排）。
+    if (widget.vertical) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          labelWidget,
+          const SizedBox(height: 2),
+          switchWidget,
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        InkWell(
-          onTap: widget.onLabelTap,
-          borderRadius: BorderRadius.circular(4),
-          child: Text(widget.label, style: const TextStyle(fontSize: 13)),
-        ),
+        labelWidget,
         const SizedBox(width: 4),
-        // karing-v2：开关改成手绘迷你开关（原来 Switch.adaptive +
-        // Transform.scale(0.7) 是错的：M3 原生开关布局约 60×48、轨道
-        // 51×31，0.7 缩放后视觉仍约 42×34，塞在 26×20 的盒子里向左右
-        // 各溢出约 8px——Transform 只缩放绘制、不裁剪，溢出的开关就盖
-        // 住了左边的“代理/TUN”文字和右边的控件，这就是重叠的根因；之前
-        // 注释写的“默认 36×20、缩放后 25×14”是错的）。
-        // 迷你开关轨道 26×13，高度和 13px 标签字同高；点按区 30×20，
-        // 视觉本身不溢出；开是主题绿、关是灰。
-        _MiniSwitch(
-          value: _value,
-          enabled: _loaded,
-          onChanged: (value) async {
-            await widget.onChanged(value);
-            await _refresh();
-          },
-        ),
+        switchWidget,
       ],
     );
   }
