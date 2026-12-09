@@ -1969,6 +1969,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// karing-v2：节点表格双击行设为当前节点。
   /// 复用 onTapServerSelect 拿到结果后的同一段逻辑，不新增选节点逻辑。
   Future<void> _onTableSelectServer(ProxyConfig server) async {
+    // karing-v2：用户双击节点就是真的要连接（aa 2026-12-09：只有双击
+    // 节点才连接）。测延迟中途双击，清掉 test-only 标记，测完不再
+    // 断开服务。
+    Biz.isTestOnlyServiceStart = false;
     if (!_currentServer.isSame(server) || ServerManager.getDirty()) {
       _currentServer = server;
       // karing-v2：换了当前节点后表格跟随新节点所在分组。
@@ -2663,7 +2667,43 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 当前激活的那个用主题色高亮；点哪个切哪个。
       final accent = ThemeDefine.accentColor(context);
       final inactiveColor = ThemeDefine.bodyTextColor(context);
+      // karing-v2：模式地球图标状态（aa 2026-12-09：统一用网格地球
+      // 图标；代理未启用蓝色、启用绿色并转动）。只为测延迟启动的
+      // 服务不算已连接（aa 2026-12-09：只有双击节点才连接，测延迟
+      // 时地球不转、不变绿）。
+      final proxyRunning =
+          _state == FlutterVpnServiceState.connected &&
+          !Biz.isTestOnlyServiceStart &&
+          _currentServer.tag.isNotEmpty;
+      final globeColor = proxyRunning
+          ? ThemeDefine.accentColor(context)
+          : Colors.blue;
+      final modeLabel = switch (mode) {
+        Mode.global => "全局代理",
+        Mode.bypass => "绕过大陆",
+        Mode.rule => "规则",
+        Mode.direct => "直连",
+      };
       return [
+        // karing-v2：工具栏位置切换（aa 2026-12-09：默认左侧栏；点这
+        // 个图标在置顶栏/左侧栏之间切换，放在重启图标前面。图标按当
+        // 前位置显示要去的那边：左侧栏时显示横向分栏（切到置顶栏），
+        // 置顶栏时显示纵向分栏（切到左侧栏）；点完立即生效，不用重启）。
+        _topIconBox(
+          children: [
+            _topIconButton(
+              icon: vertical ? Icons.horizontal_split : Icons.vertical_split,
+              tooltip: vertical ? "切换到置顶栏" : "切换到左侧栏",
+              onPressed: () {
+                SettingManager.getConfig().ui.toolbarPosition =
+                    vertical ? "top" : "left";
+                SettingManager.setDirty(true);
+                setState(() {});
+              },
+            ),
+          ],
+        ),
+        gap(2),
         // karing-v2：代理开关前加“重启服务器”图标（aa 2026-12-08：
         // v2rayN 同款重启服务器功能，不换节点、只把代理核心停掉再用
         // 当前配置重新拉起来；服务未运行时点它会提示“服务未在运行”）。
@@ -2757,7 +2797,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // 老远；改成 PopupMenuButton，按钮是“文字+箭头”的紧凑 Row，
         // 宽跟着当前选项走，箭头永远贴着文字。
         PopupMenuButton<Mode>(
-          tooltip: "代理模式",
+          tooltip: "代理模式：$modeLabel",
           initialValue: mode,
           onSelected: (value) => _setOutboundMode(value),
           itemBuilder: (context) => const [
@@ -2769,20 +2809,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           // karing-v2：竖排时图标在上、全部字竖着排、箭头在下
           // （aa 2026-12-09：选方案二、图标+全部字体显示；横排时
           // 还是“文字+箭头”横着显示，不动）。
+          // karing-v2：图标统一用网格地球图标（aa 2026-12-09：不分
+          // 模式都用同一个地球图标；代理未启用蓝色、启用绿色并转动）。
           child: vertical
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      switch (mode) {
-                        Mode.global => Icons.public,
-                        Mode.bypass => Icons.shield_outlined,
-                        Mode.rule => Icons.list,
-                        Mode.direct => Icons.arrow_forward,
-                      },
-                      size: 18,
-                      color: ThemeDefine.bodyTextColor(context),
-                    ),
+                    _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
                     const SizedBox(height: 2),
                     Text(
                       switch (mode) {
@@ -2810,13 +2843,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // karing-v2：置顶栏也一样改（aa 2026-12-09：置顶栏功
+                    // 能图标向左侧栏一样设计；模式下拉前面也加网格地球
+                    // 图标，同样蓝色/绿色+转动）。
+                    _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
+                    const SizedBox(width: 4),
                     Text(
-                      switch (mode) {
-                        Mode.global => "全局代理",
-                        Mode.bypass => "绕过大陆",
-                        Mode.rule => "规则",
-                        Mode.direct => "直连",
-                      },
+                      modeLabel,
                       style: TextStyle(
                         fontSize: ThemeDefine.scaledFontSize(14),
                         fontWeight: ThemeDefine.kFontWeightBody,
@@ -2945,9 +2978,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 品牌放顶、中间控件竖着叠（共用 _middleControlWidgets 的竖向版），
   /// 控件太多时可上下拖动滚动；分组胶囊不在这里，留在主区顶部。
   Widget _buildLeftToolbar(bool hasSettingBadge) {
-    final connected = _state == FlutterVpnServiceState.connected;
+    // karing-v2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
+    // 只有双击节点才连接，测延迟时图标不转、状态不显示已连接）。
+    final connected =
+        _state == FlutterVpnServiceState.connected &&
+        !Biz.isTestOnlyServiceStart;
     // karing-v2：左侧栏 KA-V2 字缩小（aa 2026-12-09：原来 22 号字
-    // 在 76px 栏里放不下、折成“KA-”/“V2”两行；改 14 号、一行显示、
+    // 在 64px 栏里放不下、折成“KA-”/“V2”两行；改 14 号、一行显示、
     // 居中）。品牌图标已在上面，字只是辅助。
     final titleStyle = TextStyle(
       fontSize: ThemeDefine.scaledFontSize(14),
@@ -2955,7 +2992,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       color: ThemeDefine.bodyTextColor(context),
     );
     return Container(
-      width: 76,
+      width: 64,
       padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
@@ -2983,7 +3020,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   Widget _buildTopBar(bool hasSettingBadge) {
-    final connected = _state == FlutterVpnServiceState.connected;
+    // karing-v2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
+    // 只有双击节点才连接，测延迟时图标不转、状态不显示已连接）。
+    final connected =
+        _state == FlutterVpnServiceState.connected &&
+        !Biz.isTestOnlyServiceStart;
     // karing-v2：顶栏中间控件（视图切换起，到深色切换止）。右侧栏开关和
     // 设置齿轮固定在顶栏最右、不参与横向滚动——之前它们排在可滚动 Row
     // 的末尾，窗口一窄就被挤出可视区，用户以为被删了。
@@ -3126,19 +3167,28 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 启动代理——所以保留，只按网页版收紧成 28px 紧凑按钮（有意的偏差）。
   Widget _buildStatusBar() {
     final tcontext = Translations.of(context);
+    // karing-v2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
+    // 只有双击节点才连接，测延迟时状态栏不显示已连接/连接中）。
     final working =
         _working ||
-        _state == FlutterVpnServiceState.connecting ||
-        _state == FlutterVpnServiceState.disconnecting ||
-        _state == FlutterVpnServiceState.reasserting;
+        (!Biz.isTestOnlyServiceStart &&
+            (_state == FlutterVpnServiceState.connecting ||
+                _state == FlutterVpnServiceState.disconnecting ||
+                _state == FlutterVpnServiceState.reasserting));
     String stateTooltip = "";
     if (working) {
       stateTooltip = tcontext.meta.connecting;
-    } else if (_state == FlutterVpnServiceState.connected) {
+    } else if (_state == FlutterVpnServiceState.connected &&
+        !Biz.isTestOnlyServiceStart) {
       stateTooltip = tcontext.meta.connected;
     } else {
       stateTooltip = tcontext.meta.disconnected;
     }
+    // karing-v2：盾牌图标/颜色也按同一口径（aa 2026-12-09：只为测
+    // 延迟启动的服务不算已连接，盾牌也要显示红色断开态、不要绿盾）。
+    final connected =
+        _state == FlutterVpnServiceState.connected &&
+        !Biz.isTestOnlyServiceStart;
     final ui = SettingManager.getConfig().ui;
     final proxy = SettingManager.getConfig().proxy;
     final (latencyText, latencyColor) =
@@ -3179,7 +3229,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               label: stateTooltip,
               button: true,
               enabled: !working,
-              toggled: _state == FlutterVpnServiceState.connected,
+              toggled: connected,
               child: IconButton(
                 tooltip: stateTooltip,
                 focusNode: _focusNodeSwitch,
@@ -3215,12 +3265,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                         ),
                       )
                     : Icon(
-                        _state == FlutterVpnServiceState.connected
+                        connected
                             ? CupertinoIcons.checkmark_shield
                             : CupertinoIcons.xmark_shield,
-                        color: _state == FlutterVpnServiceState.connected
-                            ? Colors.green
-                            : Colors.red,
+                        color: connected ? Colors.green : Colors.red,
                       ),
               ),
             ),
@@ -3781,6 +3829,59 @@ class _BrandIconState extends State<_BrandIcon>
           const BrandIconCore(),
         ],
       ),
+    );
+  }
+}
+
+/// karing-v2：模式地球图标（aa 2026-12-09：规则模式图标统一用预览图里
+/// 的网格地球图标 Icons.public；代理未启用蓝色、启用绿色并转动）。
+/// 停转时复位到 0 度，避免地球图标停在倾斜角度。
+class _ModeGlobeIcon extends StatefulWidget {
+  const _ModeGlobeIcon({required this.spinning, required this.color});
+
+  final bool spinning;
+  final Color color;
+
+  @override
+  State<_ModeGlobeIcon> createState() => _ModeGlobeIconState();
+}
+
+class _ModeGlobeIconState extends State<_ModeGlobeIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    duration: const Duration(seconds: 3),
+    vsync: this,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.spinning) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ModeGlobeIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.spinning && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!widget.spinning && _controller.isAnimating) {
+      _controller.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RotationTransition(
+      turns: _controller,
+      child: Icon(Icons.public, size: 18, color: widget.color),
     );
   }
 }

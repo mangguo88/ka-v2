@@ -3058,6 +3058,16 @@ class ServerTableCardState extends State<ServerTableCard> {
     widget.onTestingChanged?.call(value);
   }
 
+  /// karing-v2：只为测延迟启动的服务用完即断开（aa 2026-12-09：
+  /// 点测延迟不应变成已连接；只有双击节点才连接）。测试排队失败、
+  // 全部测完时调；已连接状态下测延迟不调（那时服务不是只为测试起的）。
+  void _stopTestOnlyService() {
+    if (Biz.isTestOnlyServiceStart) {
+      Biz.isTestOnlyServiceStart = false;
+      VPNService.stop();
+    }
+  }
+
   /// karing-v2：顶栏/状态栏调测延迟的公开入口（首页经 GlobalKey 调用）。
   Future<void> testAll() => _testAll();
 
@@ -3126,6 +3136,12 @@ class ServerTableCardState extends State<ServerTableCard> {
         }
       });
       _setTestingAll(ServerManager.isTestLatency(widget.currentGroupId));
+      // karing-v2：全部测完、且服务是只为这次测试启动的，断开服务恢
+      // 复未连接（aa 2026-12-09：点测延迟不应变成已连接；只有双击
+      // 节点才连接。finish 且 groupid/tag 为空是全部测完的信号）。
+      if (finish && groupid.isEmpty && tag.isEmpty) {
+        _stopTestOnlyService();
+      }
     });
   }
 
@@ -3279,9 +3295,23 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Future<void> _testOne(ProxyConfig server) async {
+    // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
+    // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
+    // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
+    // 系统代理，测完再断开恢复未连接。
+    final wasStarted = await VPNService.getStarted();
+    if (!wasStarted) {
+      Biz.isTestOnlyServiceStart = true;
+    }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
     if (!ok || !mounted) {
+      if (!wasStarted) {
+        Biz.isTestOnlyServiceStart = false;
+      }
       return;
+    }
+    if (!wasStarted) {
+      await VPNService.setSystemProxy(false);
     }
     setState(() {
       _testingTag = server.tag;
@@ -3296,6 +3326,10 @@ class ServerTableCardState extends State<ServerTableCard> {
     _testingTag = "";
     setState(() {});
     if (err != null) {
+      // karing-v2：测试没排队成功时不会有全部测完的回调，这里直接
+      // 把只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成
+      // 已连接）。
+      _stopTestOnlyService();
       DialogUtils.showAlertDialog(
         context,
         err.message,
@@ -3307,9 +3341,23 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Future<void> _testAll() async {
+    // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
+    // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
+    // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
+    // 系统代理，测完再断开恢复未连接。
+    final wasStarted = await VPNService.getStarted();
+    if (!wasStarted) {
+      Biz.isTestOnlyServiceStart = true;
+    }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
     if (!ok || !mounted) {
+      if (!wasStarted) {
+        Biz.isTestOnlyServiceStart = false;
+      }
       return;
+    }
+    if (!wasStarted) {
+      await VPNService.setSystemProxy(false);
     }
     setState(() {
       _setTestingAll(true);
@@ -3330,6 +3378,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       setState(() {
         _setTestingAll(false);
       });
+      // karing-v2：全部排队失败时不会有全部测完的回调，这里直接把
+      // 只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成已连接）。
+      _stopTestOnlyService();
       DialogUtils.showAlertDialog(
         context,
         errors.first.message,
@@ -3342,9 +3393,23 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// 测当前分组延迟：只测当前显示分组的节点（顶栏“测当前分组延迟”按钮）。
   Future<void> _testCurrentGroup() async {
+    // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
+    // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
+    // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
+    // 系统代理，测完再断开恢复未连接。
+    final wasStarted = await VPNService.getStarted();
+    if (!wasStarted) {
+      Biz.isTestOnlyServiceStart = true;
+    }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
     if (!ok || !mounted) {
+      if (!wasStarted) {
+        Biz.isTestOnlyServiceStart = false;
+      }
       return;
+    }
+    if (!wasStarted) {
+      await VPNService.setSystemProxy(false);
     }
     setState(() {
       _setTestingAll(true);
@@ -3359,6 +3424,10 @@ class ServerTableCardState extends State<ServerTableCard> {
       setState(() {
         _setTestingAll(false);
       });
+      // karing-v2：测试没排队成功时不会有全部测完的回调，这里直接
+      // 把只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成
+      // 已连接）。
+      _stopTestOnlyService();
       DialogUtils.showAlertDialog(
         context,
         err.message,

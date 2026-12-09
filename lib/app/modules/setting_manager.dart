@@ -215,9 +215,9 @@ class SettingConfigItemUI {
   double fontScale = 1.0;
 
   // karing-v2：工具栏位置（aa 2026-12-09：设置里加工具栏位置切换，
-  // 两种模式——top 置顶栏显示（默认，现在的样子）、left 左侧栏显示
-  // （工具栏竖着放左边）。改完立即生效，不用重启。
-  String toolbarPosition = "top";
+  // 两种模式——left 左侧栏显示（默认）、top 置顶栏显示（工具栏竖着
+  // 放左边）。改完立即生效，不用重启。
+  String toolbarPosition = "left";
 
   Map<String, dynamic> toJson() => {
     'theme': theme,
@@ -264,10 +264,10 @@ class SettingConfigItemUI {
         fontScale != 1.3) {
       fontScale = 1.0;
     }
-    // karing-v2：工具栏位置只认 top/left，非法值回落到 top。
-    toolbarPosition = map["toolbar_position"] ?? "top";
+    // karing-v2：工具栏位置只认 top/left，非法值回落到 left。
+    toolbarPosition = map["toolbar_position"] ?? "left";
     if (toolbarPosition != "top" && toolbarPosition != "left") {
-      toolbarPosition = "top";
+      toolbarPosition = "left";
     }
     autoOrientation = map["auto_orientation"] ?? false; // Default value
     hideDockIcon = map["hide_dock_icon"] ?? false;

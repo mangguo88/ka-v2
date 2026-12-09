@@ -1201,7 +1201,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       GroupItem(
         options: [
           // karing-v2：工具栏位置（aa 2026-12-09：置顶栏显示/左侧栏
-          // 显示两种模式，改完立即生效，不用重启；默认置顶栏。
+          // 显示两种模式，改完立即生效，不用重启；默认左侧栏。
           // aa 2026-12-09 07:30：放设置里第一位。）
           GroupItemOptions(
             stringPickerOptions: GroupItemStringPickerOptions(
