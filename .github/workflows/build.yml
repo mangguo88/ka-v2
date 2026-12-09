@@ -1,4 +1,4 @@
-name: Build karing-v2
+name: Build kav2
 
 on:
   push:
@@ -27,17 +27,17 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release
-      - name: Add ka-v2Service.exe from official Karing release (sing-box core)
+      - name: Add kav2Service.exe from official Karing release (sing-box core)
         shell: pwsh
         run: |
           $zip = "$env:TEMP\karing-official-win.zip"
           Invoke-WebRequest -Uri "https://github.com/KaringX/karing/releases/download/v1.2.26.2934/karing_1.2.26.2934_windows_x64.zip" -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath "$env:TEMP\karing-official" -Force
-          Copy-Item "$env:TEMP\karing-official\karingService.exe" -Destination "build/windows/x64/runner/Release/ka-v2Service.exe" -Force
-          Get-Item "build/windows/x64/runner/Release/ka-v2Service.exe" | Select-Object Name, Length
+          Copy-Item "$env:TEMP\karing-official\karingService.exe" -Destination "build/windows/x64/runner/Release/kav2Service.exe" -Force
+          Get-Item "build/windows/x64/runner/Release/kav2Service.exe" | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: karing-v2-windows
+          name: kav2-windows
           path: build/windows/x64/runner/Release
 
   build-android:
@@ -59,5 +59,5 @@ jobs:
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
-          name: karing-v2-android-debug
+          name: kav2-android-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
