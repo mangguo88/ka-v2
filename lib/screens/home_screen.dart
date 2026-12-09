@@ -50,7 +50,6 @@ import 'package:kav2/app/utils/system_scheme_utils.dart';
 import 'package:kav2/app/utils/url_launcher_utils.dart';
 import 'package:kav2/app/utils/vpn_action_handler.dart';
 import 'package:kav2/i18n/strings.g.dart';
-import 'package:kav2/screens/accessibility_screen.dart';
 import 'package:kav2/screens/brand_icon.dart';
 import 'package:kav2/screens/common_dialog.dart';
 import 'package:kav2/screens/dialog_utils.dart';
@@ -71,8 +70,6 @@ import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/settings_screen.dart';
 import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/themes.dart';
-import 'package:kav2/screens/tv_mode_screen.dart';
-import 'package:kav2/screens/user_agreement_screen.dart';
 import 'package:kav2/screens/webview_helper.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/num.dart';
@@ -465,15 +462,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     AccessibilityUtils.setAccessibilityEnabled(true);
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: UserAgreementScreen.routeSettings(),
-        fullscreenDialog: true,
-        builder: (context) => const UserAgreementScreen(),
-      ),
-    );
-
+    // karing-v2：首次使用向导只留三步（aa 2026-12-09：语言→国家与
+    // 地区→预置分流组，分流组点下一步直接到节点面板）。协议页已取消
+    // （隐私政策与法律声明改走首次使用通知，第 38 点），不再弹。
     var tcontext = Translations.of(context);
     await Navigator.push(
       context,
@@ -492,27 +483,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
     tcontext = Translations.of(context);
 
-    if (Platform.isAndroid) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          settings: TvModeScreen.routeSettings(),
-          fullscreenDialog: true,
-          builder: (context) => TvModeScreen(nextText: tcontext.meta.next),
-        ),
-      );
-    } else if (Platform.isWindows) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          settings: AccessibilityScreen.routeSettings(),
-          fullscreenDialog: true,
-          builder: (context) =>
-              AccessibilityScreen(nextText: tcontext.meta.next),
-        ),
-      );
-    }
-
+    // karing-v2：首次使用向导只留三步（aa 2026-12-09），电视模式/
+    // 无障碍这一步也取消，语言之后直接进国家与地区。
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -553,10 +525,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     LocalStorage.write(userAgreementAgreedIdKey, "true");
     _agreementApproved = true;
     setState(() {});
-    bool noConfig = ServerManager.getConfig().getServersCount(false) == 0;
-    if (noConfig) {
-      onTapAddProfileByAgreement();
-    }
+    // karing-v2：首次使用向导只留三步（aa 2026-12-09），分流组点下
+    // 一步直接到节点面板；没有节点也不再自动弹添加页，用户自己点
+    // 面板上的 + 添加。
     if (Platform.isAndroid) {
       String version = await FlutterVpnService.getSystemVersion();
       int? v = int.tryParse(version);
@@ -2537,10 +2508,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                     // 内部的行列表/九宫格上；_scrollController 下传给
                                     // 卡片，键盘上下键翻页行为不变。
                                     child: Padding(
+                                      // karing-v2：节点面板边距（aa 2026-12-09：左右
+                                      // 12→2，上边 8→6 再往上移 2px），下边 8 不动。
                                       padding: const EdgeInsets.fromLTRB(
-                                        12,
-                                        8,
-                                        12,
+                                        2,
+                                        6,
+                                        2,
                                         8,
                                       ),
                                       child: ServerTableCard(
@@ -2598,8 +2571,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                               // 内部的行列表/九宫格上；_scrollController 下传给
                               // 卡片，键盘上下键翻页行为不变。
                               child: Padding(
+                                // karing-v2：节点面板边距 2/6/2/8（aa 2026-12-09）。
                                 padding:
-                                    const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                                    const EdgeInsets.fromLTRB(2, 6, 2, 8),
                                 child: ServerTableCard(
                                   key: _tableKey,
                                   servers: tableServers,
