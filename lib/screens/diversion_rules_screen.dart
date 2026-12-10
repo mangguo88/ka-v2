@@ -5,6 +5,7 @@ import 'package:kav2/app/local_services/vpn_service.dart';
 import 'package:kav2/app/modules/server_manager.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/routing_scheme_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/diversion_group_custom_screen.dart';
@@ -12,6 +13,8 @@ import 'package:kav2/screens/dns_settings_screen.dart';
 import 'package:kav2/screens/group_item_creator.dart';
 import 'package:kav2/screens/group_item_options.dart';
 import 'package:kav2/screens/file_view_screen.dart';
+import 'package:kav2/screens/routing_preview_screen.dart';
+import 'package:kav2/screens/routing_scheme_screen.dart';
 import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
@@ -47,6 +50,8 @@ class DiversionRulesScreenState
       null,
       null,
     );
+    // karing-v2：第 40 点：预热 v2rayN 路由方案缓存（开关、方案名、预览都用它）。
+    V2rayRoutingSchemes.load();
   }
 
   @override
@@ -173,6 +178,66 @@ class DiversionRulesScreenState
 
     final tcontext = Translations.of(context);
     List<GroupItem> groupOptions = [];
+    // karing-v2：第 40 点 v2rayN 路由两个开关 + 路由方案 / 生效规则预览入口。
+    // 开关改完下次重连生效（跟其他规则改动一样）。
+    {
+      List<GroupItemOptions> options = [
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: "ka规则",
+            switchValue: settingConfig.ruleSets.enableKaringDiversion,
+            onSwitch: (bool value) async {
+              settingConfig.ruleSets.enableKaringDiversion = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: "v2规则",
+            switchValue: settingConfig.ruleSets.enableV2rayRouting,
+            onSwitch: (bool value) async {
+              settingConfig.ruleSets.enableV2rayRouting = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "路由方案",
+            text: V2rayRoutingSchemes.loadSync().currentScheme.name,
+            textWidthPercent: 0.4,
+            onPush: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  settings: RoutingSchemeScreen.routeSettings(),
+                  builder: (context) => const RoutingSchemeScreen(),
+                ),
+              );
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "生效规则预览",
+            onPush: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  settings: RoutingPreviewScreen.routeSettings(),
+                  builder: (context) => const RoutingPreviewScreen(),
+                ),
+              );
+            },
+          ),
+        ),
+      ];
+      groupOptions.add(GroupItem(options: options));
+    }
     {
       List<GroupItemOptions> options = [
         GroupItemOptions(

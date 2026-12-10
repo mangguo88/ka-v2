@@ -14,6 +14,7 @@ import 'package:kav2/app/utils/network_utils.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/routing_scheme_utils.dart';
 import 'package:kav2/app/utils/singbox_outbound.dart'
     hide SingboxOutboundOptions;
 import 'package:kav2/i18n/strings.g.dart';
@@ -1415,6 +1416,54 @@ class SingboxConfigBuilder {
     allOutBoundsTags.add(kOutboundTagDirect);
     allOutBoundsTags.add(kOutboundTagBlock);
 
+    // karing-v2：第 41 点：v2rayN 规则的多节点故障转移。B 开着时，
+    // 当前方案里出站为故障转移列表（>=2 个节点）的规则，各生成一个
+    // urltest 出站（tag v2-failover-<规则序号>，顺序即用户排的
+    // 顺序），规则指向它；节点都健康时 urltest 按延迟挑最快的，
+    // 某个节点健康检查失败自动切到其他健康节点（不严格按排的顺序）。
+    // 复测间隔与主自动选择组同一套（自动选择关着时写 "-1s"，
+    // 即不自动复测）；不在出站列表里的节点不编入。
+    if (setting.ruleSets.enableV2rayRouting) {
+      var v2raySchemes = V2rayRoutingSchemes.loadSync();
+      var v2rayScheme = v2raySchemes.currentScheme;
+      for (int i = 0; i < v2rayScheme.rules.length; ++i) {
+        var v2rayRule = v2rayScheme.rules[i];
+        if (!v2rayRule.enable || !v2rayRule.isFailoverMulti) {
+          continue;
+        }
+        List<String> failoverTags = [];
+        for (var tag in v2rayRule.failoverTags) {
+          if (tag.isEmpty || failoverTags.contains(tag)) {
+            continue;
+          }
+          if (!allOutBoundsTags.contains(tag)) {
+            continue;
+          }
+          failoverTags.add(tag);
+        }
+        if (failoverTags.length < 2) {
+          continue;
+        }
+        SingboxOutboundUrltest failover = SingboxOutboundUrltest();
+        failover.type = kOutboundTypeUrltest;
+        failover.tag = V2rayRoutingSchemes.failoverTag(i);
+        failover.url = setting.urlTest;
+        failover.method = null;
+        failover.interval = interval;
+        failover.idle_timeout = interval;
+        if (setting.autoSelect.tolerance.inMilliseconds > 0) {
+          failover.tolerance = setting.autoSelect.tolerance.inMilliseconds;
+        }
+        if ((exportType != SingboxExportType.singbox) &&
+            setting.autoSelect.reTestIfNetworkUpdate) {
+          failover.retest_if_network_udpate = true;
+        }
+        failover.outbounds = failoverTags;
+        newoutbounds.add(failover.toJson());
+        allOutBoundsTags.add(failover.tag);
+      }
+    }
+
     newoutbounds.addAll(outbounds);
     newoutbounds.add(urltest.toJson());
 
@@ -1632,6 +1681,168 @@ class SingboxConfigBuilder {
         }
       }
 
+      // karing-v2：第 40 点 v2rayN 路由：B 开着时，把当前方案里启用的规则
+      // 编在绕过大陆 cn 规则之后、Karing 分流组之前；先匹配先赢，手写规则
+      // 优先于预置分组。B 关着时本块不产生任何规则。动作解析与分流规则
+      // 同一套口径（direct/block/urltest/currentSelected/指定节点/
+      // 按 tag 找节点/多节点故障转移）。
+      // 第 41 点：规则集（geosite:/geoip:）编成 rule_set 引用并注册
+      // 规则集数据（只在本地有该规则集数据时引用，跟绕过大陆 cn 规则
+      // 同一套路；没有数据的那条规则集不编入，条件被掏空的规则整条
+      // 跳过）；端口范围编 port_range；network / inbound 照抄；
+      // domain 栏里的 "domain:" 前缀去掉再编（sing-box 只要裸域名）。
+      if (setting.ruleSets.enableV2rayRouting) {
+        var schemes = V2rayRoutingSchemes.loadSync();
+        var scheme = schemes.currentScheme;
+        for (int ruleIndex = 0;
+            ruleIndex < scheme.rules.length;
+            ++ruleIndex) {
+          var rule = scheme.rules[ruleIndex];
+          if (!rule.enable || !rule.hasMatch) {
+            continue;
+          }
+          String? ruleTag = V2rayRoutingSchemes.resolveOutboundTag(
+            rule,
+            tagCurrent,
+            ruleIndex: ruleIndex,
+          );
+          if (ruleTag == null || ruleTag.isEmpty) {
+            continue;
+          }
+          if (!allOutBoundsTags.contains(ruleTag)) {
+            continue;
+          }
+          Map<String, List<dynamic>> rules = {};
+          if (rule.domainSuffix.isNotEmpty) {
+            rules["domain_suffix"] = rule.domainSuffix;
+          }
+          if (rule.domain.isNotEmpty) {
+            rules["domain"] = rule.domain
+                .map((e) =>
+                    e.startsWith("domain:") ? e.substring(7) : e)
+                .toList();
+          }
+          if (rule.domainKeyword.isNotEmpty) {
+            rules["domain_keyword"] = rule.domainKeyword;
+          }
+          if (rule.domainRegex.isNotEmpty) {
+            rules["domain_regex"] = rule.domainRegex;
+          }
+          if (rule.ipCidr.isNotEmpty) {
+            rules["ip_cidr"] = rule.ipCidr;
+          }
+          if (rule.port.isNotEmpty) {
+            rules["port"] = rule.port;
+          }
+          if (rule.portRanges.isNotEmpty) {
+            rules["port_range"] = rule.portRanges;
+          }
+          if (rule.protocol.isNotEmpty) {
+            rules["protocol"] = rule.protocol;
+          }
+          if (rule.network.isNotEmpty) {
+            rules["network"] = [rule.network];
+          }
+          if (rule.inboundTag.isNotEmpty) {
+            rules["inbound"] = [rule.inboundTag];
+          }
+          if (rule.ruleSet.isNotEmpty) {
+            List<String> ruleSets = [];
+            for (var rs in rule.ruleSet) {
+              if (rs.startsWith("geosite:")) {
+                String value = rs.substring(8);
+                if (sitecodesHashCode.contains(value.hashCode)) {
+                  ruleSets.add(rs);
+                  geoSiteRuleSets.add(value);
+                }
+              } else if (rs.startsWith("geoip:")) {
+                String value = rs.substring(6);
+                if (ipcodesHashCode.contains(value.hashCode)) {
+                  ruleSets.add(rs);
+                  geoIpRuleSets.add(value);
+                }
+              } else if (rs.isNotEmpty) {
+                ruleSets.add(rs);
+              }
+            }
+            if (ruleSets.isNotEmpty) {
+              rules["rule_set"] = ruleSets;
+            }
+          }
+          if (rules.isEmpty) {
+            continue;
+          }
+          List<dynamic> ruleList = [];
+          rules.forEach((k, v) => ruleList.add({k: v}));
+          String name = "${rule.name}[v2规则]";
+          route.rules.add({
+            "rules": ruleList,
+            "outbound": ruleTag,
+            "name": name,
+            "type": "logical",
+            "mode": rule.or ? "or" : "and",
+          });
+
+          rules.remove("ip_cidr");
+          if (rules.isNotEmpty) {
+            List<dynamic> ruleDNSList = [];
+            rules.forEach((k, v) {
+              if (k == "rule_set") {
+                // DNS 规则里 geoip 匹配不到（解析时还没有 IP），
+                // 跟 Karing 分流循环一样滤掉，只留 geosite。
+                var ruleSetsNoGeoip = [];
+                for (var rs in v) {
+                  if (!(rs is String && rs.startsWith("geoip"))) {
+                    ruleSetsNoGeoip.add(rs);
+                  }
+                }
+                if (ruleSetsNoGeoip.isNotEmpty) {
+                  ruleDNSList.add({k: ruleSetsNoGeoip});
+                }
+              } else {
+                ruleDNSList.add({k: v});
+              }
+            });
+            if (ruleDNSList.isNotEmpty) {
+              String dnsRule =
+                  getDnsOutboundFromOutbound(ruleTag, enableFakeIp);
+              if (setting.dns.enableRule) {
+                String fakeip = dnsRule == kDnsTagFakeIp ? "-fakeip" : "";
+                _addDiversionDnsRule(dnsOptions, {
+                  "rules": ruleDNSList,
+                  "name": "$name[dns$fakeip]",
+                  "type": "logical",
+                  "mode": rule.or ? "or" : "and",
+                }, dnsRule);
+              } else if (dnsRule == kDnsTagBlock) {
+                _addDiversionDnsRule(dnsOptions, {
+                  "rules": ruleDNSList,
+                  "name": "$name[dns]",
+                  "type": "logical",
+                  "mode": rule.or ? "or" : "and",
+                }, dnsRule);
+              }
+            }
+          }
+        }
+        // 第 41 点：当前方案配了自定义 sing-box rule-set，且是 http(s)
+        // 的 .srs/.json 地址时，作为远程 rule_set 加进配置（tag 固定
+        // v2-custom-ruleset，供规则的 rule_set 栏引用）；本地路径
+        // 只存字段，不加进配置。
+        String customRuleSet = scheme.customRuleSet.trim();
+        if (customRuleSet.startsWith("http://") ||
+            customRuleSet.startsWith("https://")) {
+          SingboxRouteRuleSetOptions option = SingboxRouteRuleSetOptions();
+          option.tag = V2rayRoutingSchemes.kCustomRuleSetTag;
+          option.type = "remote";
+          option.url = customRuleSet;
+          option.format =
+              customRuleSet.toLowerCase().endsWith(".json") ? "source" : "binary";
+          option.download_detour = tagCurrent;
+          route.rule_set.add(option.toJson());
+        }
+      }
+
       bool forword = remoteConfig.forwards.contains("*") ||
           remoteConfig.forwards.contains(regionCode);
       List<String> directDomains = [];
@@ -1645,13 +1856,13 @@ class SingboxConfigBuilder {
         route.rules.add({
           "domain_suffix": directDomains,
           "outbound": kOutboundTagDirect,
-          "name": "direct[karing]",
+          "name": "direct[ka规则]",
         });
 
         dnsOptions.rules.add({
           "domain_suffix": directDomains,
           "server": kDnsTagDirect,
-          "name": "direct[karing][dns]",
+          "name": "direct[ka规则][dns]",
         });
       }
 
@@ -1669,13 +1880,13 @@ class SingboxConfigBuilder {
         route.rules.add({
           "domain_suffix": proxyDomains,
           "outbound": tagCurrent,
-          "name": "current[karing]",
+          "name": "current[ka规则]",
         });
 
         dnsOptions.rules.add({
           "domain_suffix": proxyDomains,
           "server": kDnsTagProxy,
-          "name": "proxy[karing][dns]",
+          "name": "proxy[ka规则][dns]",
         });
       }
       if (remoteISPConfig.id.isNotEmpty &&
@@ -1696,19 +1907,19 @@ class SingboxConfigBuilder {
       route.rules.add({
         "domain_suffix": [remoteConfig.host],
         "outbound": forword ? tagCurrent : kOutboundTagDirect,
-        "name": forword ? "current[karing]" : "direct[karing]",
+        "name": forword ? "current[ka规则]" : "direct[ka规则]",
       });
 
       dnsOptions.rules.add({
         "domain_suffix": [remoteConfig.host],
         "server": kDnsTagProxy,
-        "name": "proxy[karing][dns]",
+        "name": "proxy[ka规则][dns]",
       });
       /*if (Platform.isAndroid) {
         route.rules.add({
           "package_name": [AppUtils.getId()],
           "outbound": kOutboundTagDirect,
-          "name": "direct[karing]",
+          "name": "direct[ka规则]",
         });
       }*/
       Set<String> aclRuleSets = {};
@@ -1724,7 +1935,12 @@ class SingboxConfigBuilder {
       Set<String> rSets = {};
       Set<String> ruleSets = {};
       String hostSuffixfix = ".${remoteConfig.host}";
-      for (var item in diversionGroups) {
+      // karing-v2：第 40 点：A 关着时 Karing 分流组整段不编入
+      //（纯 v2rayN 或无规则）；A 开着时与改动前完全一致。
+      var diversionGroupsToApply = setting.ruleSets.enableKaringDiversion
+          ? diversionGroups
+          : <Tuple2<DiversionRulesGroup, ProxyConfig>>[];
+      for (var item in diversionGroupsToApply) {
         DiversionRulesGroup rg = item.item1;
         ProxyConfig pc = item.item2;
         if (pc.groupid != ServerManager.getUrltestGroupId() &&
