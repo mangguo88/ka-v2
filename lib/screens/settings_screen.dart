@@ -17,7 +17,6 @@ import 'package:kav2/app/modules/remote_config_manager.dart';
 import 'package:kav2/app/modules/server_manager.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/runtime/return_result.dart';
-import 'package:kav2/app/utils/accessibility_utils.dart';
 import 'package:kav2/app/utils/cloudflare_warp_api.dart';
 import 'package:kav2/app/utils/device_utils.dart';
 import 'package:kav2/app/utils/file_utils.dart';
@@ -567,18 +566,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          if (Platform.isWindows) ...[
-            GroupItemOptions(
-              switchOptions: GroupItemSwitchOptions(
-                name: tcontext.SettingsScreen.accessibility,
-                switchValue: AccessibilityUtils.getAccessibilityEnabled(),
-                onSwitch: (bool value) async {
-                  AccessibilityUtils.setAccessibilityEnabled(value);
-                  setState(() {});
-                },
-              ),
-            ),
-          ],
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
               name: tcontext.SettingsScreen.disableFontScaler,
@@ -1070,7 +1057,10 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ],
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.diversion,
+              // karing-v2：第 70 点：入口改名“分流规则配置”。不用共用的
+              // meta.diversion（那还是“分流”，首页卡片与备份恢复开关
+              // 还用它），只改这个入口与它打开的页面标题。
+              name: "分流规则配置",
               onPush: () async {
                 await onTapDiversion();
               },
@@ -1158,21 +1148,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               name: "License",
               onPush: () async {
                 onTapWarp();
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "Tailscale",
-              onPush: () async {
-                onTapTailscale();
               },
             ),
           ),
@@ -1555,131 +1530,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             if (license.isEmpty ||
                 license.length == CloudflareWarpApi.licenseLength) {
               settingConfig.warp.license = license;
-            }
-
-            return true;
-          },
-        ),
-      ),
-    );
-    setState(() {});
-  }
-
-  Future<void> onTapTailscale() async {
-    var settingConfig = SettingManager.getConfig();
-    bool enable = settingConfig.tailscale.enable;
-    String authKey = settingConfig.tailscale.authKey;
-    String hostname = settingConfig.tailscale.hostname;
-    // karing-v2：出口节点开关+输入框。开关开时填节点名/IP（存在设置里），
-    // 关时清空；开关状态与 exitNode 是否为空一致。
-    String exitNode = settingConfig.tailscale.exitNode;
-    bool useExitNode = exitNode.isNotEmpty;
-    Future<List<GroupItem>> getOptions(
-      BuildContext context,
-      SetStateCallback? setstate,
-    ) async {
-      List<GroupItemOptions> options = [
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: "启用",
-            switchValue: enable,
-            onSwitch: (bool value) async {
-              enable = value;
-              setstate?.call();
-            },
-          ),
-        ),
-        GroupItemOptions(
-          textFormFieldOptions: GroupItemTextFieldOptions(
-            name: "Auth Key",
-            text: authKey,
-            textWidthPercent: 0.6,
-            onChanged: (String value) {
-              authKey = value.trim();
-            },
-          ),
-        ),
-        GroupItemOptions(
-          textFormFieldOptions: GroupItemTextFieldOptions(
-            name: "主机名",
-            hint: "默认 tailscaleDevice-<系统>",
-            text: hostname,
-            textWidthPercent: 0.6,
-            onChanged: (String value) {
-              hostname = value.trim();
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: "出口节点",
-            tips: "开启后流量经指定的出口节点出去；关闭则不指定",
-            switchValue: useExitNode,
-            onSwitch: (bool value) async {
-              useExitNode = value;
-              if (!value) {
-                exitNode = "";
-              }
-              setstate?.call();
-            },
-          ),
-        ),
-        GroupItemOptions(
-          textFormFieldOptions: GroupItemTextFieldOptions(
-            name: "出口节点",
-            hint: "节点名或 IP",
-            text: exitNode,
-            textWidthPercent: 0.6,
-            enabled: useExitNode,
-            onChanged: (String value) {
-              exitNode = value.trim();
-            },
-          ),
-        ),
-      ];
-
-      return [GroupItem(options: options)];
-    }
-
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: GroupScreen.routeSettings("Tailscale"),
-        builder: (context) => GroupScreen(
-          title: "Tailscale",
-          getOptions: getOptions,
-          onDone: (BuildContext context, SetStateCallback? setstate) async {
-            if (!mounted) {
-              return false;
-            }
-            settingConfig.tailscale.enable = enable;
-            settingConfig.tailscale.authKey = authKey;
-            settingConfig.tailscale.hostname = hostname;
-            // karing-v2：出口节点开关关时清空，开关开时存输入框的值。
-            settingConfig.tailscale.exitNode = useExitNode ? exitNode : "";
-            SettingManager.setDirty(true);
-            if (enable) {
-              if (ServerManager.getCustomTailscaleGroup() == null) {
-                final tcontext = Translations.of(context);
-                bool? ok = await DialogUtils.showConfirmDialog(
-                  context,
-                  tcontext.SettingsScreen.tailscaleCreateConfirm,
-                );
-                if (ok == true) {
-                  await ServerManager.enableCustomTailscaleServer();
-                  ServerManager.setDirty(true);
-                } else {
-                  // 拒绝建节点：开关不生效，存回关闭。
-                  settingConfig.tailscale.enable = false;
-                  SettingManager.setDirty(true);
-                }
-              } else {
-                await ServerManager.enableCustomTailscaleServer();
-                ServerManager.setDirty(true);
-              }
-            } else {
-              await ServerManager.disableCustomTailscaleServer();
-              ServerManager.setDirty(true);
             }
 
             return true;
@@ -3253,6 +3103,9 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: tcontext.SettingsScreen.handleKaringScheme,
+            // karing-v2：第 69 点：说明直接写中文（新加翻译 key 要动基类与
+            // 28 个语言文件，太重；中文是唯一维护的语言）。
+            tips: "KAV2 的一键导入链接；开启后，浏览器里点 kav2:// 链接会打开 KAV2 导入订阅或控制连接。",
             switchValue: SystemSchemeUtils.isRegistered(
               SystemSchemeUtils.getKav2Scheme(),
             ),
@@ -3283,6 +3136,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: tcontext.SettingsScreen.handleClashScheme,
+            tips: "Clash 的一键导入链接；开启后，浏览器里点 clash:// 链接会打开 KAV2 导入订阅。",
             switchValue: SystemSchemeUtils.isRegistered(
               SystemSchemeUtils.getClashScheme(),
             ),
@@ -3313,6 +3167,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: tcontext.SettingsScreen.handleSingboxScheme,
+            tips: "sing-box 的一键导入链接；开启后，浏览器里点 sing-box:// 链接会打开 KAV2 导入远程配置。",
             switchValue: SystemSchemeUtils.isRegistered(
               SystemSchemeUtils.getSingboxScheme(),
             ),

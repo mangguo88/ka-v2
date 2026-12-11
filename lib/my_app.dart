@@ -127,9 +127,13 @@ class MyAppState extends State<MyApp>
     }
   }
 
+  // karing-v2：第 73 点：点右上角 X 不应退出软件，只应缩到托盘。
+  // 之前这里先调 _quit()（里面排了 exitApplication）再返回 cancel，
+  // 自相矛盾——cancel 没拦住，排好的退出照样跑，点了 X 就直接退了。
+  // 改成只返回 cancel（不做任何退出动作）：引擎的退出请求被拦住，
+  // 程序继续跑在托盘里；真正退出走托盘菜单的“退出”（直接调 _quit()）。
   @override
   Future<AppExitResponse> didRequestAppExit() async {
-    await _quit();
     return AppExitResponse.cancel;
   }
 

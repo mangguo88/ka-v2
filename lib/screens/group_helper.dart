@@ -1835,7 +1835,8 @@ class GroupHelper {
       MaterialPageRoute(
         settings: GroupScreen.routeSettings("diversion"),
         builder: (context) =>
-            GroupScreen(title: tcontext.meta.diversion, getOptions: getOptions),
+            // karing-v2：第 70 点：页面标题跟着入口改名“分流规则配置”。
+            GroupScreen(title: "分流规则配置", getOptions: getOptions),
       ),
     );
   }

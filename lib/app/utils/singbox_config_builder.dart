@@ -936,6 +936,60 @@ class SingboxConfigBuilder {
         ret.add(ep);
       }
     }
+    // karing-v2：第 62 点：my-warp 从出站形态迁移到 Endpoint 形态
+    //（sing-box 1.13+ wireguard 出站已移除，1.11 已废弃；出站形态继续
+    // 发会被核心以 unknown outbound type: wireguard 拒掉，aa 2026-12-11
+    // 测延迟时已触发）。Endpoint 字段按 sing-box 1.14
+    // WireGuardEndpointOptions：address（本地地址，必填）、private_key、
+    // peers（address/port/public_key/allowed_ips/reserved）；节点存量
+    // 字段是出站旧写法（server/server_port/peer_public_key/
+    // local_address），这里逐个映射过去；allowed_ips 全 0 走全流量，
+    // 跟原来 wireguard 出站一个效果。已用 sing-box 1.14.0 实测 check
+    // 通过：route.final 与 DNS detour 指到该 endpoint tag 均可，
+    // Clash API 里也能看到 my-warp，测延迟能走。
+    if (ServerManager.isCustomWarpAvailable()) {
+      var server = ServerManager.getCustomWarpServer();
+      if (server != null) {
+        // 注意：SingboxOutboundWireGuardOptions 没有自己的 fromJsonStatic
+        //（不像 Tailscale），这里用实例 fromJson 读存量字段。
+        var options = SingboxOutboundWireGuardOptions();
+        if (server.raw is Map<String, dynamic>) {
+          options.fromJson(server.raw);
+        }
+        // 关键字段缺一个就不发 endpoint（address 是必填，缺了核心直接
+        // 拒掉整个配置）；节点是正常注册/导入生成的，字段都在。
+        if ((options.local_address ?? []).isNotEmpty &&
+            options.private_key.isNotEmpty &&
+            (options.server ?? "").isNotEmpty &&
+            options.peer_public_key.isNotEmpty) {
+          var peer = <String, dynamic>{};
+          if (options.server != null && options.server!.isNotEmpty) {
+            peer["address"] = options.server;
+          }
+          if (options.server_port != null) {
+            peer["port"] = options.server_port;
+          }
+          if (options.peer_public_key.isNotEmpty) {
+            peer["public_key"] = options.peer_public_key;
+          }
+          peer["allowed_ips"] = ["0.0.0.0/0", "::/0"];
+          if (options.reserved != null && options.reserved!.isNotEmpty) {
+            peer["reserved"] = options.reserved;
+          }
+          var ep = <String, dynamic>{
+            "type": "wireguard",
+            "tag": ServerManager.getCustomWarpServerTag(),
+            "address": options.local_address,
+            "private_key": options.private_key,
+            "peers": [peer],
+          };
+          if (options.mtu != null) {
+            ep["mtu"] = options.mtu;
+          }
+          ret.add(ep);
+        }
+      }
+    }
     return ret;
   }
 

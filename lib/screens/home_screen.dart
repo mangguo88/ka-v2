@@ -55,7 +55,6 @@ import 'package:kav2/screens/add_profile_by_scan_qrcode_screen.dart';
 import 'package:kav2/screens/brand_icon.dart';
 import 'package:kav2/screens/common_dialog.dart';
 import 'package:kav2/screens/dialog_utils.dart';
-import 'package:kav2/screens/diversion_rules_custom_set_screen.dart';
 import 'package:kav2/screens/diversion_rules_screen.dart';
 import 'package:kav2/screens/group_helper.dart';
 import 'package:kav2/screens/home_screen_widgets.dart';
@@ -464,10 +463,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     AccessibilityUtils.setAccessibilityEnabled(true);
-    // karing-v2：首次使用向导只留三步（aa 2026-12-09：语言→国家与
-    // 地区→预置分流组，分流组点下一步直接到节点面板）。协议页已取消；
-    // 首次使用通知也已取消（第 59 点，aa 2026-12-11 不要默认发的
-    // “隐私政策与法律声明”通知），不再弹。
+    // karing-v2：首次使用向导只留两步（aa 2026-12-09 定三步，第 61 点
+    // aa 2026-12-11 取消第三个分流规则设置步骤：语言→国家与地区，
+    // 点下一步直接到节点面板）。协议页已取消；首次使用通知是“隐私政
+    // 策与法律声明”（第 38 点种、第 59 点更正恢复），不再弹协议页。
     var tcontext = Translations.of(context);
     await Navigator.push(
       context,
@@ -486,8 +485,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
     tcontext = Translations.of(context);
 
-    // karing-v2：首次使用向导只留三步（aa 2026-12-09），电视模式/
-    // 无障碍这一步也取消，语言之后直接进国家与地区。
+    // karing-v2：首次使用向导只留两步，电视模式/无障碍这一步也取消，
+    // 语言之后直接进国家与地区。
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -508,29 +507,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         (await DiversionCustomRulesPreset.getPreset(regionCode)) ??
         DiversionCustomRules();
 
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: DiversionRulesCustomSetScreen.routeSettings(),
-        fullscreenDialog: true,
-        builder: (context) => DiversionRulesCustomSetScreen(
-          canPop: false,
-          title: tcontext.diversionCustomGroupPreset,
-          canGoBack: false,
-          nextText: tcontext.meta.next,
-          nextIcon: null,
-          rules: rules,
-        ),
-      ),
-    );
-
+    // karing-v2：第 61 点（aa 2026-12-11 19:35：首次使用向导取消第三
+    // 个分流规则设置步骤）。分流规则设置页不再弹，国家与地区点下一步
+    // 直接到节点面板；地区预置分流组仍在后台直接导入（跟原来点下一步
+    // 一个效果），不想要预置的话去分流规则页自己改。
+    await DiversionCustomRules.importRules(rules);
 
     LocalStorage.write(userAgreementAgreedIdKey, "true");
     _agreementApproved = true;
     setState(() {});
-    // karing-v2：首次使用向导只留三步（aa 2026-12-09），分流组点下
-    // 一步直接到节点面板；没有节点也不再自动弹添加页，用户自己点
-    // 面板上的 + 添加。
+    // karing-v2：国家与地区点下一步直接到节点面板；没有节点也不再
+    // 自动弹添加页，用户自己点面板上的 + 添加。
     if (Platform.isAndroid) {
       String version = await FlutterVpnService.getSystemVersion();
       int? v = int.tryParse(version);
@@ -1067,11 +1054,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     AppLifecycleStateNofity.onStatePaused(hashCode, _onStatePaused);
 
     if (Platform.isWindows || Platform.isLinux) {
-      final registerErr = await SystemSchemeUtils.register(
+      // karing-v2：第 67 点：一键导入链接三个选项默认都打开；启动时自动注册
+      // kav2/clash/sing-box 三个协议（原来只自动注册 kav2，另外两个要
+      // 手动开开关才注册；开关本身读的是系统注册表状态，注册了就显示开）。
+      for (final scheme in [
         SystemSchemeUtils.getKav2Scheme(),
-      );
-      if (registerErr != null) {
-        Log.w("register karing scheme failed: $registerErr");
+        SystemSchemeUtils.getClashScheme(),
+        SystemSchemeUtils.getSingboxScheme(),
+      ]) {
+        final registerErr = await SystemSchemeUtils.register(scheme);
+        if (registerErr != null) {
+          Log.w("register $scheme scheme failed: $registerErr");
+        }
       }
     }
 
@@ -2527,8 +2521,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                             // 左侧栏模式：分组胶囊放主区顶部，不带背景框
                             // （aa 2026-12-09：分组栏背景框取消、太难看——
                             // 胶囊直接放页面底色上，底边框也不要）。
+                            // karing-v2：第 74 点：分组栏下边距缩小到与上边距
+                            // 一样（aa 2026-12-11：分组栏上下边距不统一）。
+                            // 上边距是容器顶 10；下边距原来是容器底 10 +
+                            // 表格顶 6 = 16，比上面大。容器底改成 4，
+                            // 4 + 6 = 10，跟上边距一样。表格顶 6 是
+                            // 第 35 点定的，不动它。
                             Container(
-                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                               child: _buildPillsBar(),
                             ),
                             Expanded(

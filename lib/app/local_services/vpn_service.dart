@@ -374,7 +374,12 @@ class VPNService {
     }
     // karing-v2：重载后也要补设系统代理（与 start() 一致）。之前
     // restart() 不调 setSystemProxy，换节点重载后代理可能没设上。
-    if (setting.proxy.autoSetSystemProxy) {
+    // karing-v2：第 72 点：只有全局模式才自动开电脑系统代理（aa
+    // 2026-12-11：不开全局模式时不要自动打开电脑系统代理开关）。
+    // 规则/绕过大陆/直连模式下重载也不碰系统代理。
+    if (setting.proxy.autoSetSystemProxy &&
+        SettingManager.getConfig().proxyMode ==
+            SettingConfig.proxyModeGlobal) {
       await setSystemProxy(true);
     }
 
@@ -452,7 +457,13 @@ class VPNService {
     }
 
     var proxy = SettingManager.getConfig().proxy;
-    if (proxy.autoSetSystemProxy) {
+    // karing-v2：第 72 点：只有全局模式才自动开电脑系统代理（aa
+    // 2026-12-11：不开全局模式时不要自动打开电脑系统代理开关）。
+    // 规则/绕过大陆/直连模式下服务启动也不碰系统代理——测延迟启动
+    // 服务、双击节点连接都一样。
+    if (proxy.autoSetSystemProxy &&
+        SettingManager.getConfig().proxyMode ==
+            SettingConfig.proxyModeGlobal) {
       await setSystemProxy(true);
     }
 
@@ -772,6 +783,16 @@ class VPNService {
         if (server.type == "tailscale") {
           continue;
         }
+        // karing-v2：第 62 点：my-warp 也是 Endpoint 形态，不进 outbounds
+        //（sing-box 1.13+ wireguard 出站已移除，继续发会被核心以
+        // unknown outbound type: wireguard 拒掉）；它由
+        // SingboxConfigBuilder.endpoints() 另行输出。只排除 WARP 分组
+        // 里的 my-warp，用户自己导入的 wireguard 节点不在此列。
+        if (server.type == "wireguard" &&
+            server.groupid == ServerManager.getCustomWarpGroupId() &&
+            server.tag == ServerManager.getCustomWarpServerTag()) {
+          continue;
+        }
         if (server.tag.isEmpty ||
             server.server.isEmpty ||
             server.serverport == 0) {
@@ -927,7 +948,14 @@ class VPNService {
     bool currentIsTailscale =
         currentServer.groupid == ServerManager.getCustomTailscaleGroupId() &&
         currentServer.tag == ServerManager.getCustomTailscaleServerTag();
-    if (selectOutboundTags.isEmpty && !currentIsTailscale) {
+    // karing-v2：第 62 点：当前节点是 my-warp（Endpoint 形态）时同样
+    // 允许 selectOutboundTags 为空（同 my-tailscale 的道理）。
+    bool currentIsWarp =
+        currentServer.groupid == ServerManager.getCustomWarpGroupId() &&
+        currentServer.tag == ServerManager.getCustomWarpServerTag();
+    if (selectOutboundTags.isEmpty &&
+        !currentIsTailscale &&
+        !currentIsWarp) {
       return ReturnResultError(options.expiredServerError, report: false);
     }
     Set<String> urltestCustomGroupTags = {};
@@ -1028,6 +1056,21 @@ class VPNService {
         selectOutbound = {
           "tag": ServerManager.getCustomTailscaleServerTag(),
           "type": "tailscale",
+        };
+      } else if (currentServer.groupid ==
+              ServerManager.getCustomWarpGroupId() &&
+          currentServer.tag == ServerManager.getCustomWarpServerTag()) {
+        // karing-v2：第 62 点：my-warp 也是 Endpoint 形态（同上），选它
+        // 当当前节点时直接以 endpoint tag 作为当前出站；若 WARP 未启用/
+        // 节点不存在，则按无效节点处理。
+        if (!ServerManager.isCustomWarpAvailable()) {
+          return ReturnResultError(
+              options.invalidServerError,
+              report: false);
+        }
+        selectOutbound = {
+          "tag": ServerManager.getCustomWarpServerTag(),
+          "type": "wireguard",
         };
       } else {
         if (!allOutboundsTags.contains(currentServer.tag)) {
