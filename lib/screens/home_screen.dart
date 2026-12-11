@@ -50,6 +50,8 @@ import 'package:kav2/app/utils/system_scheme_utils.dart';
 import 'package:kav2/app/utils/url_launcher_utils.dart';
 import 'package:kav2/app/utils/vpn_action_handler.dart';
 import 'package:kav2/i18n/strings.g.dart';
+import 'package:kav2/screens/add_profile_by_link_or_content_screen.dart';
+import 'package:kav2/screens/add_profile_by_scan_qrcode_screen.dart';
 import 'package:kav2/screens/brand_icon.dart';
 import 'package:kav2/screens/common_dialog.dart';
 import 'package:kav2/screens/dialog_utils.dart';
@@ -1655,6 +1657,37 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     setState(() {});
   }
 
+  // karing-v2：扫码添加（aa 2026-12-11：第 47 点）：打开扫码页，扫到
+  // 二维码内容后自动进添加配置链接页（链接已填好），用户直接改备注
+  // 保存；返回后刷新节点列表。扫码页本身已分平台：手机用相机扫，电
+  // 脑上截屏扫屏幕上的二维码；这里只复用它，不新写扫码逻辑。
+  Future<void> onTapScanQrcode() async {
+    final result = await Navigator.push<QrcodeScanResult>(
+      context,
+      MaterialPageRoute(
+        settings: AddProfileByScanQrcodeScanScreen.routeSettings(),
+        builder: (context) => const AddProfileByScanQrcodeScanScreen(),
+      ),
+    );
+    if (result == null || result.qrcode == null || result.qrcode!.isEmpty) {
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: AddProfileByLinkOrContentScreen.routeSettings(),
+        builder: (context) => AddProfileByLinkOrContentScreen(
+          urlOrContent: result.qrcode!,
+        ),
+      ),
+    );
+    await checkAndReload("onTapScanQrcode");
+    setState(() {});
+  }
+
   Future<void> onTapShowAddProfile() async {
     await GroupHelper.showAddProfile(context, false);
     await checkAndReload("onTapShowAddProfile");
@@ -2615,13 +2648,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   /// karing-v2：v2rayN 风格顶栏（网页版效果图）。
   /// 宽屏一行：品牌 → 分组胶囊 → 视图切换 → 测全部延迟 → 测当前分组延迟 →
-  /// 代理/TUN 开关 → 代理模式下拉 → 深色切换 → 右侧栏按钮 → 设置齿轮；
+  /// 代理/TUN 开关 → 代理模式下拉 → 深色切换 → 右侧栏按钮 → 扫码添加 → 设置齿轮；
   /// 窄屏自动换行（胶囊占满一行）。
 
   /// karing-v2：顶栏中间控件（aa 2026-12-09：工具栏位置可切换）。
   /// 横向（top 置顶栏）时控件排成一行、间距用宽；竖向（left 左侧栏）
   /// 时控件上下叠、间距用高。其余逻辑（开关、视图、测速、规则、下拉、
-  /// 深色、右侧栏、设置）两边共用同一份，不分叉。
+  /// 深色、右侧栏、扫码、设置）两边共用同一份，不分叉。
   List<Widget> _middleControlWidgets({
     bool vertical = false,
     required bool hasSettingBadge,
@@ -2875,6 +2908,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ],
           ),
         if (showRightPanelButton) gap(2),
+        // karing-v2：扫码添加（aa 2026-12-11：第 47 点）：设置图标前面
+        // 加扫码图标，点它扫码加节点。左侧栏竖着排时在设置上面，置顶
+        // 栏横着排时在设置左边；跟设置图标一样，两边共用这一份。
+        _topIconBox(
+          children: [
+            _topIconButton(
+              icon: Icons.qr_code_scanner,
+              tooltip: "扫码添加",
+              onPressed: onTapScanQrcode,
+            ),
+          ],
+        ),
+        gap(2),
         // karing-v2：设置齿轮也加背景框（aa 2026-12-08：工具图标
         // 都加背景框），单个图标一个框。
         _topIconBox(

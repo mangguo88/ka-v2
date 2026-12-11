@@ -178,27 +178,22 @@ class DiversionRulesScreenState
 
     final tcontext = Translations.of(context);
     List<GroupItem> groupOptions = [];
-    // karing-v2：第 40 点 v2rayN 路由两个开关 + 路由方案 / 生效规则预览入口。
+    // karing-v2：第 45 点 v2规则与 ka规则分开两个分组，v2 在前；两种规则
+    // 不同时开，打开一个就关掉另一个（打开谁就用谁的规则）。
     // 开关改完下次重连生效（跟其他规则改动一样）。
     {
+      // v2规则分组：开关 + 路由方案 + 生效规则预览。
       List<GroupItemOptions> options = [
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
-            name: "ka规则",
-            switchValue: settingConfig.ruleSets.enableKaringDiversion,
-            onSwitch: (bool value) async {
-              settingConfig.ruleSets.enableKaringDiversion = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
             name: "v2规则",
+            tips: "另一套路由方案（完美分流、V4-绕过大陆、V4-黑名单、V4-全局），在“路由方案”里选当前用哪一套。默认关。两种规则不同时开，打开这个就关掉 ka规则。",
             switchValue: settingConfig.ruleSets.enableV2rayRouting,
             onSwitch: (bool value) async {
               settingConfig.ruleSets.enableV2rayRouting = value;
+              if (value) {
+                settingConfig.ruleSets.enableKaringDiversion = false;
+              }
               SettingManager.setDirty(true);
               setState(() {});
             },
@@ -232,6 +227,28 @@ class DiversionRulesScreenState
                   builder: (context) => const RoutingPreviewScreen(),
                 ),
               );
+            },
+          ),
+        ),
+      ];
+      groupOptions.add(GroupItem(options: options));
+    }
+    {
+      // ka规则分组：开关；下面的分组（私有网络直连、自定义分流组、GeoSite、
+      // GeoIP、final）都是 ka规则的设置。
+      List<GroupItemOptions> options = [
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: "ka规则",
+            tips: "Karing 原来的分流规则：预设网站分组（苹果服务、Google、哔哩哔哩、国内直连、国外穿墙等），按分组走直连、拦截或指定节点。默认开。两种规则不同时开，打开这个就关掉 v2规则。",
+            switchValue: settingConfig.ruleSets.enableKaringDiversion,
+            onSwitch: (bool value) async {
+              settingConfig.ruleSets.enableKaringDiversion = value;
+              if (value) {
+                settingConfig.ruleSets.enableV2rayRouting = false;
+              }
+              SettingManager.setDirty(true);
+              setState(() {});
             },
           ),
         ),

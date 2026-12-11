@@ -119,7 +119,7 @@ class _RoutingSchemeScreenState
                                 _buildToolbar(),
                                 const SizedBox(height: 10),
                                 const Text(
-                                  "预定义规则集",
+                                  "规则集",
                                   style: TextStyle(
                                     fontSize: ThemeConfig.kFontSizeListItem,
                                     fontWeight:
@@ -130,7 +130,7 @@ class _RoutingSchemeScreenState
                                 _buildSchemeTable(),
                                 const SizedBox(height: 10),
                                 const Text(
-                                  "点一行进规则集设置；长按方案可以改名或删除；改完下次重连生效。",
+                                  "点一行进规则集设置，并设为当前方案；长按方案可以改名或删除；改完下次重连生效。",
                                   style: TextStyle(
                                     fontSize:
                                         ThemeConfig.kFontSizeListSubItem,
@@ -175,6 +175,12 @@ class _RoutingSchemeScreenState
                 await _save();
                 setState(() {});
               },
+            ),
+            const Text(
+              "这两个策略只保存，不改变实际解析行为；DNS 仍按设置里的 DNS 选项走。",
+              style: TextStyle(
+                fontSize: ThemeConfig.kFontSizeListSubItem,
+              ),
             ),
           ],
         ),
@@ -303,7 +309,7 @@ class _RoutingSchemeScreenState
         child: Row(
           children: [
             _headerCell("别名", _wName),
-            _headerCell("数量", _wCount),
+            _headerCell("规则数", _wCount),
             _headerCell("排序", _wSort),
             _headerCell("可选地址", _wUrl),
             _headerCell("自定义图标", _wIcon),

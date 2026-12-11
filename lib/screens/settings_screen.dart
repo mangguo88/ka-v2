@@ -284,136 +284,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     // karing-v2：外链组取消（aa 2026-12-09：使用教程/常见问题/常用规则集/
     // HTML工具集/下载全不要了）。
 
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.notice,
-              reddot: noticeItem != null || providerNoticeItem != null,
-              onPush: () async {
-                await onTapNotice();
-              },
-            ),
-          ),
-          if (versionCheck.newVersion) ...[
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.SettingsScreen.hasNewVersion(
-                  p: versionCheck.version,
-                ),
-                reddot: versionCheck.newVersion,
-                reddotColor: installer != null
-                    ? Colors.red
-                    : Colors.red.withValues(alpha: 0.5),
-                onPush: () async {
-                  await onTapNewVersion();
-                },
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-
-      groupOptions.add(
-        GroupItem(
-          options: [
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.meta.userAgent,
-                onPush: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      settings: UserAgentSettingsScreen.routeSettings(),
-                      builder: (context) => const UserAgentSettingsScreen(),
-                    ),
-                  );
-                  setState(() {});
-                },
-              ),
-            ),
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.meta.speedTestUrl,
-                text: settingConfig.speedTest,
-                textWidthPercent: 0.4,
-                onPush: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      settings: SpeedTestSettingsScreen.routeSettings(),
-                      builder: (context) => const SpeedTestSettingsScreen(),
-                    ),
-                  );
-                  setState(() {});
-                },
-              ),
-            ),
-            GroupItemOptions(
-              stringPickerOptions: GroupItemStringPickerOptions(
-                // karing-v2：测速间隔：仅手动/每小时/每天，默认手动不自动跑。
-                name: "测速间隔",
-                selected: settingConfig.speedTestInterval,
-                tupleStrings: [
-                  Tuple2(SettingConfig.speedTestIntervalManual, "手动"),
-                  Tuple2(SettingConfig.speedTestIntervalHourly, "每小时"),
-                  Tuple2(SettingConfig.speedTestIntervalDaily, "每天"),
-                ],
-                onPicker: (String? selected) async {
-                  if (selected == null) {
-                    return;
-                  }
-                  settingConfig.speedTestInterval = selected;
-                  SettingManager.setDirty(true);
-                  await SettingManager.save();
-                  if (!mounted) {
-                    return;
-                  }
-                  setState(() {});
-                },
-              ),
-            ),
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.meta.latencyTest,
-                textWidthPercent: 0.4,
-                onPush: () async {
-                  onTapLatencyTest();
-                },
-              ),
-            ),
-          ],
-        ),
-      );
-
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.addProfile,
-              onPush: () async {
-                onTapAddProfile();
-              },
-            ),
-          ),
-          // karing-v2：“我的配置”取消（aa 2026-12-09：不要了）。
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              // karing-v2：备份与同步单独放出来，改名备份与还原节点，
-              // 放“添加节点信息”下面（aa 2026-12-09）。
-              name: tcontext.meta.backupAndSync,
-              onPush: () async {
-                GroupHelper.showBackupAndSync(context);
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-
     List<Tuple2<String, String>> tupleStrings = [
       Tuple2(IPStrategy.ipv4Only.name, tcontext.meta.disable),
       Tuple2(IPStrategy.preferIPv4.name, tcontext.meta.enable),
@@ -440,332 +310,18 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     if (exist.item1.isEmpty) {
       SettingManager.getConfig().ui.theme = tupleThemeStrings.first.item1;
     }
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            stringPickerOptions: GroupItemStringPickerOptions(
-              name: "IPv6",
-              tips: tcontext.SettingsScreen.ipStrategyTips,
-              selected: settingConfig.ipStrategy.name,
-              tupleStrings: tupleStrings,
-              onPicker: (String? selected) async {
-                if (selected == null ||
-                    selected == settingConfig.ipStrategy.name) {
-                  return;
-                }
-                if (selected == IPStrategy.ipv4Only.name) {
-                  settingConfig.ipStrategy = IPStrategy.ipv4Only;
-                } else if (selected == IPStrategy.preferIPv4.name) {
-                  settingConfig.ipStrategy = IPStrategy.preferIPv4;
-                } else if (selected == IPStrategy.preferIPv6.name) {
-                  settingConfig.ipStrategy = IPStrategy.preferIPv6;
-                } else if (selected == IPStrategy.ipv6Only.name) {
-                  settingConfig.ipStrategy = IPStrategy.ipv6Only;
-                } else {
-                  settingConfig.ipStrategy = IPStrategy.ipv4Only;
-                }
-                SettingManager.setDirty(true);
-                setState(() {});
-              },
-            ),
-          ),
-          ...[
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: "NTP",
-                onPush: () async {
-                  await onTapNTP();
-                },
-              ),
-            ),
-          ],
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "TUN",
-              onPush: () async {
-                await onTapTun();
-              },
-            ),
-          ),
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "Mixed",
-              tips:
-                  tcontext.SettingsScreen.portSettingRule +
-                  ":" +
-                  tcontext.SettingsScreen.allowOtherHostsConnectTips(
-                    hp: settingConfig.proxy.mixedRulePort,
-                    sp: settingConfig.proxy.mixedRulePort,
-                  ) +
-                  "\n" +
-                  tcontext.SettingsScreen.portSettingProxyAll +
-                  ":" +
-                  tcontext.SettingsScreen.allowOtherHostsConnectTips(
-                    hp: settingConfig.proxy.mixedForwardPort,
-                    sp: settingConfig.proxy.mixedForwardPort,
-                  ) +
-                  "\n" +
-                  tcontext.SettingsScreen.portSettingDirectAll +
-                  ":" +
-                  tcontext.SettingsScreen.allowOtherHostsConnectTips(
-                    hp: settingConfig.proxy.mixedDirectPort,
-                    sp: settingConfig.proxy.mixedDirectPort,
-                  ),
-              onPush: () async {
-                await onTapSocksLocal();
-              },
-            ),
-          ),
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.dns,
-              onPush: () async {
-                await onTapDns();
-              },
-            ),
-          ),
-          ...[
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.meta.tls,
-                onPush: () async {
-                  await onTapTLS();
-                },
-              ),
-            ),
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: "Mux",
-                onPush: () async {
-                  await onTapMux();
-                },
-              ),
-            ),
-          ],
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.meta.diversion,
-              onPush: () async {
-                await onTapDiversion();
-              },
-            ),
-          ),
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.SettingsScreen.autoSelect,
-              onPush: () async {
-                await onTapAutoSelect();
-              },
-            ),
-          ),
-          ...[
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.meta.port,
-                onPush: () async {
-                  await onTapPort();
-                },
-              ),
-            ),
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.SettingsScreen.networkShare,
-                onPush: () async {
-                  await onTapNetShare();
-                },
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
 
-    // karing-v2：WARP 组：启用开关 + 模式下拉 + License 入口。
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            switchOptions: GroupItemSwitchOptions(
-              name: "WARP",
-              switchValue: settingConfig.warp.enable,
-              onSwitch: (bool value) async {
-                await onSwitchWarp(value);
-              },
-            ),
-          ),
-          GroupItemOptions(
-            stringPickerOptions: GroupItemStringPickerOptions(
-              name: "模式",
-              selected: settingConfig.warp.mode,
-              tupleStrings: [
-                Tuple2(
-                  SettingConfigItemUICloudflareWarp.modeRule,
-                  "规则模式",
-                ),
-                Tuple2(
-                  SettingConfigItemUICloudflareWarp.modeGlobal,
-                  "全局",
-                ),
-              ],
-              onPicker: (String? selected) async {
-                if (selected == null ||
-                    selected == settingConfig.warp.mode) {
-                  return;
-                }
-                settingConfig.warp.mode = selected;
-                SettingManager.setDirty(true);
-                setState(() {});
-              },
-            ),
-          ),
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "License",
-              onPush: () async {
-                onTapWarp();
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-
-    groupOptions.add(
-      GroupItem(
-        options: [
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "Tailscale",
-              onPush: () async {
-                onTapTailscale();
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (PlatformUtils.isMobile()) {
-      groupOptions.add(
-        GroupItem(
-          options: [
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.meta.appleTV,
-                onPush: () async {
-                  GroupHelper.showAppleTVByScanQRCode(context);
-                },
-              ),
-            ),
-          ],
-        ),
-      );
+    bool disableOrientation = await DeviceUtils.disableOrientation();
+    bool supportAllowedSenderPackages = false;
+    if (Platform.isAndroid) {
+      String version = await FlutterVpnService.getSystemVersion();
+      int? v = int.tryParse(version);
+      const int upsideDownCake = 34;
+      if (v != null && v >= upsideDownCake) {
+        supportAllowedSenderPackages = true;
+      }
     }
-    if (PlatformUtils.isPC()) {
-      groupOptions.add(
-        GroupItem(
-          options: [
-            GroupItemOptions(
-              switchOptions: GroupItemSwitchOptions(
-                name: tcontext.SettingsScreen.hideAfterLaunch,
-                switchValue: settingConfig.ui.hideAfterLaunch,
-                onSwitch: (bool value) async {
-                  settingConfig.ui.hideAfterLaunch = value;
-                  setState(() {});
-                },
-              ),
-            ),
-            GroupItemOptions(
-              switchOptions: GroupItemSwitchOptions(
-                name: tcontext.SettingsScreen.autoConnectAfterLaunch,
-                switchValue: settingConfig.autoConnectAfterLaunch,
-                onSwitch: (bool value) async {
-                  settingConfig.autoConnectAfterLaunch = value;
-                  setState(() {});
-                },
-              ),
-            ),
-            GroupItemOptions(
-              switchOptions: GroupItemSwitchOptions(
-                name: tcontext.SettingsScreen.autoSetSystemProxy,
-                switchValue: settingConfig.proxy.autoSetSystemProxy,
-                onSwitch: (bool value) async {
-                  settingConfig.proxy.autoSetSystemProxy = value;
-                  setState(() {});
-                },
-              ),
-            ),
-            if (PlatformUtils.isPC()) ...[
-              GroupItemOptions(
-                switchOptions: GroupItemSwitchOptions(
-                  name: tcontext.SettingsScreen.bypassSystemProxy,
-                  switchValue: settingConfig.proxy.bypassSystemProxy,
-                  onSwitch: (bool value) async {
-                    settingConfig.proxy.bypassSystemProxy = value;
-                    setState(() {});
-                  },
-                ),
-              ),
-              GroupItemOptions(
-                pushOptions: GroupItemPushOptions(
-                  name: tcontext.SettingsScreen.bypassSystemProxyDomain,
-                  onPush: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        settings: ListAddScreen.routeSettings(
-                          "systemProxyBypassDomain",
-                        ),
-                        builder: (context) => ListAddScreen(
-                          title:
-                              tcontext.SettingsScreen.bypassSystemProxyDomain,
-                          data: settingConfig.proxy.systemProxyBypassDomain,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              GroupItemOptions(
-                switchOptions: GroupItemSwitchOptions(
-                  name: tcontext.SettingsScreen.disconnectWhenQuit,
-                  switchValue: settingConfig.proxy.disconnectWhenQuit,
-                  onSwitch: (bool value) async {
-                    settingConfig.proxy.disconnectWhenQuit = value;
-                    setState(() {});
-                  },
-                ),
-              ),
-            ],
-            if (Platform.isWindows) ...[
-              GroupItemOptions(
-                switchOptions: GroupItemSwitchOptions(
-                  name: tcontext.SettingsScreen.autoAddToFirewall,
-                  switchValue: settingConfig.proxy.autoAddToFirewall,
-                  onSwitch: (bool value) async {
-                    if (value) {
-                      bool admin = VPNService.isRunAsAdmin();
-                      if (!admin) {
-                        final tcontext = Translations.of(context);
-                        await DialogUtils.showAlertDialog(
-                          context,
-                          tcontext.SettingsScreen.needRunAsAdmin,
-                        );
-                        return;
-                      }
-                    }
 
-                    settingConfig.proxy.autoAddToFirewall = value;
-                    setState(() {});
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
     if (Platform.isWindows || Platform.isLinux) {
       groupOptions.add(
         GroupItem(
@@ -910,16 +466,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ],
         ),
       );
-    }
-    bool disableOrientation = await DeviceUtils.disableOrientation();
-    bool supportAllowedSenderPackages = false;
-    if (Platform.isAndroid) {
-      String version = await FlutterVpnService.getSystemVersion();
-      int? v = int.tryParse(version);
-      const int upsideDownCake = 34;
-      if (v != null && v >= upsideDownCake) {
-        supportAllowedSenderPackages = true;
-      }
     }
 
     groupOptions.add(
@@ -1208,6 +754,464 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   settingConfig.ui.hideVpn = value;
                   SettingManager.setDirty(true);
                   setState(() {});
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (PlatformUtils.isPC()) {
+      groupOptions.add(
+        GroupItem(
+          options: [
+            GroupItemOptions(
+              switchOptions: GroupItemSwitchOptions(
+                name: tcontext.SettingsScreen.hideAfterLaunch,
+                switchValue: settingConfig.ui.hideAfterLaunch,
+                onSwitch: (bool value) async {
+                  settingConfig.ui.hideAfterLaunch = value;
+                  setState(() {});
+                },
+              ),
+            ),
+            GroupItemOptions(
+              switchOptions: GroupItemSwitchOptions(
+                name: tcontext.SettingsScreen.autoConnectAfterLaunch,
+                switchValue: settingConfig.autoConnectAfterLaunch,
+                onSwitch: (bool value) async {
+                  settingConfig.autoConnectAfterLaunch = value;
+                  setState(() {});
+                },
+              ),
+            ),
+            GroupItemOptions(
+              switchOptions: GroupItemSwitchOptions(
+                name: tcontext.SettingsScreen.autoSetSystemProxy,
+                switchValue: settingConfig.proxy.autoSetSystemProxy,
+                onSwitch: (bool value) async {
+                  settingConfig.proxy.autoSetSystemProxy = value;
+                  setState(() {});
+                },
+              ),
+            ),
+            if (PlatformUtils.isPC()) ...[
+              GroupItemOptions(
+                switchOptions: GroupItemSwitchOptions(
+                  name: tcontext.SettingsScreen.bypassSystemProxy,
+                  switchValue: settingConfig.proxy.bypassSystemProxy,
+                  onSwitch: (bool value) async {
+                    settingConfig.proxy.bypassSystemProxy = value;
+                    setState(() {});
+                  },
+                ),
+              ),
+              GroupItemOptions(
+                pushOptions: GroupItemPushOptions(
+                  name: tcontext.SettingsScreen.bypassSystemProxyDomain,
+                  onPush: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        settings: ListAddScreen.routeSettings(
+                          "systemProxyBypassDomain",
+                        ),
+                        builder: (context) => ListAddScreen(
+                          title:
+                              tcontext.SettingsScreen.bypassSystemProxyDomain,
+                          data: settingConfig.proxy.systemProxyBypassDomain,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              GroupItemOptions(
+                switchOptions: GroupItemSwitchOptions(
+                  name: tcontext.SettingsScreen.disconnectWhenQuit,
+                  switchValue: settingConfig.proxy.disconnectWhenQuit,
+                  onSwitch: (bool value) async {
+                    settingConfig.proxy.disconnectWhenQuit = value;
+                    setState(() {});
+                  },
+                ),
+              ),
+            ],
+            if (Platform.isWindows) ...[
+              GroupItemOptions(
+                switchOptions: GroupItemSwitchOptions(
+                  name: tcontext.SettingsScreen.autoAddToFirewall,
+                  switchValue: settingConfig.proxy.autoAddToFirewall,
+                  onSwitch: (bool value) async {
+                    if (value) {
+                      bool admin = VPNService.isRunAsAdmin();
+                      if (!admin) {
+                        final tcontext = Translations.of(context);
+                        await DialogUtils.showAlertDialog(
+                          context,
+                          tcontext.SettingsScreen.needRunAsAdmin,
+                        );
+                        return;
+                      }
+                    }
+
+                    settingConfig.proxy.autoAddToFirewall = value;
+                    setState(() {});
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    groupOptions.add(
+      GroupItem(
+        options: [
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: tcontext.meta.addProfile,
+              onPush: () async {
+                onTapAddProfile();
+              },
+            ),
+          ),
+          // karing-v2：“我的配置”取消（aa 2026-12-09：不要了）。
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              // karing-v2：备份与同步单独放出来，改名备份与还原节点，
+              // 放“添加节点信息”下面（aa 2026-12-09）。
+              name: tcontext.meta.backupAndSync,
+              onPush: () async {
+                GroupHelper.showBackupAndSync(context);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+
+      groupOptions.add(
+        GroupItem(
+          options: [
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.meta.userAgent,
+                onPush: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      settings: UserAgentSettingsScreen.routeSettings(),
+                      builder: (context) => const UserAgentSettingsScreen(),
+                    ),
+                  );
+                  setState(() {});
+                },
+              ),
+            ),
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.meta.speedTestUrl,
+                text: settingConfig.speedTest,
+                textWidthPercent: 0.4,
+                onPush: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      settings: SpeedTestSettingsScreen.routeSettings(),
+                      builder: (context) => const SpeedTestSettingsScreen(),
+                    ),
+                  );
+                  setState(() {});
+                },
+              ),
+            ),
+            GroupItemOptions(
+              stringPickerOptions: GroupItemStringPickerOptions(
+                // karing-v2：测速间隔：仅手动/每小时/每天，默认手动不自动跑。
+                name: "测速间隔",
+                selected: settingConfig.speedTestInterval,
+                tupleStrings: [
+                  Tuple2(SettingConfig.speedTestIntervalManual, "手动"),
+                  Tuple2(SettingConfig.speedTestIntervalHourly, "每小时"),
+                  Tuple2(SettingConfig.speedTestIntervalDaily, "每天"),
+                ],
+                onPicker: (String? selected) async {
+                  if (selected == null) {
+                    return;
+                  }
+                  settingConfig.speedTestInterval = selected;
+                  SettingManager.setDirty(true);
+                  await SettingManager.save();
+                  if (!mounted) {
+                    return;
+                  }
+                  setState(() {});
+                },
+              ),
+            ),
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.meta.latencyTest,
+                textWidthPercent: 0.4,
+                onPush: () async {
+                  onTapLatencyTest();
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+
+    groupOptions.add(
+      GroupItem(
+        options: [
+          GroupItemOptions(
+            stringPickerOptions: GroupItemStringPickerOptions(
+              name: "IPv6",
+              tips: tcontext.SettingsScreen.ipStrategyTips,
+              selected: settingConfig.ipStrategy.name,
+              tupleStrings: tupleStrings,
+              onPicker: (String? selected) async {
+                if (selected == null ||
+                    selected == settingConfig.ipStrategy.name) {
+                  return;
+                }
+                if (selected == IPStrategy.ipv4Only.name) {
+                  settingConfig.ipStrategy = IPStrategy.ipv4Only;
+                } else if (selected == IPStrategy.preferIPv4.name) {
+                  settingConfig.ipStrategy = IPStrategy.preferIPv4;
+                } else if (selected == IPStrategy.preferIPv6.name) {
+                  settingConfig.ipStrategy = IPStrategy.preferIPv6;
+                } else if (selected == IPStrategy.ipv6Only.name) {
+                  settingConfig.ipStrategy = IPStrategy.ipv6Only;
+                } else {
+                  settingConfig.ipStrategy = IPStrategy.ipv4Only;
+                }
+                SettingManager.setDirty(true);
+                setState(() {});
+              },
+            ),
+          ),
+          ...[
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: "NTP",
+                onPush: () async {
+                  await onTapNTP();
+                },
+              ),
+            ),
+          ],
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "TUN",
+              onPush: () async {
+                await onTapTun();
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "Mixed",
+              tips:
+                  tcontext.SettingsScreen.portSettingRule +
+                  ":" +
+                  tcontext.SettingsScreen.allowOtherHostsConnectTips(
+                    hp: settingConfig.proxy.mixedRulePort,
+                    sp: settingConfig.proxy.mixedRulePort,
+                  ) +
+                  "\n" +
+                  tcontext.SettingsScreen.portSettingProxyAll +
+                  ":" +
+                  tcontext.SettingsScreen.allowOtherHostsConnectTips(
+                    hp: settingConfig.proxy.mixedForwardPort,
+                    sp: settingConfig.proxy.mixedForwardPort,
+                  ) +
+                  "\n" +
+                  tcontext.SettingsScreen.portSettingDirectAll +
+                  ":" +
+                  tcontext.SettingsScreen.allowOtherHostsConnectTips(
+                    hp: settingConfig.proxy.mixedDirectPort,
+                    sp: settingConfig.proxy.mixedDirectPort,
+                  ),
+              onPush: () async {
+                await onTapSocksLocal();
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: tcontext.meta.dns,
+              onPush: () async {
+                await onTapDns();
+              },
+            ),
+          ),
+          ...[
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.meta.tls,
+                onPush: () async {
+                  await onTapTLS();
+                },
+              ),
+            ),
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: "Mux",
+                onPush: () async {
+                  await onTapMux();
+                },
+              ),
+            ),
+          ],
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: tcontext.meta.diversion,
+              onPush: () async {
+                await onTapDiversion();
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: tcontext.SettingsScreen.autoSelect,
+              onPush: () async {
+                await onTapAutoSelect();
+              },
+            ),
+          ),
+          ...[
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.meta.port,
+                onPush: () async {
+                  await onTapPort();
+                },
+              ),
+            ),
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.SettingsScreen.networkShare,
+                onPush: () async {
+                  await onTapNetShare();
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    // karing-v2：WARP 组：启用开关 + 模式下拉 + License 入口。
+    groupOptions.add(
+      GroupItem(
+        options: [
+          GroupItemOptions(
+            switchOptions: GroupItemSwitchOptions(
+              name: "WARP",
+              switchValue: settingConfig.warp.enable,
+              onSwitch: (bool value) async {
+                await onSwitchWarp(value);
+              },
+            ),
+          ),
+          GroupItemOptions(
+            stringPickerOptions: GroupItemStringPickerOptions(
+              name: "模式",
+              selected: settingConfig.warp.mode,
+              tupleStrings: [
+                Tuple2(
+                  SettingConfigItemUICloudflareWarp.modeRule,
+                  "规则模式",
+                ),
+                Tuple2(
+                  SettingConfigItemUICloudflareWarp.modeGlobal,
+                  "全局",
+                ),
+              ],
+              onPicker: (String? selected) async {
+                if (selected == null ||
+                    selected == settingConfig.warp.mode) {
+                  return;
+                }
+                settingConfig.warp.mode = selected;
+                SettingManager.setDirty(true);
+                setState(() {});
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "License",
+              onPush: () async {
+                onTapWarp();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+
+    groupOptions.add(
+      GroupItem(
+        options: [
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "Tailscale",
+              onPush: () async {
+                onTapTailscale();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (PlatformUtils.isMobile()) {
+      groupOptions.add(
+        GroupItem(
+          options: [
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.meta.appleTV,
+                onPush: () async {
+                  GroupHelper.showAppleTVByScanQRCode(context);
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    groupOptions.add(
+      GroupItem(
+        options: [
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: tcontext.meta.notice,
+              reddot: noticeItem != null || providerNoticeItem != null,
+              onPush: () async {
+                await onTapNotice();
+              },
+            ),
+          ),
+          if (versionCheck.newVersion) ...[
+            GroupItemOptions(
+              pushOptions: GroupItemPushOptions(
+                name: tcontext.SettingsScreen.hasNewVersion(
+                  p: versionCheck.version,
+                ),
+                reddot: versionCheck.newVersion,
+                reddotColor: installer != null
+                    ? Colors.red
+                    : Colors.red.withValues(alpha: 0.5),
+                onPush: () async {
+                  await onTapNewVersion();
                 },
               ),
             ),

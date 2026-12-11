@@ -10,9 +10,11 @@ import 'package:tuple/tuple.dart';
 
 // karing-v2：第 40 点 v2rayN 路由规则编辑页。
 // 匹配字段仿照 DiversionGroupCustomEditScreen：域名后缀 / 域名 / 关键字 /
-// 正则 / IP CIDR / 端口 / 协议；动作选择复用 ServerSelectScreen。
+// 正则 / IP CIDR / 端口 / 协议。
 // 第 41 点：加 network / inboundTag / 规则集（geosite:/geoip:) 字段，
-// 端口支持范围（0-65535），出站支持多节点故障转移（最多 5 个）。
+// 端口支持范围（0-65535）。
+// 第 43 点：取消“动作”行，指定节点统一在“添加指定节点”区添加显示
+//（添加一个就用这一个，添加多个按顺序故障转移，最多 5 个）。
 class RoutingRuleEditScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
     return const RouteSettings(name: "RoutingRuleEditScreen");
@@ -85,40 +87,61 @@ class _RoutingRuleEditScreenState
         .toList();
   }
 
-  Future<void> _pickAction() async {
-    ProxyConfig? result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: ServerSelectScreen.routeSettings(),
-        builder: (context) => ServerSelectScreen(
-          title: "动作",
-          singleSelect: ServerSelectScreenSingleSelectedOption(
-            selectedServer: V2rayRoutingSchemes.actionProxyConfig(_working),
-            showNone: true,
-            showCurrentSelect: true,
-            showAutoSelect: true,
-            showDirect: true,
-            showBlock: true,
-            showUrltestGroup: true,
-            showFav: false,
-            showRecommend: false,
-            showRecent: false,
-            showTranffic: false,
-            showUpdate: false,
-          ),
-          multiSelect: null,
-        ),
-      ),
-    );
-    if (result == null) {
+  // 第 43 点：添加指定节点——统一的节点列表。failoverTags 非空时用它；
+  // 否则单个指定节点（kNodeByTag，或之前用“动作”行选的分组 id 出站）
+  // 也显示成一条；直连 / 拦截 / 当前选择 / 自动选择没有节点，列表为空。
+  List<String> get _nodeTags {
+    if (_working.failoverTags.isNotEmpty) {
+      return _working.failoverTags;
+    }
+    if (_working.serverName.isEmpty) {
+      return <String>[];
+    }
+    switch (_working.outbound) {
+      case V2rayRoutingSchemes.kNodeByTag:
+        return <String>[_working.serverName];
+      case V2rayRoutingSchemes.kDirect:
+      case V2rayRoutingSchemes.kBlock:
+      case V2rayRoutingSchemes.kUrltest:
+      case V2rayRoutingSchemes.kCurrentSelected:
+      case V2rayRoutingSchemes.kFailover:
+      case V2rayRoutingSchemes.kNone:
+        return <String>[];
+      default:
+        // 旧的分组 id 出站（之前用“动作”行选的节点）。
+        return <String>[_working.serverName];
+    }
+  }
+
+  // 把统一的节点列表写回模型：1 个走 kNodeByTag（规则表里显示节点名），
+  // 多个走 kFailover；清空时单个指定节点变回当前选择，直连 / 拦截 /
+  // 当前选择 / 自动选择保持原动作不变。
+  void _setNodeTags(List<String> tags) {
+    if (tags.isEmpty) {
+      _working.failoverTags = [];
+      switch (_working.outbound) {
+        case V2rayRoutingSchemes.kDirect:
+        case V2rayRoutingSchemes.kBlock:
+        case V2rayRoutingSchemes.kUrltest:
+        case V2rayRoutingSchemes.kCurrentSelected:
+        case V2rayRoutingSchemes.kNone:
+          break;
+        default:
+          // kFailover / kNodeByTag / 旧的分组 id 出站：变回当前选择。
+          _working.outbound = V2rayRoutingSchemes.kCurrentSelected;
+          _working.serverName = "";
+      }
       return;
     }
-    setState(() {
-      _working.outbound = result.groupid;
-      _working.serverName = result.tag;
-      // 选了单个动作，故障转移列表清空（两者互斥）。
-      _working.failoverTags.clear();
-    });
+    if (tags.length == 1) {
+      _working.outbound = V2rayRoutingSchemes.kNodeByTag;
+      _working.serverName = tags.first;
+      _working.failoverTags = [];
+      return;
+    }
+    _working.outbound = V2rayRoutingSchemes.kFailover;
+    _working.serverName = "";
+    _working.failoverTags = tags;
   }
 
   bool _isRealNode(ProxyConfig pc) {
@@ -134,11 +157,11 @@ class _RoutingRuleEditScreenState
     return true;
   }
 
-  // 多节点故障转移：多选节点，最多 5 个，按选中的顺序排；
-  // 选完出站就变成故障转移（单个动作清空）。
-  Future<void> _pickFailoverNodes() async {
+  // 第 43 点：添加指定节点——多选节点，最多 5 个，按选中的顺序排；
+  // 添加一个就用这一个，添加多个按顺序故障转移。
+  Future<void> _pickSpecifiedNodes() async {
     List<ProxyConfig> selectedServers = [];
-    for (var tag in _working.failoverTags) {
+    for (var tag in _nodeTags) {
       ProxyConfig? pc = ServerManager.getConfig().getByTag(tag);
       if (pc != null && _isRealNode(pc)) {
         selectedServers.add(pc);
@@ -149,7 +172,7 @@ class _RoutingRuleEditScreenState
       MaterialPageRoute(
         settings: ServerSelectScreen.routeSettings(),
         builder: (context) => ServerSelectScreen(
-          title: "多节点故障转移",
+          title: "添加指定节点",
           singleSelect: null,
           multiSelect: ServerSelectScreenMultiSelectedOption(
             selectedServers: selectedServers,
@@ -183,13 +206,7 @@ class _RoutingRuleEditScreenState
       truncated = true;
     }
     setState(() {
-      _working.failoverTags = tags;
-      if (tags.isNotEmpty) {
-        _working.outbound = V2rayRoutingSchemes.kFailover;
-        _working.serverName = "";
-      } else if (_working.outbound == V2rayRoutingSchemes.kFailover) {
-        _working.outbound = V2rayRoutingSchemes.kCurrentSelected;
-      }
+      _setNodeTags(tags);
     });
     if (truncated && mounted) {
       await DialogUtils.showAlertDialog(context, "最多 5 个节点，已取前 5 个");
@@ -249,7 +266,7 @@ class _RoutingRuleEditScreenState
     if (_working.outbound.isEmpty ||
         (_working.outbound == V2rayRoutingSchemes.kFailover &&
             _working.failoverTags.isEmpty)) {
-      await DialogUtils.showAlertDialog(context, "请选择动作");
+      await DialogUtils.showAlertDialog(context, "请添加指定节点");
       return;
     }
     if (!mounted) {
@@ -274,10 +291,13 @@ class _RoutingRuleEditScreenState
     );
   }
 
-  Widget _buildFailoverSection() {
+  // 第 43 点：添加指定节点——统一的节点列表，添加一个就显示一个，
+  // 添加多个就显示多个；上移 / 下移调顺序，红 × 删掉。
+  Widget _buildSpecifiedNodesSection() {
+    final List<String> nodeTags = _nodeTags;
     List<Widget> rows = [];
-    for (int i = 0; i < _working.failoverTags.length; ++i) {
-      String tag = _working.failoverTags[i];
+    for (int i = 0; i < nodeTags.length; ++i) {
+      String tag = nodeTags[i];
       rows.add(
         SizedBox(
           height: ThemeConfig.kGroupItemHeight,
@@ -308,19 +328,23 @@ class _RoutingRuleEditScreenState
                     ? null
                     : () {
                         setState(() {
-                          _working.failoverTags.removeAt(i);
-                          _working.failoverTags.insert(i - 1, tag);
+                          final tags = List<String>.from(nodeTags);
+                          tags.removeAt(i);
+                          tags.insert(i - 1, tag);
+                          _setNodeTags(tags);
                         });
                       },
               ),
               IconButton(
                 icon: const Icon(Icons.arrow_downward_outlined, size: 20),
-                onPressed: i == _working.failoverTags.length - 1
+                onPressed: i == nodeTags.length - 1
                     ? null
                     : () {
                         setState(() {
-                          _working.failoverTags.removeAt(i);
-                          _working.failoverTags.insert(i + 1, tag);
+                          final tags = List<String>.from(nodeTags);
+                          tags.removeAt(i);
+                          tags.insert(i + 1, tag);
+                          _setNodeTags(tags);
                         });
                       },
               ),
@@ -332,13 +356,9 @@ class _RoutingRuleEditScreenState
                 ),
                 onPressed: () {
                   setState(() {
-                    _working.failoverTags.removeAt(i);
-                    if (_working.failoverTags.isEmpty &&
-                        _working.outbound ==
-                            V2rayRoutingSchemes.kFailover) {
-                      _working.outbound =
-                          V2rayRoutingSchemes.kCurrentSelected;
-                    }
+                    final tags = List<String>.from(nodeTags);
+                    tags.removeAt(i);
+                    _setNodeTags(tags);
                   });
                 },
               ),
@@ -346,7 +366,7 @@ class _RoutingRuleEditScreenState
           ),
         ),
       );
-      if (i != _working.failoverTags.length - 1) {
+      if (i != nodeTags.length - 1) {
         rows.add(const Divider(height: 1, thickness: 0.3));
       }
     }
@@ -359,7 +379,7 @@ class _RoutingRuleEditScreenState
             children: [
               const Expanded(
                 child: Text(
-                  "多节点故障转移",
+                  "添加指定节点",
                   style: TextStyle(
                     fontSize: ThemeConfig.kFontSizeListItem,
                     fontWeight: ThemeConfig.kFontWeightListItem,
@@ -368,11 +388,11 @@ class _RoutingRuleEditScreenState
               ),
               TextButton.icon(
                 onPressed: () async {
-                  await _pickFailoverNodes();
+                  await _pickSpecifiedNodes();
                 },
                 icon: const Icon(Icons.add_outlined, size: 20),
                 label: Text(
-                  _working.failoverTags.isEmpty ? "添加节点" : "改选节点",
+                  nodeTags.isEmpty ? "添加节点" : "改选节点",
                   style: const TextStyle(
                     fontSize: ThemeConfig.kFontSizeListSubItem,
                   ),
@@ -381,13 +401,12 @@ class _RoutingRuleEditScreenState
             ],
           ),
         ),
-        if (_working.failoverTags.isEmpty)
-          const Text(
-            "最多 5 个节点，按顺序排；编进自动选择组，某个节点失效自动切到其他节点；都健康时按延迟挑最快的。",
-            style: TextStyle(
-              fontSize: ThemeConfig.kFontSizeListSubItem,
-            ),
+        const Text(
+          "最多 5 个节点。添加一个就用这一个，添加多个按顺序排；打开对应网站时自动选择，节点失效自动切换到其他可用节点，都健康时按延迟挑最快的。",
+          style: TextStyle(
+            fontSize: ThemeConfig.kFontSizeListSubItem,
           ),
+        ),
         ...rows,
       ],
     );
@@ -451,41 +470,7 @@ class _RoutingRuleEditScreenState
                       child: Column(
                         children: [
                           _field("名称", "如 Google", _nameController),
-                          InkWell(
-                            onTap: () async {
-                              await _pickAction();
-                            },
-                            child: SizedBox(
-                              height: ThemeConfig.kGroupItemHeight,
-                              child: Row(
-                                children: [
-                                  const Expanded(
-                                    child: Text(
-                                      "动作",
-                                      style: TextStyle(
-                                        fontSize:
-                                            ThemeConfig.kFontSizeListItem,
-                                        fontWeight:
-                                            ThemeConfig.kFontWeightListItem,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    V2rayRoutingSchemes.actionLabel(_working),
-                                    style: const TextStyle(
-                                      fontSize:
-                                          ThemeConfig.kFontSizeListSubItem,
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.arrow_forward_ios_outlined,
-                                    size: 18,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          _buildFailoverSection(),
+                          _buildSpecifiedNodesSection(),
                           Row(
                             children: [
                               const Expanded(
@@ -512,6 +497,15 @@ class _RoutingRuleEditScreenState
                             alignment: AlignmentDirectional.centerStart,
                             child: Text(
                               "打开=或（任一条件命中即匹配），关闭=与（全部条件都要命中）。",
+                              style: TextStyle(
+                                fontSize: ThemeConfig.kFontSizeListSubItem,
+                              ),
+                            ),
+                          ),
+                          const Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              "域名后缀是结尾匹配（如 google.com 匹配所有 *.google.com），域名是完整匹配，关键字是包含匹配，正则用正则表达式；每行写一条。",
                               style: TextStyle(
                                 fontSize: ThemeConfig.kFontSizeListSubItem,
                               ),
@@ -563,7 +557,7 @@ class _RoutingRuleEditScreenState
                               children: [
                                 const Expanded(
                                   child: Text(
-                                    "network",
+                                    "网络类型",
                                     style: TextStyle(
                                       fontSize: ThemeConfig.kFontSizeListItem,
                                       fontWeight:
@@ -600,7 +594,7 @@ class _RoutingRuleEditScreenState
                             ),
                           ),
                           _field(
-                            "inboundTag",
+                            "入站标签",
                             "入站标签，留空=全部",
                             _inboundTagController,
                           ),

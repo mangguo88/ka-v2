@@ -170,6 +170,14 @@ class _RoutingSchemeSettingsScreenState
                               children: [
                                 _buildFormCard(),
                                 const SizedBox(height: 10),
+                                const Text(
+                                  "排序越小越靠前。域名解析策略只保存，不改变实际解析行为。自定义 sing-box rule-set 填 http(s) 的 .srs/.json 地址才会编进配置，填本地路径只保存；可选地址只保存，导入规则时要另外填地址。",
+                                  style: TextStyle(
+                                    fontSize:
+                                        ThemeConfig.kFontSizeListSubItem,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
                                 _buildToolbar(),
                                 const SizedBox(height: 10),
                                 const Text(
@@ -184,7 +192,7 @@ class _RoutingSchemeSettingsScreenState
                                 _buildRuleTable(),
                                 const SizedBox(height: 10),
                                 const Text(
-                                  "规则按顺序从上到下匹配，先匹配先赢；改完下次重连生效。",
+                                  "规则按顺序从上到下匹配，先匹配先赢；点一行进规则编辑，行尾 ↑ ↓ 改顺序，× 删除；改完下次重连生效。outboundTag 是这条规则走哪里：direct=直连、block=拦截、proxy=代理、节点名=指定节点、故障转移（N个）=多节点故障转移。",
                                   style: TextStyle(
                                     fontSize:
                                         ThemeConfig.kFontSizeListSubItem,

@@ -14,7 +14,7 @@ import 'package:kav2/screens/widgets/framework.dart';
 import 'package:tuple/tuple.dart';
 
 // karing-v2：第 40 点生效规则预览：只读，按生成配置同一份顺序排列，
-// 标明来源（v2rayN / Karing 分流 / 内置）与出站；不启动服务。
+// 标明来源（v2规则 / ka规则 / 内置）与出站；不启动服务。
 // 注意：这里的顺序与 SingboxConfigBuilder.route() 里的顺序保持一致，
 // 改动那边时同步改这里。
 class RoutingPreviewScreen extends LasyRenderingStatefulWidget {
@@ -349,7 +349,7 @@ class _RoutingPreviewScreenState
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
                 child: Text(
-                  "只读预览，按实际生成顺序排列；开关与规则改完下次重连生效。",
+                  "只读预览，按实际生成顺序排列，先匹配先赢；开关与规则改完下次重连生效。",
                   style: const TextStyle(
                     fontSize: ThemeConfig.kFontSizeListSubItem,
                     fontWeight: ThemeConfig.kFontWeightListSubItem,
