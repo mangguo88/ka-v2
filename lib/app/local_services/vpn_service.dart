@@ -96,7 +96,8 @@ class VPNService {
 
     if (Platform.isWindows) {
       //启动后就把之前残留的进程杀掉,后续验证端口需要用
-      await stop();
+      // karing-v2：第 75 点：启动清理不碰系统代理（见 stop() 的说明）。
+      await stop(clearSystemProxy: false);
     }
   }
 
@@ -470,11 +471,20 @@ class VPNService {
     return null;
   }
 
-  static Future<void> stop() async {
+  // karing-v2：第 75 点：启动时不碰系统代理（aa 2026-12-11：打开
+  // KAV2 就把正在用的 v2ray 链接断掉了，要重启 v2 才能连）。启动
+  // 清理本意只是杀掉上次残留的服务进程，但 stop() 里会调
+  // setSystemProxy(false)，而 v2ray 和 KAV2 默认都用 10808/10809，
+  // isOurProxyEnabled 按地址+端口认“自己的代理”时会把 v2ray 的
+  // 代理也认成自己的、顺手清掉，系统代理一关 v2ray 就断了。
+  // 启动时 KAV2 本来就没连过，没资格动代理；只杀进程、不清代理。
+  static Future<void> stop({bool clearSystemProxy = true}) async {
     if (Platform.isIOS || Platform.isMacOS) {
       await FlutterVpnService.setAlwaysOn(false);
     }
-    await setSystemProxy(false);
+    if (clearSystemProxy) {
+      await setSystemProxy(false);
+    }
     await FlutterVpnService.stop();
 
     if (Platform.isWindows) {

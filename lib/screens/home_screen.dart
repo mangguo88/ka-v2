@@ -2648,14 +2648,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   /// karing-v2：v2rayN 风格顶栏（网页版效果图）。
-  /// 宽屏一行：品牌 → 分组胶囊 → 视图切换 → 测全部延迟 → 测当前分组延迟 →
-  /// 代理/TUN 开关 → 代理模式下拉 → 深色切换 → 右侧栏按钮 → 扫码添加 → 设置齿轮；
-  /// 窄屏自动换行（胶囊占满一行）。
+  /// 宽屏一行：品牌 → 分组胶囊 → 视图切换 → 代理/TUN 开关 → 代理模式下拉
+  /// → 深色切换 → 右侧栏按钮 → 扫码添加 → 设置齿轮；窄屏自动换行
+  /// （胶囊占满一行）。
 
   /// karing-v2：顶栏中间控件（aa 2026-12-09：工具栏位置可切换）。
   /// 横向（top 置顶栏）时控件排成一行、间距用宽；竖向（left 左侧栏）
-  /// 时控件上下叠、间距用高。其余逻辑（开关、视图、测速、规则、下拉、
-  /// 深色、右侧栏、扫码、设置）两边共用同一份，不分叉。
+  /// 时控件上下叠、间距用高。其余逻辑（开关、视图、规则、下拉、深色、
+  /// 右侧栏、扫码、设置）两边共用同一份，不分叉。
   List<Widget> _middleControlWidgets({
     bool vertical = false,
     required bool hasSettingBadge,
@@ -2768,37 +2768,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
         gap(2),
-        // karing-v2：两个测速图标为一组、共一个背景框（aa 2026-12-08）。
-        // 测全部延迟 + 测当前分组延迟在框里紧挨着。
-        // karing-v2：竖排时两个图标上下叠、不并排（aa 2026-12-09）。
-        _topIconBox(
-          vertical: vertical,
-          children: [
-            _topIconButton(
-              icon: Icons.bolt,
-              tooltip: "测试全部延迟",
-              onPressed: _tableTesting
-                  ? null
-                  : () => _tableKey.currentState?.testAll(),
-            ),
-            _topIconButton(
-              icon: Icons.speed,
-              tooltip: "测当前分组延迟",
-              onPressed: _tableTesting
-                  ? null
-                  : () => _tableKey.currentState?.testCurrentGroup(),
-            ),
-          ],
-        ),
+        // karing-v2：第 79 点：功能栏的两个测延迟图标都取消（aa
+        // 2026-12-11）。测当前组延迟走表头“延迟”列那颗测速表
+        // （第 78 点），测全部延迟暂无工具栏入口（切到“所有”分
+        // 组再点表头那颗即测全部）。测着时的转圈保留，表头点测
+        // 时也要看得到进度。
         if (_tableTesting)
           const SizedBox(
             width: 16,
             height: 16,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-        // karing-v2：测速框与规则模式之间竖排时留 4px（aa 2026-12-09：
-        // 左侧栏间距统一 4px；原来竖排是 0px 紧挨着。横排不动）。
-        if (vertical) gap(4),
         // karing-v2：代理模式切换（aa 2026-12-08：折叠图标默认贴着前
         // 面文字，不要固定距离）。不用 DropdownButton——它按最宽的那
         // 项（全局代理/绕过大陆）定宽，选“规则”这种短词时箭头离文字

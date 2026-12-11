@@ -4317,6 +4317,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         PopupMenuItem(value: "start", child: Text("启动节点")),
         PopupMenuItem(value: "edit", child: Text("编辑节点")),
         PopupMenuItem(value: "copy", child: Text("复制节点")),
+        PopupMenuItem(value: "clone", child: Text("克隆节点")),
         PopupMenuItem(value: "latency", child: Text("测延迟")),
         PopupMenuItem(value: "restart", child: Text("重启服务")),
         PopupMenuItem(value: "delete", child: Text("删除节点")),
@@ -4336,6 +4337,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         break;
       case "copy":
         await _copyServer(server);
+        break;
+      case "clone":
+        await _cloneServer(server);
         break;
       case "latency":
         await _testOne(server);
@@ -4593,6 +4597,60 @@ class ServerTableCardState extends State<ServerTableCard> {
       const SnackBar(
         content: Text("节点链接已复制到剪贴板"),
         duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  /// karing-v2：第 80 点：克隆节点（aa 2026-12-11：右键菜单加克隆当前
+  /// 节点，克隆的节点自动添加到当前组节点列表的最末尾）。跟“复制节点”
+  /// 不是一回事：复制是把分享链接拷到剪贴板，克隆是在列表里新建一个
+  /// 一模一样的节点。clone() 是浅拷（raw 共用同一个 Map，改克隆
+  /// 会改到原节点），所以这里用 JSON 来回一趟把 raw 深拷一份；
+  /// 名字取“原名 副本”，重名就往后加数字；延迟/出口信息清掉
+  /// （新节点还没测过）；加到同分组末尾、保存、刷新表格。
+  Future<void> _cloneServer(ProxyConfig server) async {
+    final group = ServerManager.getByGroupId(server.groupid);
+    if (group == null) {
+      if (!mounted) {
+        return;
+      }
+      await DialogUtils.showAlertDialog(context, "找不到该节点所在分组");
+      return;
+    }
+    final cloned = server.clone();
+    if (server.raw != null) {
+      cloned.raw = jsonDecode(jsonEncode(server.raw));
+    }
+    final existingTags = group.servers.map((e) => e.tag).toSet();
+    final baseTag = "${server.tag} 副本";
+    var newTag = baseTag;
+    var n = 2;
+    while (existingTags.contains(newTag)) {
+      newTag = "$baseTag $n";
+      n++;
+    }
+    cloned.tag = newTag;
+    if (cloned.raw is Map) {
+      (cloned.raw as Map)["tag"] = newTag;
+    }
+    cloned.latency = "";
+    cloned.outletip = "";
+    cloned.outletregion = "";
+    cloned.groupid = server.groupid;
+    group.servers.add(cloned);
+    cloned.index = group.servers.length - 1;
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _orderedServers = List.of(widget.servers);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("已克隆节点「$newTag」，已添加到列表末尾"),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -4880,13 +4938,19 @@ class ServerTableCardState extends State<ServerTableCard> {
     // karing-v2：编辑窗按 v2rayN 的样子居中显示（aa 2026-12-08：原
     // 来贴着被点的行弹，行在下面时窗被压得很矮、内容要滚着看；改成
     // 居中窗口，加长到屏高的 88%，一次展现全部编辑内容）。
+    // karing-v2：第 77 点：加长到屏高的 96%（aa 2026-12-11：创建
+    // 节点面板加长、显示出全部内容，不要老是滑动鼠标查看下面的内
+    // 容）。88% 时 VMess 整面板（服务器 7 行 + 传输 3 行 + TLS 5
+    // 行 + 按钮）仍比窗高，底部要滚着看；96% 是能留在屏内的上限，
+    // 上下各留约 2% 边，再高就贴到屏边了。内容比窗矮时窗照样按内
+    // 容收窄，不会硬撑满 96%。
     // 宽 640（屏窄时留 16px 边）。
     final screenSize = MediaQuery.of(context).size;
     const dialogWidth = 640.0;
     final width = dialogWidth < screenSize.width - 16
         ? dialogWidth
         : screenSize.width - 16;
-    final dialogMaxHeight = screenSize.height * 0.88;
+    final dialogMaxHeight = screenSize.height * 0.96;
 
     final saved = await showGeneralDialog<bool>(
       context: context,
@@ -4909,21 +4973,43 @@ class ServerTableCardState extends State<ServerTableCard> {
                   constraints: BoxConstraints(maxHeight: dialogMaxHeight),
                   child: StatefulBuilder(
                     builder: (dialogContext, setDialogState) {
+                      // karing-v2：第 76 点：节点编辑面板按 v2rayN 的样子排
+                      // （aa 2026-12-11：不要胶囊长框，左边是名称、右边是
+                      // 填入项/选择项）。每行左边固定宽放名称、右边是输入
+                      // 框/下拉框/开关；输入框只留底线、不要浮动标签。
+                      // 名称列宽 170（对话框宽 640、内容宽 600，名称约占
+                      // 三成；长名称自动换行、与输入框上下居中对齐）。
+                      Widget fieldRow(String label, Widget child) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 170,
+                                child: Text(label),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(child: child),
+                            ],
+                          ),
+                        );
+                      }
+
                       Widget field(
                         String label,
                         TextEditingController ctl, {
                         TextInputType? keyboardType,
                         bool obscure = false,
                       }) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: TextField(
+                        return fieldRow(
+                          label,
+                          TextField(
                             controller: ctl,
                             keyboardType: keyboardType,
                             obscureText: obscure,
-                            decoration: InputDecoration(
-                              labelText: label,
-                              border: const UnderlineInputBorder(),
+                            decoration: const InputDecoration(
+                              border: UnderlineInputBorder(),
                               isDense: true,
                             ),
                           ),
@@ -4950,13 +5036,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                           );
                         }
 
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: TextField(
+                        return fieldRow(
+                          label,
+                          TextField(
                             controller: ctl,
                             keyboardType: TextInputType.number,
                             decoration: InputDecoration(
-                              labelText: label,
                               border: const UnderlineInputBorder(),
                               isDense: true,
                               suffixIcon: Column(
@@ -4995,15 +5080,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                         ValueChanged<String> onChanged, {
                         Map<String, String>? labels,
                       }) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: DropdownButtonFormField<String>(
+                        return fieldRow(
+                          label,
+                          DropdownButtonFormField<String>(
                             initialValue: options.contains(value)
                                 ? value
                                 : options.first,
-                            decoration: InputDecoration(
-                              labelText: label,
-                              border: const UnderlineInputBorder(),
+                            decoration: const InputDecoration(
+                              border: UnderlineInputBorder(),
                               isDense: true,
                             ),
                             items: options
@@ -5021,6 +5105,25 @@ class ServerTableCardState extends State<ServerTableCard> {
                                 onChanged(v);
                               }
                             },
+                          ),
+                        );
+                      }
+
+                      // karing-v2：第 76 点：开关行也走左右两栏（名称在左、
+                      // 开关在右），不用 SwitchListTile 的通栏样式。
+                      Widget switchRow(
+                        String label,
+                        bool value,
+                        ValueChanged<bool> onChanged,
+                      ) {
+                        return fieldRow(
+                          label,
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Switch(
+                              value: value,
+                              onChanged: onChanged,
+                            ),
                           ),
                         );
                       }
@@ -5056,9 +5159,54 @@ class ServerTableCardState extends State<ServerTableCard> {
                     // karing-v2：VMess 的用户 ID 带“生成”按钮、字段顺序
                     // 按 v2rayN 来（aa 2026-12-08：一比一复制 v2 的
                     // VMess 面板），所以 VMess 不走这里的通用用户 ID 框，
-                    // 在下面 isVmess 那块单独排；VLESS/TUIC 仍走这里。
-                    if (showUuid && !isVmess) field("用户ID(uuid)", uuidCtl),
+                    // 在下面 isVmess 那块单独排；VLESS 第 81 点也单独
+                    // 排（带生成按钮）；TUIC 仍走这里。
+                    if (showUuid && !isVmess && !isVless)
+                      field("用户ID(uuid)", uuidCtl),
                     if (isVless) ...[
+                      // karing-v2：第 81 点：VLESS 的用户 ID 也带“生成”
+                      // 按钮（aa 2026-12-11：v2 的 VLESS 面板里用户 ID
+                      // 后面有个生成按钮）。跟 VMess 那行一样：左边名
+                      // 称、右边输入框 + 绿色“生成”按钮，点一下随机生
+                      // 成一个 UUID 填进去。
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const SizedBox(
+                              width: 170,
+                              child: Text("用户 ID (id)"),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: uuidCtl,
+                                decoration: const InputDecoration(
+                                  border: UnderlineInputBorder(),
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor:
+                                    const Color(0xFF4CAF50),
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () {
+                                uuidCtl.text = const Uuid().v4();
+                                uuidCtl.selection =
+                                    TextSelection.collapsed(
+                                  offset: uuidCtl.text.length,
+                                );
+                              },
+                              child: const Text("生成"),
+                            ),
+                          ],
+                        ),
+                      ),
                       dropdown(
                         "流控(flow)",
                         flow,
@@ -5075,6 +5223,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                         (v) => setDialogState(() => vlessEncryption = v),
                         labels: const {"": "无"},
                       ),
+                      // karing-v2：第 81 点：VLESS 也加“开启 Mux 多路
+                      // 复用”开关（aa 2026-12-11：v2 的 VLESS 面板里
+                      // 有这个开关；sing-box 出站认 mux.enabled）。
+                      switchRow(
+                        "开启 Mux 多路复用",
+                        mux,
+                        (v) => setDialogState(() => mux = v),
+                      ),
                     ],
                     if (isVmess) ...[
                       // karing-v2：VMess 面板按 v2rayN 一比一排
@@ -5084,13 +5240,17 @@ class ServerTableCardState extends State<ServerTableCard> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
+                            const SizedBox(
+                              width: 170,
+                              child: Text("用户 ID (id)"),
+                            ),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: TextField(
                                 controller: uuidCtl,
                                 decoration: const InputDecoration(
-                                  labelText: "用户 ID (id)",
                                   border: UnderlineInputBorder(),
                                   isDense: true,
                                 ),
@@ -5126,12 +5286,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                         securityOptions,
                         (v) => setDialogState(() => security = v),
                       ),
-                      SwitchListTile(
-                        title: const Text("开启 Mux 多路复用"),
-                        value: mux,
-                        onChanged: (v) =>
-                            setDialogState(() => mux = v),
-                        contentPadding: EdgeInsets.zero,
+                      switchRow(
+                        "开启 Mux 多路复用",
+                        mux,
+                        (v) => setDialogState(() => mux = v),
                       ),
                     ],
                     if (showUserPass) ...[
@@ -5148,12 +5306,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                       field("密码", passCtl, obscure: true),
                       // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                       // SS 的 UDP over TCP（v2rayN 叫 UoT）。
-                      SwitchListTile(
-                        title: const Text("UDP over TCP (uot)"),
-                        value: uot,
-                        onChanged: (v) =>
-                            setDialogState(() => uot = v),
-                        contentPadding: EdgeInsets.zero,
+                      switchRow(
+                        "UDP over TCP (uot)",
+                        uot,
+                        (v) => setDialogState(() => uot = v),
                       ),
                     ],
                     if (showPasswordOnly)
@@ -5311,6 +5467,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                         ),
                         field("额外配置(extra)", xhttpExtraCtl),
                       ],
+                      // karing-v2：第 81 点：VLESS 也加 Finalmask（aa
+                      // 2026-12-11：v2 的 VLESS 面板里有这行）。v2 里
+                      // 这行在传输区末尾、跟 network 无关（ws 也显
+                      // 示），所以放传输区末尾、不放 tcp 那块里；
+                      // VMess 那行还在 tcp 块里，没动。
+                      if (isVless) field("Finalmask", finalmaskCtl),
                     ],
                     if (hasTlsSection) ...[
                       const Divider(),
@@ -5343,12 +5505,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                         // ALPN（截图里 v2rayN 就有，Karing 之前没有；多个
                         // 用逗号隔开，如 h2,http/1.1）。
                         field("Alpn（多个用逗号隔开）", alpnCtl),
-                        SwitchListTile(
-                          title: const Text("允许不安全的证书(insecure)"),
-                          value: tlsInsecure,
-                          onChanged: (v) =>
-                              setDialogState(() => tlsInsecure = v),
-                          contentPadding: EdgeInsets.zero,
+                        switchRow(
+                          "允许不安全的证书(insecure)",
+                          tlsInsecure,
+                          (v) => setDialogState(() => tlsInsecure = v),
                         ),
                         if (tlsMode == "reality") ...[
                           field("PublicKey", publicKeyCtl),
@@ -5574,15 +5734,17 @@ class ServerTableCardState extends State<ServerTableCard> {
       } else {
         raw["alter_id"] = alterId;
       }
-      // karing-v2：VMess 开启 Mux 多路复用（aa 2026-12-08：v2rayN
-      // 面板里的开关；sing-box 出站认 mux.enabled）。
+    }
+    // karing-v2：第 81 点：Mux 与 Finalmask 的保存从只认 VMess 改
+    // 成 VMess 与 VLESS 都存（aa 2026-12-11：v2 的 VLESS 面板里
+    // 也有这两项；sing-box 出站认 mux.enabled，Finalmask 只存
+    // 下来、sing-box 不认它）。
+    if (isVmess || isVless) {
       if (mux) {
         raw["mux"] = {"enabled": true};
       } else {
         raw.remove("mux");
       }
-      // karing-v2：VMess Finalmask（aa 2026-12-08：v2rayN 面板
-      // 里的框；sing-box 不认它，只存下来、编辑时照样显示）。
       final finalmask = finalmaskCtl.text.trim();
       if (finalmask.isEmpty) {
         raw.remove("finalmask");
@@ -6046,6 +6208,23 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
+  /// karing-v2：第 78 点：表头延迟列改成测当前组延迟按钮（aa 2026-12-11：
+  /// “延迟”点一下就测当前组延迟）。图标用 Icons.speed，跟顶栏“测当前
+  /// 分组延迟”同一个功能、同一个图标；悬停/长按弹出说明“点击测试当前
+  /// 组延迟”。测着的时候禁用，防重复点。排序按钮不动（九宫格那边还
+  /// 在用 _latencySortButton，表头这里只是不再用它）。
+  Widget _latencyTestButton() {
+    final testing = ServerManager.isTestLatency(widget.currentGroupId);
+    return IconButton(
+      tooltip: "点击测试当前组延迟",
+      iconSize: 16,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+      onPressed: testing ? null : _testCurrentGroup,
+      icon: const Icon(Icons.speed),
+    );
+  }
+
   /// karing-v2：延迟排序按钮（表头延迟列 + 九宫格自定义滑条旁共用）：
   /// 图标是上下箭头（aa 2026-12-07：改为上下箭头金黄色图标），金黄色；
   /// 提示写的是下一点会做的事（三档循环：从低到高 → 从高到低 →
@@ -6100,15 +6279,14 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
             const SizedBox(width: 4),
-            // karing-v2：排序图标的框与每行 ⚡ 的框同尺寸（24×28，
-            // aa 2026-12-08：排序图标与测延迟图标对齐）。之前排序按
-            // 钮是裸 IconButton，默认点按目标把它撑到 48 宽，图标中
-            // 心落在 78；⚡ 被 SizedBox 定死 24 宽、中心在 66，两边
-            // 差 12px。都定死 24×28，图标都落框正中、同一条竖线。
+            // karing-v2：第 78 点：延迟列图标改成测当前组延迟（aa
+            // 2026-12-11），框还是 24×28、与每行 ⚡ 对齐在同一条竖线
+            //（aa 2026-12-08 定的对齐关系不变，只是图标从排序上下
+            // 箭头换成测速表、功能从排序换成测当前组延迟）。
             SizedBox(
               width: 24,
               height: 28,
-              child: _latencySortButton(),
+              child: _latencyTestButton(),
             ),
             const Expanded(child: SizedBox()),
           ] else
