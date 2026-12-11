@@ -383,7 +383,6 @@ class SettingConfigItemUIScreen {
   bool selectServerHideRecommand = false;
   bool selectServerHideRecent = false;
   bool selectServerHideFav = false;
-  bool hideUnusedDiversionGroup = false;
   String myLink = "";
   String backgroundImageType = backgroundTypeDisable;
   String backgroundImageUrl = "";
@@ -402,7 +401,6 @@ class SettingConfigItemUIScreen {
     'select_server_hide_recommand': selectServerHideRecommand,
     'select_server_hide_recent': selectServerHideRecent,
     'select_server_hide_fav': selectServerHideFav,
-    'hide_unused_diversion_group': hideUnusedDiversionGroup,
     'my_link': myLink,
     'background_image_type': backgroundImageType,
     'background_image': backgroundImageUrl,
@@ -444,7 +442,6 @@ class SettingConfigItemUIScreen {
     selectServerHideRecommand = map["select_server_hide_recommand"] ?? false;
     selectServerHideRecent = map["select_server_hide_recent"] ?? false;
     selectServerHideFav = map["select_server_hide_fav"] ?? false;
-    hideUnusedDiversionGroup = map["hide_unused_diversion_group"] ?? false;
     myLink = map["my_link"] ?? "";
 
     final backgroundImageType_ = map["background_image_type"];

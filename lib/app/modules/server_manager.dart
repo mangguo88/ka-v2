@@ -2929,6 +2929,15 @@ class ServerManager {
     return pc;
   }
 
+  // karing-v2：第 58 点：策略组当当前出站时的占位节点（tag 为策略组别名）。
+  static ProxyConfig getPolicyGroup({String? tag}) {
+    ProxyConfig pc = ProxyConfig();
+    pc.type = getPolicyGroupId();
+    pc.groupid = getPolicyGroupId();
+    pc.tag = tag ?? "";
+    return pc;
+  }
+
   static ProxyConfig getDirect() {
     _direct.type = getDirectGroupId();
     _direct.groupid = getDirectGroupId();
@@ -2957,6 +2966,11 @@ class ServerManager {
 
   static String getUrltestGroupId() {
     return kOutboundTypeUrltest;
+  }
+
+  // karing-v2：第 58 点：策略组分组 id（跟自定义自动选择的 urltest 分开）。
+  static String getPolicyGroupId() {
+    return "policy_group";
   }
 
   static String getCustomGroupId() {

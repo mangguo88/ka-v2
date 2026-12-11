@@ -1937,9 +1937,22 @@ class SingboxConfigBuilder {
       String hostSuffixfix = ".${remoteConfig.host}";
       // karing-v2：第 40 点：A 关着时 Karing 分流组整段不编入
       //（纯 v2rayN 或无规则）；A 开着时与改动前完全一致。
-      var diversionGroupsToApply = setting.ruleSets.enableKaringDiversion
-          ? diversionGroups
-          : <Tuple2<DiversionRulesGroup, ProxyConfig>>[];
+      // karing-v2：第 53 点：机场（VPN服务商）分流组单独处理——
+      // 只看“禁用VPN服务商分流规则”开关，跟 ka 开关无关
+      //（跟私有网络直连一样，是独立的路由规则）。
+      // 其他组（自定义、GeoSite、GeoIP、final、ACL）仍只在 ka 开着时编入。
+      var diversionGroupsToApply = diversionGroups.where((item) {
+        var rg = item.item1;
+        bool isIspGroup = rg.groupid != ServerManager.getCustomGroupId() &&
+            rg.groupid != ServerManager.getFinalGroupId() &&
+            rg.groupid != ServerManager.getGeoSiteGroupId() &&
+            rg.groupid != ServerManager.getGeoIpGroupId() &&
+            rg.groupid != ServerManager.getAclGroupId();
+        if (isIspGroup) {
+          return !setting.ruleSets.disableISPDiversionGroup;
+        }
+        return setting.ruleSets.enableKaringDiversion;
+      }).toList();
       for (var item in diversionGroupsToApply) {
         DiversionRulesGroup rg = item.item1;
         ProxyConfig pc = item.item2;
@@ -2059,8 +2072,10 @@ class SingboxConfigBuilder {
               continue;
             }
           } else {
-            if (setting.ruleSets.disableISPDiversionGroup ||
-                !group.enableDiversionRules) {
+            // karing-v2：第 53 点：禁用VPN服务商的判断已移到上面
+            // 的 diversionGroupsToApply 过滤里（跟 ka 开关无关），
+            // 这里只看分组自身的启用开关。
+            if (!group.enableDiversionRules) {
               continue;
             }
           }

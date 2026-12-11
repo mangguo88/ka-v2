@@ -268,10 +268,19 @@ class NoticeManager {
     _selfNotice.filePath = await PathUtils.noticeFilePath();
     _selfNotice.checkUpdate = _onCheckUpdate;
     await _selfNotice.load();
-    // karing-v2：首次使用推送第一条通知（aa 2026-12-09：内容是隐私政
-    // 策与法律声明）。本地生成、不走远程 URL；通知列表为空时才种一
-    // 条，已有通知就不再种，避免重复。
-    _seedFirstUseNotice();
+    // karing-v2：第 59 点：取消首次使用默认发的“隐私政策与法律声明”
+    // 通知（aa 2026-12-11 17:24：第一次使用点下一步到节点面板后，
+    // 不想要这条默认发的空白通知）。第 38 点的 _seedFirstUseNotice
+    // 已删，这里顺手清掉已存的那条（标题 + 过期 2099-12-31 + 无 url
+    // 三者都对上才删），清完写回；以后新装不再种。
+    int before = _selfNotice.notice.items.length;
+    _selfNotice.notice.items.removeWhere((item) =>
+        item.title == "隐私政策与法律声明" &&
+        item.expireTime == "2099-12-31" &&
+        item.url.isEmpty);
+    if (_selfNotice.notice.items.length != before) {
+      await _selfNotice.save();
+    }
 
     VPNService.onEventStateChanged.add((
       FlutterVpnServiceState state,
@@ -305,35 +314,6 @@ class NoticeManager {
         callback();
       }
     });
-  }
-
-  static void _seedFirstUseNotice() {
-    if (_selfNotice.notice.items.isNotEmpty) {
-      return;
-    }
-    final now = DateTime.now();
-    NoticeItem item = NoticeItem();
-    item.readed = false;
-    item.updateTime = now.toString();
-    // karing-v2：过期时间设到 2099 年，通知不过期；不设的话 30 天后
-    // 加载时会被 Notice.fromJson 按更新时间过滤掉。
-    item.expireTime = "2099-12-31";
-    item.title = "隐私政策与法律声明";
-    item.content = "隐私政策\n"
-        "本项目不收集、存储或传输任何用户信息，不获取任何个人数据，不进行任何数据上报，也不会向任何第三方分享或出售任何数据。\n"
-        "\n"
-        "法律声明\n"
-        "一、项目来源与知识产权声明\n"
-        "本项目基于开源项目 karing 与 v2rayN 两款代理软件合并、修改与二次开发而来。karing 与 v2rayN 的相关知识产权（包括但不限于商标权、著作权）归其各自权利人所有。本项目尊重并承认上述权利，不主张对 karing、v2rayN 原有知识产权的任何权利。\n"
-        "\n"
-        "二、使用范围\n"
-        "本项目仅供技术交流与学习研究使用，不设置任何收费规则，不开展任何商业活动，不以营利为目的。\n"
-        "\n"
-        "三、政策更新与停止分享\n"
-        "本项目可能因法律法规、行业标准或业务变化等原因，不定期更新本声明，或停止分享本项目，恕不另行通知。请定期查阅本声明，以了解最新内容。";
-    item.url = "";
-    _selfNotice.notice.items.insert(0, item);
-    _selfNotice.save();
   }
 
   static Future<void> save() async {

@@ -35,6 +35,9 @@ class DiversionRulesScreen extends LasyRenderingStatefulWidget {
 class DiversionRulesScreenState
     extends LasyRenderingState<DiversionRulesScreen> {
   final Set<String> _allOutboundsTags = {};
+  // karing-v2：第 51 点：ka规则的设置（私有网络直连、禁用VPN服务商、
+  // 自定义分流组、GeoSite、GeoIP、final）收进“规则配置”里，默认折叠。
+  bool _kaRuleConfigExpanded = false;
   @override
   void initState() {
     super.initState();
@@ -182,7 +185,29 @@ class DiversionRulesScreenState
     // 不同时开，打开一个就关掉另一个（打开谁就用谁的规则）。
     // 开关改完下次重连生效（跟其他规则改动一样）。
     {
-      // v2规则分组：开关 + 路由方案 + 生效规则预览。
+      // karing-v2：第 49 点 生效规则预览是 v2规则 + 内置 + ka规则 +
+      // final 的总预览（按生成顺序排），单独成组放页面第一行，
+      // 不再塞进 v2分组里。
+      List<GroupItemOptions> options = [
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "生效规则预览",
+            onPush: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  settings: RoutingPreviewScreen.routeSettings(),
+                  builder: (context) => const RoutingPreviewScreen(),
+                ),
+              );
+            },
+          ),
+        ),
+      ];
+      groupOptions.add(GroupItem(options: options));
+    }
+    {
+      // v2规则分组：开关 + 路由方案。
       List<GroupItemOptions> options = [
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
@@ -216,20 +241,6 @@ class DiversionRulesScreenState
             },
           ),
         ),
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: "生效规则预览",
-            onPush: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  settings: RoutingPreviewScreen.routeSettings(),
-                  builder: (context) => const RoutingPreviewScreen(),
-                ),
-              );
-            },
-          ),
-        ),
       ];
       groupOptions.add(GroupItem(options: options));
     }
@@ -256,47 +267,27 @@ class DiversionRulesScreenState
       groupOptions.add(GroupItem(options: options));
     }
     {
+      // karing-v2：第 51 点：ka规则的设置收进“规则配置”里，默认折叠；
+      // 点它展开/收起。下面 4 项（自定义分流组、GeoSite、GeoIP、
+      // final）只有展开时才列出来。
       List<GroupItemOptions> options = [
         GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: tcontext.SettingsScreen.hideUnusedDiversionGroup,
-            switchValue: settingConfig.uiScreen.hideUnusedDiversionGroup,
-            onSwitch: (bool value) async {
-              settingConfig.uiScreen.hideUnusedDiversionGroup = value;
-              setState(() {});
-            },
-          ),
-        ),
-      ];
-
-      List<GroupItemOptions> options1 = [
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: tcontext.SettingsScreen.privateDirect,
-            tips: "${tcontext.meta.rule}/${tcontext.meta.global}",
-            switchValue: settingConfig.privateDirect,
-            onSwitch: (bool value) async {
-              settingConfig.privateDirect = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: tcontext.SettingsScreen.disableISPDiversionGroup,
-            switchValue: settingConfig.ruleSets.disableISPDiversionGroup,
-            onSwitch: (bool value) async {
-              settingConfig.ruleSets.disableISPDiversionGroup = value;
-              SettingManager.setDirty(true);
-              setState(() {});
+          pushOptions: GroupItemPushOptions(
+            name: "规则配置",
+            text: _kaRuleConfigExpanded ? "收起" : "展开",
+            onPush: () async {
+              setState(() {
+                _kaRuleConfigExpanded = !_kaRuleConfigExpanded;
+              });
             },
           ),
         ),
       ];
       groupOptions.add(GroupItem(options: options));
-      groupOptions.add(GroupItem(options: options1));
     }
+    // karing-v2：第 51 点：ka规则的设置先收进这个临时列表，
+    // 展开时再一次性加进 groupOptions（顺序不变）。
+    List<GroupItem> kaRuleConfigGroups = [];
 
     for (var group in diversionGroupConfig.items) {
       ServerConfigGroupItem? srg = ServerManager.getByGroupId(group.groupid);
@@ -313,11 +304,8 @@ class DiversionRulesScreenState
       if (srg.enableDiversionRules) {
         for (var item in group.groups) {
           var selected = getSelected(item);
-          if (selected.item1.groupid.isEmpty) {
-            if (settingConfig.uiScreen.hideUnusedDiversionGroup) {
-              continue;
-            }
-          }
+          // karing-v2：第 50 点“隐藏未启用的分流规则”已取消，
+          // 没选动作的分组也列出来（默认全部显示）。
           String text = "";
           bool invalid = false;
           if (selected.item2.isNotEmpty) {
@@ -386,7 +374,7 @@ class DiversionRulesScreenState
           ),
         ),
       );
-      groupOptions.add(GroupItem(options: options));
+      kaRuleConfigGroups.add(GroupItem(options: options));
     }
     //geosite
     if (settingConfig.ruleSets.enableGeoSite) {
@@ -405,7 +393,7 @@ class DiversionRulesScreenState
           );
         }
       }
-      groupOptions.add(
+      kaRuleConfigGroups.add(
         GroupItem(name: tcontext.meta.rulesetGeoSite, options: options),
       );
     }
@@ -424,7 +412,7 @@ class DiversionRulesScreenState
           ),
         );
       }
-      groupOptions.add(
+      kaRuleConfigGroups.add(
         GroupItem(name: tcontext.meta.rulesetGeoIp, options: options),
       );
     }
@@ -451,7 +439,46 @@ class DiversionRulesScreenState
         ),
       );
 
-      groupOptions.add(GroupItem(name: tcontext.routeFinal, options: options));
+      kaRuleConfigGroups.add(GroupItem(name: tcontext.routeFinal, options: options));
+    }
+
+    // karing-v2：第 51 点：“规则配置”展开时才把 ka规则的设置列出来；
+    // 默认折叠，不展示。
+    if (_kaRuleConfigExpanded) {
+      groupOptions.addAll(kaRuleConfigGroups);
+    }
+    {
+      // karing-v2：第 52 点 / 第 54 点：私有网络直连、禁用VPN服务商分流规则
+      // 单独一项，常驻显示，放在整个“规则配置”折叠块下面
+      //（不在折叠里面，展开/收起都不影响它）。
+      // 私有网络直连跟 v2/ka 开关无关，两种模式下都生效；
+      // 禁用VPN服务商是机场规则的总开关（第 53 点已改成独立）。
+      List<GroupItemOptions> options1 = [
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: tcontext.SettingsScreen.privateDirect,
+            tips: "${tcontext.meta.rule}/${tcontext.meta.global}",
+            switchValue: settingConfig.privateDirect,
+            onSwitch: (bool value) async {
+              settingConfig.privateDirect = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: tcontext.SettingsScreen.disableISPDiversionGroup,
+            switchValue: settingConfig.ruleSets.disableISPDiversionGroup,
+            onSwitch: (bool value) async {
+              settingConfig.ruleSets.disableISPDiversionGroup = value;
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+      ];
+      groupOptions.add(GroupItem(options: options1));
     }
 
     return groupOptions;

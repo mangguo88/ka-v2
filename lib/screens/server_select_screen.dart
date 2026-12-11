@@ -111,6 +111,8 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
 
   final Map<String, ProxyConfig> _allOutboundTagMap = {};
   List<SingboxOutboundUrltest> _urltests = [];
+  // karing-v2：第 58 点：策略组（节点选择页里可当当前出站）。
+  List<SingboxOutboundUrltest> _policyUrltests = [];
   final List<ListViewMultiPartsItem> _listViewParts = [];
   final List<ProxyConfig> _recommend = [];
   Timer? _timer;
@@ -125,6 +127,9 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
         ServerManager.getDiversionCustomGroup();
 
     itemDiversion.remark = t.meta.custom;
+
+    // karing-v2：第 58 点：策略组默认展开（点标题可收起）。
+    _expandGroup.add(ServerManager.getPolicyGroupId());
 
     _loadRecommend();
     _buildData();
@@ -729,6 +734,102 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
         };
         _listViewParts.add(item);
       }
+    }
+
+    // karing-v2：第 58 点：策略组进节点选择页，可当当前出站（跟自定义自动选择
+    // 一样的用法：点一行就设为当前出站）。
+    if (widget.singleSelect != null &&
+        widget.singleSelect!.showUrltestGroup) {
+      if (_allOutboundTagMap.isEmpty) {
+        Set<String> allOutboundsTags = {};
+        Tuple2<List<ProxyConfig>, List<dynamic>> allOutbounds = Tuple2(
+          [],
+          [],
+        );
+        VPNService.getOutboundsWithoutUrltest(
+          allOutboundsTags,
+          allOutbounds,
+          null,
+        );
+        for (var proxy in allOutbounds.item1) {
+          _allOutboundTagMap[proxy.tag] = proxy;
+        }
+      }
+      // uniTag:false，tag 就是策略组别名（跟自定义自动选择一样）。
+      _policyUrltests = VPNService.getPolicyGroupUrltests(
+        _allOutboundTagMap.keys.toSet(),
+        uniTag: false,
+      ).toList();
+      if (_policyUrltests.isNotEmpty) {
+        ServerConfigGroupItem policyGroupItem = ServerConfigGroupItem();
+        policyGroupItem.groupid = ServerManager.getPolicyGroupId();
+        policyGroupItem.remark = "策略组";
+        ListViewMultiPartsItem headerItem = ListViewMultiPartsItem();
+        headerItem.creator = (data, index, bindNO) {
+          return createGroupProfile(
+            policyGroupItem,
+            false,
+            itemName: "策略组",
+            replaceCount: _policyUrltests.length,
+          );
+        };
+        _listViewParts.add(headerItem);
+        // 点标题可收起（默认展开，见 initState）；搜东西时不看收起状态。
+        if (_searchText.isEmpty &&
+            !_expandGroup.contains(policyGroupItem.groupid)) {
+          // 收起时只显示标题，不列策略组。
+        } else {
+          _addPolicyGroupRows(themes, searchTextReg);
+        }
+      }
+    }
+  }
+
+  // karing-v2：第 58 点：把策略组各行加进节点选择列表（跟自定义自动选择
+  // 各行的写法一样：显示最低延迟与可用数，点一行设为当前出站）。
+  void _addPolicyGroupRows(Themes themes, RegExp? searchTextReg) {
+    int count = 1;
+    for (var urltest in _policyUrltests) {
+      if (_searchText.isNotEmpty &&
+          !urltest.tag.toLowerCase().contains(_searchText) &&
+          (searchTextReg == null || !searchTextReg.hasMatch(urltest.tag))) {
+        continue;
+      }
+      ListViewMultiPartsItem item = ListViewMultiPartsItem();
+      item.data = urltest;
+      item.bindNO = count++;
+      item.creator = (data, index, bindNO) {
+        ProxyConfig server = ServerManager.getPolicyGroup(
+          tag: item.data.tag,
+        );
+        int avaliableCount = 0;
+        const int kMaxLatency = 10000;
+        int latency = kMaxLatency;
+        for (var tag in item.data.outbounds) {
+          var proxy = _allOutboundTagMap[tag];
+          if (proxy != null && proxy.latency.isNotEmpty) {
+            int? platency = int.tryParse(proxy.latency);
+            if (platency != null) {
+              avaliableCount += 1;
+              if (latency > platency) {
+                latency = platency;
+              }
+            }
+          }
+        }
+        if (latency != kMaxLatency) {
+          server.latency = latency.toString();
+        }
+        String count = "$avaliableCount/${item.data.outbounds.length}";
+        return createServer(
+          themes,
+          server,
+          bindNO!,
+          count: count,
+          showFav: false,
+        );
+      };
+      _listViewParts.add(item);
     }
   }
 

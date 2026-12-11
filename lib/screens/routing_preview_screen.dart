@@ -201,62 +201,63 @@ class _RoutingPreviewScreenState
         }
       }
 
-      // 4. Karing 分流组（A 开着才编入）。
+      // 4. Karing 分流组（A 开着才编入；机场组只看禁用开关，跟 A 无关）。
       {
         var section = _PreviewSection();
         section.title = "ka规则";
-        if (!setting.ruleSets.enableKaringDiversion) {
+        var diversionResult = ServerManager.getDiversionGroups();
+        List<Tuple3<DiversionRulesGroup, ProxyConfig, List<String>>>
+            diversionGroups = [];
+        if (diversionResult.error == null &&
+            diversionResult.data is List) {
+          diversionGroups = diversionResult.data ?? [];
+        }
+        // karing-v2：第 53 点：跟生成配置同一套过滤——机场组只看
+        // 禁用开关（跟 ka 开关无关），其他组只在 ka 开着时编入。
+        bool kaOff = !setting.ruleSets.enableKaringDiversion;
+        for (var item in diversionGroups) {
+          var rg = item.item1;
+          var pc = item.item2;
+          if (rg.groupid == ServerManager.getFinalGroupId()) {
+            continue;
+          }
+          ServerConfigGroupItem? group =
+              ServerManager.getByGroupId(rg.groupid);
+          if (group == null || !group.enable) {
+            continue;
+          }
+          bool isIspGroup = group.groupid !=
+                  ServerManager.getCustomGroupId() &&
+              rg.groupid != ServerManager.getGeoSiteGroupId() &&
+              rg.groupid != ServerManager.getGeoIpGroupId() &&
+              rg.groupid != ServerManager.getAclGroupId();
+          if (isIspGroup) {
+            if (setting.ruleSets.disableISPDiversionGroup ||
+                !group.enableDiversionRules) {
+              continue;
+            }
+          } else {
+            if (kaOff || !group.enableDiversionRules) {
+              continue;
+            }
+          }
+          String ruleTag =
+              pc.groupid == ServerManager.getCurrentSelectedGroupId()
+                  ? tagCurrent
+                  : pc.tag;
+          if (pc.groupid == ServerManager.getUrltestGroupId()) {
+            ruleTag = ServerManager.getUrltestTagForCustom(pc.tag);
+          }
           var row = _PreviewRow();
-          row.name = "开关已关，不生效";
+          row.name = "${rg.name}[${group.remark}]";
+          row.outbound = ruleTag;
+          section.rows.add(row);
+        }
+        if (section.rows.isEmpty) {
+          var row = _PreviewRow();
+          row.name = kaOff ? "开关已关，不生效" : "没有生效的分流组";
           row.outbound = "";
           section.rows.add(row);
-        } else {
-          var diversionResult = ServerManager.getDiversionGroups();
-          List<Tuple3<DiversionRulesGroup, ProxyConfig, List<String>>>
-              diversionGroups = [];
-          if (diversionResult.error == null &&
-              diversionResult.data is List) {
-            diversionGroups = diversionResult.data ?? [];
-          }
-          for (var item in diversionGroups) {
-            var rg = item.item1;
-            var pc = item.item2;
-            if (rg.groupid == ServerManager.getFinalGroupId()) {
-              continue;
-            }
-            ServerConfigGroupItem? group =
-                ServerManager.getByGroupId(rg.groupid);
-            if (group == null || !group.enable) {
-              continue;
-            }
-            if (group.groupid == ServerManager.getCustomGroupId()) {
-              if (!group.enableDiversionRules) {
-                continue;
-              }
-            } else {
-              if (setting.ruleSets.disableISPDiversionGroup ||
-                  !group.enableDiversionRules) {
-                continue;
-              }
-            }
-            String ruleTag =
-                pc.groupid == ServerManager.getCurrentSelectedGroupId()
-                    ? tagCurrent
-                    : pc.tag;
-            if (pc.groupid == ServerManager.getUrltestGroupId()) {
-              ruleTag = ServerManager.getUrltestTagForCustom(pc.tag);
-            }
-            var row = _PreviewRow();
-            row.name = "${rg.name}[${group.remark}]";
-            row.outbound = ruleTag;
-            section.rows.add(row);
-          }
-          if (section.rows.isEmpty) {
-            var row = _PreviewRow();
-            row.name = "没有生效的分流组";
-            row.outbound = "";
-            section.rows.add(row);
-          }
         }
         sections.add(section);
       }

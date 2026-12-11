@@ -20,6 +20,7 @@ import 'package:kav2/app/utils/log.dart';
 import 'package:kav2/app/utils/network_utils.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/policy_group_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/ruleset_codes_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
@@ -661,6 +662,37 @@ class VPNService {
     return urltests;
   }
 
+  // karing-v2：第 58 点：策略组编成 urltest 出站（sing-box 版；最低延迟/
+  // 故障转移/最稳定三者都是 urltest）。uniTag 为真时 tag 为 policy-<别名>，
+  // 假时 tag 为别名（节点选择页显示用，跟 getUrltests 的 uniTag 一个意思）。
+  static List<SingboxOutboundUrltest> getPolicyGroupUrltests(
+      Set<String> allOutboundsTags,
+      {bool uniTag = true}) {
+    List<SingboxOutboundUrltest> urltests = [];
+    PolicyGroups policyGroups = PolicyGroups.loadSync();
+    for (var group in policyGroups.groups) {
+      if (group.remark.isEmpty) {
+        continue;
+      }
+      String tag =
+          uniTag ? PolicyGroups.tagFor(group.remark) : group.remark;
+      if (uniTag && allOutboundsTags.contains(tag)) {
+        continue;
+      }
+      List<String> outbounds =
+          PolicyGroups.effectiveTags(group, allOutboundsTags);
+      if (outbounds.isEmpty) {
+        continue;
+      }
+      SingboxOutboundUrltest urltest = SingboxOutboundUrltest();
+      urltest.type = kOutboundTypeUrltest;
+      urltest.tag = tag;
+      urltest.outbounds = outbounds;
+      urltests.add(urltest);
+    }
+    return urltests;
+  }
+
   static Set<String> getOutboundsForUrltest(
     Set<String> allOutboundsTags,
     List<ProxyConfig> allOutboundProxys,
@@ -901,6 +933,9 @@ class VPNService {
     Set<String> urltestCustomGroupTags = {};
     List<SingboxOutboundUrltest> urltests =
         getUrltests(allOutboundsTags, uniTag: true, includeEmpty: false);
+    // karing-v2：第 58 点：策略组同样编成 urltest 出站。
+    List<SingboxOutboundUrltest> policyUrltests =
+        getPolicyGroupUrltests(allOutboundsTags);
 
     if (currentServer.groupid == ServerManager.getUrltestGroupId()) {
       if (currentServer.tag != kOutboundTagUrltest) {
@@ -920,7 +955,28 @@ class VPNService {
         }
       }
     }
+    // karing-v2：第 58 点：当前出站是策略组时，校验该策略组存在。
+    if (currentServer.groupid == ServerManager.getPolicyGroupId()) {
+      String tag = PolicyGroups.tagFor(currentServer.tag);
+      bool hasPolicy = false;
+      for (var urltest in policyUrltests) {
+        if (urltest.tag == tag) {
+          hasPolicy = true;
+          break;
+        }
+      }
+      if (!hasPolicy) {
+        return ReturnResultError(options.invalidServerError, report: false);
+      }
+    }
     for (var urltest in urltests) {
+      allOutbounds.item2.add(urltest.toJson());
+      allOutboundsTags.add(urltest.tag);
+      urltestCustomGroupTags.add(urltest.tag);
+    }
+
+    // karing-v2：第 58 点：策略组 urltest 出站进配置。
+    for (var urltest in policyUrltests) {
       allOutbounds.item2.add(urltest.toJson());
       allOutboundsTags.add(urltest.tag);
       urltestCustomGroupTags.add(urltest.tag);
@@ -938,6 +994,15 @@ class VPNService {
           "type": currentServer.type,
         };
       }
+      // karing-v2：第 58 点：当前出站是策略组时，指向该策略组的 urltest 出站。
+    } else if (currentServer.groupid == ServerManager.getPolicyGroupId()) {
+      if (selectOutboundTags.isEmpty) {
+        return ReturnResultError(options.expiredServerError, report: false);
+      }
+      selectOutbound = {
+        "tag": PolicyGroups.tagFor(currentServer.tag),
+        "type": currentServer.type,
+      };
     } else if (currentServer.groupid == ServerManager.getDirectGroupId() ||
         currentServer.groupid == ServerManager.getBlockGroupId()) {
       selectOutbound = {"tag": currentServer.tag, "type": currentServer.type};

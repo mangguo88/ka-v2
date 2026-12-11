@@ -360,6 +360,26 @@ class V2rayRoutingSchemes {
     }
   }
 
+  // 第 48 点：把已存的完美分流里谷歌邮箱规则还指着“黑五鸡”的，
+  // 改成当前选择（黑五鸡是 aa 的 v2ray 节点，不默认放进 KAV2）。
+  // 只改这一条，别的规则、别的方案不动。返回是否改过。
+  bool removePresetBlackChicken() {
+    bool changed = false;
+    for (var scheme in schemes) {
+      if (scheme.id != kPresetPerfectId) continue;
+      for (var rule in scheme.rules) {
+        if (rule.name == "谷歌邮箱" &&
+            rule.outbound == kNodeByTag &&
+            rule.serverName == "黑五鸡") {
+          rule.outbound = kCurrentSelected;
+          rule.serverName = "";
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
   // 一键导入规则集：把被删的预设方案补回来（已存在的预设不动，
   // 用户改过的预设也不重置）。返回补回的数量。
   int restorePresets() {
@@ -499,10 +519,11 @@ class V2rayRoutingSchemes {
           outbound: kBlock,
           match: ["geosite:category-ads-all"],
         ),
+        // 第 48 点：不默认指定“黑五鸡”（那是 aa 的 v2ray 节点），
+        // 走当前选择；想用指定节点在规则编辑页里自己加。
         _presetRule(
           name: "谷歌邮箱",
-          outbound: kNodeByTag,
-          serverName: "黑五鸡",
+          outbound: kCurrentSelected,
           match: ["mail.google.com"],
         ),
         _presetRule(
@@ -1051,7 +1072,13 @@ class V2rayRoutingSchemes {
       }
     } catch (err) {}
     ret.ensureDefault();
+    // 第 48 点：已存的完美分流里谷歌邮箱若还指着“黑五鸡”，
+    // 改成当前选择并写回文件。
+    bool fixedBlackChicken = ret.removePresetBlackChicken();
     _cache = ret;
+    if (fixedBlackChicken) {
+      await save();
+    }
     return ret;
   }
 
@@ -1081,6 +1108,8 @@ class V2rayRoutingSchemes {
       }
     } catch (err) {}
     ret.ensureDefault();
+    // 第 48 点：内存里同样去掉“黑五鸡”（写回文件由 load() 负责）。
+    ret.removePresetBlackChicken();
     _cache = ret;
     return ret;
   }

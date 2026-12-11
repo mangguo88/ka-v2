@@ -1078,6 +1078,15 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ),
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
+              // karing-v2：第 56 点：链式代理单独成项，不放分流页里。
+              name: "链式代理配置",
+              onPush: () async {
+                await onTapChainProxySettings();
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
               name: tcontext.SettingsScreen.autoSelect,
               onPush: () async {
                 await onTapAutoSelect();
@@ -2756,6 +2765,11 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     GroupHelper.showDeversion(context);
   }
 
+  // karing-v2：第 56 点：链式代理单独成项。
+  Future<void> onTapChainProxySettings() async {
+    GroupHelper.showChainProxySettings(context);
+  }
+
   Future<void> onTapAutoSelect() async {
     final tcontext = Translations.of(context);
     Future<List<GroupItem>> getOptions(
@@ -2915,45 +2929,9 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   setState(() {});
                 })),*/
       ];
-      List<GroupItemOptions> options1 = [
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: tcontext.SettingsScreen.autoSelectServerFavFirst,
-            tips: tcontext.SettingsScreen.autoSelectServerFavFirstTips,
-            switchValue: settingConfig.autoSelect.prioritizeMyFav,
-            onSwitch: (bool value) async {
-              settingConfig.autoSelect.prioritizeMyFav = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: tcontext.SettingsScreen.autoSelectServerFilter,
-            tips: tcontext.SettingsScreen.autoSelectServerFilterTips(
-              p: settingConfig.autoSelect.limitedNum,
-            ),
-            switchValue: settingConfig.autoSelect.filter,
-            onSwitch: (bool value) async {
-              settingConfig.autoSelect.filter = value;
-              SettingManager.setDirty(true);
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.SettingsScreen.autoSelectServerLimitedNum,
-            tips: tcontext.SettingsScreen.autoSelectServerLimitedNumTips,
-            text: settingConfig.autoSelect.limitedNum.toString(),
-            onPush: () async {
-              await onTapFilterInvalidServerNum();
-            },
-          ),
-        ),
-      ];
-      return [GroupItem(options: options), GroupItem(options: options1)];
+      // karing-v2：第 55 点：自动选择页下面三项取消——优先使用[我的收藏]、
+      // 过滤无效服务器、服务器数量上限（整组删掉，只留上面那组）。
+      return [GroupItem(options: options)];
     }
 
     await Navigator.push(
@@ -3263,48 +3241,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     }
     SettingManager.getConfig().uiScreen.myLink = text;
     setState(() {});
-  }
-
-  Future<String> onTapFilterInvalidServerNum() async {
-    final tcontext = Translations.of(context);
-
-    String? text = await DialogUtils.showTextInputDialog(
-      context,
-      tcontext.SettingsScreen.autoSelectServerLimitedNum,
-      SettingManager.getConfig().autoSelect.limitedNum.toString(),
-      null,
-      TextInputType.number,
-      [FilteringTextInputFormatter.digitsOnly],
-      (text) {
-        text = text.trim();
-        if (text.isEmpty) {
-          DialogUtils.showAlertDialog(
-            context,
-            tcontext.SettingsScreen.numInvalid,
-          );
-          return false;
-        }
-        int? value = int.tryParse(text);
-        if (value == null) {
-          DialogUtils.showAlertDialog(
-            context,
-            tcontext.SettingsScreen.numInvalid,
-          );
-          return false;
-        }
-        return true;
-      },
-    );
-    if (text == null) {
-      return "";
-    }
-    SettingManager.getConfig().autoSelect.limitedNum = int.parse(text);
-    if (SettingManager.getConfig().autoSelect.limitedNum > 100000) {
-      SettingManager.getConfig().autoSelect.limitedNum = 100000;
-    }
-    SettingManager.setDirty(true);
-    setState(() {});
-    return "";
   }
 
   Future<void> onTapHandleScheme() async {

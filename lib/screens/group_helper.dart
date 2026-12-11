@@ -52,6 +52,7 @@ import 'package:kav2/screens/region_settings_screen.dart';
 import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/statistics_records_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
+import 'package:kav2/screens/policy_group_screen.dart';
 import 'package:kav2/screens/urltest_group_custom_screen.dart';
 import 'package:kav2/screens/webview_helper.dart';
 import 'package:path/path.dart' as path;
@@ -1686,6 +1687,69 @@ class GroupHelper {
     );
   }
 
+  // karing-v2：第 56 点：链式代理单独成项，不放分流页里。
+  // 下面三行：单条设置链式代理（全局一条链）+ 链式代理组设置（按组设前置代理）
+  // + 策略组（第 58 点，v2rayN 策略组 sing-box 版）。
+  static Future<void> showChainProxySettings(BuildContext context) async {
+    Future<List<GroupItem>> getOptions(
+      BuildContext context,
+      SetStateCallback? setstate,
+    ) async {
+      List<GroupItemOptions> options = [
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "单条设置链式代理",
+            tips: "全局一条链：所有流量先经过你选的前置代理节点，再走当前节点出去。只设一条链时用这个。给某个自定义组设了前置代理后，这里就失效了。",
+            onPush: () async {
+              await showDeversionChainProxy(context);
+            },
+          ),
+        ),
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "链式代理组设置",
+            tips: "按组设置：每个自动选择组可以单独设前置代理，组里节点自动挑最快的。给组设了前置代理后，全局那条链就失效了；链式代理以后会废弃，都用组里这个。",
+            onPush: () async {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  settings: UrlTestGroupCustomScreen.routeSettings(),
+                  builder: (context) => const UrlTestGroupCustomScreen(),
+                ),
+              );
+            },
+          ),
+        ),
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "策略组",
+            tips: "一组节点 + 一个挑选策略（最低延迟/故障转移/最稳定），流量走到这个组时按策略自动挑节点用。点进去新建或编辑策略组，建好后在节点选择页里能当当前出站。",
+            onPush: () async {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  settings: PolicyGroupScreen.routeSettings(),
+                  builder: (context) => const PolicyGroupScreen(),
+                ),
+              );
+            },
+          ),
+        ),
+      ];
+
+      return [GroupItem(options: options)];
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: GroupScreen.routeSettings("chainProxySettings"),
+        builder: (context) =>
+            GroupScreen(title: "链式代理配置", getOptions: getOptions),
+      ),
+    );
+  }
+
   static Future<void> showDeversion(BuildContext context) async {
     final tcontext = Translations.of(context);
     Future<List<GroupItem>> getOptions(
@@ -1728,34 +1792,6 @@ class GroupHelper {
         ),
       ];
 
-      List<GroupItemOptions> options2 = [
-        ...[
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.SettingsScreen.chainProxy,
-              onPush: () async {
-                await showDeversionChainProxy(context);
-              },
-            ),
-          ),
-        ],
-      ];
-      List<GroupItemOptions> options30 = [
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.meta.urlTestCustomGroup,
-            onPush: () async {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  settings: UrlTestGroupCustomScreen.routeSettings(),
-                  builder: (context) => const UrlTestGroupCustomScreen(),
-                ),
-              );
-            },
-          ),
-        ),
-      ];
       List<GroupItemOptions> options3 = [
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
@@ -1790,8 +1826,6 @@ class GroupHelper {
       return [
         GroupItem(options: options),
         GroupItem(options: options1),
-        GroupItem(options: options2),
-        GroupItem(options: options30),
         GroupItem(options: options3),
       ];
     }

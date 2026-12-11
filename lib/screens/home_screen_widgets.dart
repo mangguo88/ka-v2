@@ -16,6 +16,7 @@ import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
 import 'package:kav2/app/utils/clash_api.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
+import 'package:kav2/app/utils/policy_group_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/region_flag_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
@@ -26,6 +27,7 @@ import 'package:kav2/screens/add_profile_by_scan_qrcode_screen.dart';
 import 'package:kav2/screens/common_widget.dart';
 import 'package:kav2/screens/dialog_utils.dart';
 import 'package:kav2/screens/group_helper.dart';
+import 'package:kav2/screens/policy_group_edit_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/themes.dart';
@@ -2493,23 +2495,58 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
   }
 
   Future<void> _createGroup() async {
-    // karing-v2：点新建分组直接进添加订阅链接页（aa 2026-12-08）：
-    // 有订阅链接就添加，没有也照样建分组（链接为空时那页的 onAdd
-    // 建一个本地空分组）。建完刷新分组列表，新分组出现在胶囊栏里。
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: AddProfileByLinkOrContentScreen.routeSettings(),
-        builder: (context) => const AddProfileByLinkOrContentScreen(
-          name: null,
-          urlOrContent: "",
-        ),
+    // karing-v2：第 60 点：点绿色“+”先弹两项选择，不再直接进添加订阅链接页。
+    // 1 创建新分组：原来那套（添加订阅链接页，有链接就添加，没有也照样建
+    // 本地空分组）；2 创建策略组：进策略组编辑页，建好后同步到节点面板。
+    List<Widget> widgets = [
+      ListTile(
+        title: const Text("创建新分组"),
+        onTap: () async {
+          Navigator.pop(context);
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              settings: AddProfileByLinkOrContentScreen.routeSettings(),
+              builder: (context) => const AddProfileByLinkOrContentScreen(
+                name: null,
+                urlOrContent: "",
+              ),
+            ),
+          );
+          widget.onGroupsChanged();
+          if (mounted) {
+            setState(() {});
+          }
+        },
       ),
-    );
-    widget.onGroupsChanged();
-    if (mounted) {
-      setState(() {});
-    }
+      ListTile(
+        title: const Text("创建策略组"),
+        onTap: () async {
+          Navigator.pop(context);
+          var result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              settings: PolicyGroupEditScreen.routeSettings(),
+              builder: (context) =>
+                  PolicyGroupEditScreen(group: PolicyGroup()),
+            ),
+          );
+          if (result is PolicyGroup) {
+            PolicyGroups data = await PolicyGroups.load();
+            data.groups.add(result);
+            PolicyGroups.setCache(data);
+            await PolicyGroups.save();
+            // 第 60 点：策略组同步到节点面板。
+            await PolicyGroups.syncToServerGroups();
+          }
+          widget.onGroupsChanged();
+          if (mounted) {
+            setState(() {});
+          }
+        },
+      ),
+    ];
+    showSheetWidgets(context: context, widgets: widgets);
   }
 
   /// karing-v2：编辑分组（aa 2026-12-08：分组右键菜单“改名”改为
@@ -2645,8 +2682,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     // karing-v2：“所有”胶囊显示全部节点数量（aa 2026-12-09：所有
     // 这里能显示所有节点数量吗。跟“所有”视图一致：全部组
     // 的节点数相加，不按 enable 过滤）。
-    final allCount =
-        widget.groups.fold<int>(0, (sum, g) => sum + g.servers.length);
+    // karing-v2：第 60 点：策略组分组是快照，不计入“所有”（否则节点重复算两遍）。
+    final allCount = widget.groups.fold<int>(
+      0,
+      (sum, g) => g.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix)
+          ? sum
+          : sum + g.servers.length,
+    );
     return Wrap(
       spacing: 0,
       runSpacing: 6,
@@ -3220,6 +3262,10 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (widget.currentGroupId == ThemeDefine.kAllGroupsId) {
       freshServers = [];
       for (final item in ServerManager.getConfig().items) {
+        // karing-v2：第 60 点：策略组分组是快照，不计入“所有”（否则节点重复出现两遍）。
+        if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix)) {
+          continue;
+        }
         freshServers.addAll(item.servers);
       }
     } else {

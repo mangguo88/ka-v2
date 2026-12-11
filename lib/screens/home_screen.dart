@@ -465,8 +465,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
     AccessibilityUtils.setAccessibilityEnabled(true);
     // karing-v2：首次使用向导只留三步（aa 2026-12-09：语言→国家与
-    // 地区→预置分流组，分流组点下一步直接到节点面板）。协议页已取消
-    // （隐私政策与法律声明改走首次使用通知，第 38 点），不再弹。
+    // 地区→预置分流组，分流组点下一步直接到节点面板）。协议页已取消；
+    // 首次使用通知也已取消（第 59 点，aa 2026-12-11 不要默认发的
+    // “隐私政策与法律声明”通知），不再弹。
     var tcontext = Translations.of(context);
     await Navigator.push(
       context,
