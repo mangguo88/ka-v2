@@ -7053,7 +7053,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 child: _latencyTestButton(),
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 26),
             SizedBox(
               width: 24,
               height: 28,
@@ -7217,7 +7217,10 @@ class ServerTableCardState extends State<ServerTableCard> {
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
         SizedBox(
-          width: 32,
+          // karing-v2: 44px 放得下 4 位延迟数值（aa 2026-12-12：
+          // 32px 只能显示到百位三位数）；⚡ 框起点 10+44+2=56，
+          // 表头排序框间隔同步改 26，仍与 ⚡ 对齐。
+          width: 44,
           child: Text(
             text,
             maxLines: 1,
