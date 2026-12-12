@@ -7397,7 +7397,9 @@ class ServerTableCardState extends State<ServerTableCard> {
                 }
               });
             },
-            onDoubleTap: () => widget.onSelectServer(server),
+            onDoubleTap: () => Platform.isAndroid
+                ? _editServer(server)
+                : widget.onSelectServer(server),
             onSecondaryTapDown: (details) {
               _secondaryTapPosition = details.globalPosition;
             },
@@ -7932,7 +7934,9 @@ class ServerTableCardState extends State<ServerTableCard> {
             _multiSelectedTags.clear();
           });
         },
-        onDoubleTap: () => widget.onSelectServer(server),
+        onDoubleTap: () => Platform.isAndroid
+                ? _editServer(server)
+                : widget.onSelectServer(server),
         onSecondaryTapDown: (details) {
           _secondaryTapPosition = details.globalPosition;
         },
