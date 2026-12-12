@@ -526,7 +526,9 @@ class SingboxInboundMixedOptions extends SingboxInboundListenOptions {
   Map<String, dynamic> toJson() => {
         'type': type,
         'tag': tag,
-        'set_system_proxy': set_system_proxy,
+        // karing-v2: set_system_proxy is a karing Windows core extension;
+        // official sing-box (Android libbox) rejects unknown fields.
+        if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
         ...super.toJson()
       };
 }
@@ -542,7 +544,9 @@ class SingboxInboundSocksOptions extends SingboxInboundListenOptions {
   Map<String, dynamic> toJson() => {
         'type': type,
         'tag': tag,
-        'set_system_proxy': set_system_proxy,
+        // karing-v2: set_system_proxy is a karing Windows core extension;
+        // official sing-box (Android libbox) rejects unknown fields.
+        if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
         ...super.toJson()
       };
 }
@@ -558,7 +562,9 @@ class SingboxInboundHttpOptions extends SingboxInboundListenOptions {
   Map<String, dynamic> toJson() => {
         'type': type,
         'tag': tag,
-        'set_system_proxy': set_system_proxy,
+        // karing-v2: set_system_proxy is a karing Windows core extension;
+        // official sing-box (Android libbox) rejects unknown fields.
+        if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
         ...super.toJson()
       };
 }
