@@ -2636,6 +2636,16 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         _groupTapPosition = details.globalPosition;
       },
       onSecondaryTap: () => _showGroupMenu(groupid),
+      // karing-v2：安卓双击分组弹功能弹窗（aa 2026-12-12）：安卓没有
+      // 右键，双击胶囊弹与桌面右键相同的分组菜单。只在安卓挂双击，
+      // 桌面单击不被双击等待拖慢。双击的第一下会先切到该分组，
+      // 第二下弹菜单，菜单操作的就是这个分组。
+      onTapDown: Platform.isAndroid
+          ? (details) {
+              _groupTapPosition = details.globalPosition;
+            }
+          : null,
+      onDoubleTap: Platform.isAndroid ? () => _showGroupMenu(groupid) : null,
       borderRadius: BorderRadius.circular(999),
       child: Container(
         constraints: const BoxConstraints(minHeight: 26),
@@ -2702,33 +2712,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           _pill("所有 ($allCount)", ThemeDefine.kAllGroupsId, isAll: true),
         ),
         for (final groupid in _groupOrder)
-          _groupDropTarget(
-            groupid,
-            Draggable<String>(
-              key: ValueKey("group-$groupid"),
-              data: groupid,
-              // karing-v2：拖动时原位留一个半透明的胶囊占位，布局
-              // 不跳；跟着鼠标走的是 feedback 里的胶囊。
-              childWhenDragging: Opacity(
-                opacity: 0.4,
-                child: _pill(
-                  "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
-                  groupid,
-                ),
-              ),
-              feedback: Material(
-                color: Colors.transparent,
-                child: _pill(
-                  "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
-                  groupid,
-                ),
-              ),
-              child: _pill(
-                "${_groupRemark(groupid)}[${_groupCount(groupid)}]",
-                groupid,
-              ),
-            ),
-          ),
+          _groupDropTarget(groupid, _groupDraggable(groupid)),
         Tooltip(
           message: "新建分组",
           child: InkWell(
@@ -2764,12 +2748,49 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     );
   }
 
+  /// karing-v2：分组胶囊拖动排序（aa 2026-12-12 安卓长按拖）：桌面
+  /// 鼠标按住直接拖（Draggable）；安卓手指长按才拖起
+  /// （LongPressDraggable），不然单击切换、双击弹菜单、横滑都会
+  /// 跟立即拖打架。拖动时原位留半透明胶囊占位，布局不跳。
+  Widget _groupDraggable(String groupid) {
+    final label = "${_groupRemark(groupid)}[${_groupCount(groupid)}]";
+    final childWhenDragging = Opacity(
+      opacity: 0.4,
+      child: _pill(label, groupid),
+    );
+    final feedback = Material(
+      color: Colors.transparent,
+      child: Transform.scale(scale: 1.08, child: _pill(label, groupid)),
+    );
+    final child = _pill(label, groupid);
+    if (Platform.isAndroid) {
+      return LongPressDraggable<String>(
+        key: ValueKey("group-$groupid"),
+        data: groupid,
+        childWhenDragging: childWhenDragging,
+        feedback: feedback,
+        child: child,
+      );
+    }
+    return Draggable<String>(
+      key: ValueKey("group-$groupid"),
+      data: groupid,
+      childWhenDragging: childWhenDragging,
+      feedback: feedback,
+      child: child,
+    );
+  }
+
   /// karing-v2：分组胶囊的拖放落点。拖一个分组到另一个胶囊上，就插
   /// 到那个胶囊前面；拖到“所有”上插到最前面（第一个分组）。“所有”
   /// 不可拖，也不能往自己身上放。
   Widget _groupDropTarget(String targetGroupId, Widget child) {
     return DragTarget<String>(
-      builder: (context, candidateData, rejectedData) => child,
+      // karing-v2：拖到落点胶囊上时它放大一点，提示松手会插到它前面。
+      builder: (context, candidateData, rejectedData) =>
+          candidateData.isEmpty
+              ? child
+              : Transform.scale(scale: 1.12, child: child),
       onWillAcceptWithDetails: (details) {
         final dragged = details.data;
         return dragged != ThemeDefine.kAllGroupsId &&
@@ -7403,19 +7424,31 @@ class ServerTableCardState extends State<ServerTableCard> {
                   // 类型格包 _RowDragStartListener（鼠标按住直接拖，触屏
                   // 长按拖），别的列按住拖不动、只负责点选/框选；鼠标悬
                   // 停在类型格上显示抓手光标，提示这里能拖。
-                  _RowDragStartListener(
-                    index: index,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.grab,
-                      child: _cell(
-                        'type',
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: _protoTag(server.getShowType()),
+                  // karing-v2：安卓整行长按拖（aa 2026-12-12），监听器
+                  // 包在 itemBuilder 的整行上，这里类型格不再重复挂，
+                  // 不然一次按下启动两次拖动。
+                  if (Platform.isAndroid)
+                    _cell(
+                      'type',
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: _protoTag(server.getShowType()),
+                      ),
+                    )
+                  else
+                    _RowDragStartListener(
+                      index: index,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.grab,
+                        child: _cell(
+                          'type',
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: _protoTag(server.getShowType()),
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   _cell('alias', _aliasCell(server, textColor)),
                   _cell(
                     'address',
@@ -7583,9 +7616,17 @@ class ServerTableCardState extends State<ServerTableCard> {
         // 类型格上（鼠标按住直接拖，触屏长按拖），这里不再包整行；24px
         // 拖动把手也去掉（类型格就是拖动区），表头那 24px 空位同步删
         // 掉，列不错位。快速点选/双击/框选不受影响。
+        // karing-v2：安卓整行长按拖动排序（aa 2026-12-12）：触屏走
+        // Delayed 长按识别器，单击选中、双击启动、上下滑动滚动都
+        // 不受影响；桌面仍只从类型格拖（防误拖），这里不包整行。
         return Container(
           key: _itemKeyFor(server.tag),
-          child: _row(server, isAlt, index),
+          child: Platform.isAndroid
+              ? _RowDragStartListener(
+                  index: index,
+                  child: _row(server, isAlt, index),
+                )
+              : _row(server, isAlt, index),
         );
       },
     );
