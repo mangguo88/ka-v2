@@ -6955,7 +6955,9 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 分组延迟”同一个功能、同一个图标；悬停/长按弹出说明“点击测试当前
   /// 组延迟”。测着的时候禁用，防重复点。第 78 点纠正（aa 2026-12-11
   /// 22:37）：这颗是加在排序图标后面，不是替换它——排序图标还在表头，
-  /// 两颗都在。
+  /// 两颗都在。第 84 点（aa 2026-12-12）：图标改绿色；点下去测着的
+  /// 时候图标本身转圈（不再在功能栏另显示一个转圈提示），测完恢复
+  /// 绿色测速表。
   Widget _latencyTestButton() {
     final testing = ServerManager.isTestLatency(widget.currentGroupId);
     return IconButton(
@@ -6964,7 +6966,13 @@ class ServerTableCardState extends State<ServerTableCard> {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
       onPressed: testing ? null : _testCurrentGroup,
-      icon: const Icon(Icons.speed),
+      icon: testing
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.speed, color: Colors.green),
     );
   }
 
@@ -7001,42 +7009,24 @@ class ServerTableCardState extends State<ServerTableCard> {
       child: Row(
         children: [
           if (key == "latency") ...[
-            // karing-v2：延迟列排序图标与每行 ⚡ 对齐在 4 位数字宽度之
-            // 后（aa 2026-12-08：图标往右移一点、刚好留出 4 位数的位置；
-            // 之前紧贴“延迟”二字的排法作废）。“延迟”与数字共用一个
-            // 40px 宽的格子、左对齐，图标跟在格子后面 4px。
+            // karing-v2：第 84 点（aa 2026-12-12）：取消“延迟”二字，
+            // 这个位置直接放测延迟图标（绿色测速表，点一下测当前组
+            // 延迟、测着时图标本身转圈），排序图标跟在后面；两颗之
+            // 间只留 2px。测延迟图标左内边距 10，与下面延迟数字左
+            // 对齐。
             Padding(
-              padding: const EdgeInsets.only(left: 10, top: 9, bottom: 9),
+              padding: const EdgeInsets.only(left: 10),
               child: SizedBox(
-                width: 40,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: ThemeDefine.scaledFontSize(13),
-                    fontWeight: ThemeDefine.kFontWeightBody,
-                    color: ThemeDefine.bodyTextColor(context),
-                  ),
-                ),
+                width: 24,
+                height: 28,
+                child: _latencyTestButton(),
               ),
-            ),
-            const SizedBox(width: 4),
-            // karing-v2：第 78 点纠正：延迟列同时放两个图标（aa
-            // 2026-12-11 22:37：搞错了，延迟排序图标、功能不要取消）。
-            // 排序图标在前（原来那个位置不动，还跟每行 ⚡ 对齐在同
-            // 一条竖线），测延迟图标在后（第 78 点那颗测速表）；两
-            // 颗之间只留 2px，延迟列默认 105px 刚好放得下。
-            SizedBox(
-              width: 24,
-              height: 28,
-              child: _latencySortButton(),
             ),
             const SizedBox(width: 2),
             SizedBox(
               width: 24,
               height: 28,
-              child: _latencyTestButton(),
+              child: _latencySortButton(),
             ),
             const Expanded(child: SizedBox()),
           ] else

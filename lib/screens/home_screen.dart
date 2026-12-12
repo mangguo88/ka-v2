@@ -238,8 +238,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   final _tableKey = GlobalKey<ServerTableCardState>();
   // karing-v2：九宫格视图开关（顶栏切换，存设置里下次还用）。
   bool _isGridView = false;
-  // karing-v2：表格正在测延迟（顶栏测延迟按钮据此禁用）。
-  bool _tableTesting = false;
 
   bool _onInitAllFinished = false;
   String _initUrl = "";
@@ -2558,11 +2556,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                         currentTag: _currentServer.tag,
                                         isGridView: _isGridView,
                                         scrollController: _scrollController,
-                                        onTestingChanged: (value) {
-                                          setState(() {
-                                            _tableTesting = value;
-                                          });
-                                        },
                                         onSelectServer: _onTableSelectServer,
                                         onSelectGroup: (gid) {
                                           setState(() {
@@ -2616,11 +2609,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                   currentTag: _currentServer.tag,
                                   isGridView: _isGridView,
                                   scrollController: _scrollController,
-                                  onTestingChanged: (value) {
-                                    setState(() {
-                                      _tableTesting = value;
-                                    });
-                                  },
                                   onSelectServer: _onTableSelectServer,
                                   onSelectGroup: (gid) {
                                     setState(() {
@@ -2771,14 +2759,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // karing-v2：第 79 点：功能栏的两个测延迟图标都取消（aa
         // 2026-12-11）。测当前组延迟走表头“延迟”列那颗测速表
         // （第 78 点），测全部延迟暂无工具栏入口（切到“所有”分
-        // 组再点表头那颗即测全部）。测着时的转圈保留，表头点测
-        // 时也要看得到进度。
-        if (_tableTesting)
-          const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
+        // 组再点表头那颗即测全部）。第 84 点（aa 2026-12-12）：
+        // 功能栏测着时的转圈提示也取消，改成表头那颗测速表图标
+        // 本身转圈（绿色，测完恢复），这里不再另显示一个转圈。
         // karing-v2：代理模式切换（aa 2026-12-08：折叠图标默认贴着前
         // 面文字，不要固定距离）。不用 DropdownButton——它按最宽的那
         // 项（全局代理/绕过大陆）定宽，选“规则”这种短词时箭头离文字
