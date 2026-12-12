@@ -2651,11 +2651,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final mode = proxyModeFromSetting();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showRightPanelButton = MediaQuery.of(context).size.width >= 900;
-    // karing-v2：左侧栏间距统一 4px（aa 2026-12-09：竖排时重启/
-    // 代理/TUN/列表九宫格/测速/规则模式/深色/右侧栏/设置这 8 处
-    // 之间都是 4px）；置顶栏横排不动，还是原来传的 v。
+    // karing-v2：左侧栏间距统一 8px（aa 2026-12-09 定 4px，
+    // 2026-12-12 改：竖排图标加大、间距加宽到 8px）；
+    // 置顶栏横排不动，还是原来传的 v。
     Widget gap(double v) =>
-        vertical ? const SizedBox(height: 4) : SizedBox(width: v);
+        vertical ? const SizedBox(height: 8) : SizedBox(width: v);
       // karing-v2：代理/TUN 两个开关放最前面、列表图标前面（aa 2026-12-07 定）。
       // 视图切换两个图标分开排，是两个独立按钮、中间留空隙
       // （原来两个紧挨着、像一个整体；aa 2026-12-06 要求分开）。
@@ -3111,12 +3111,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     required VoidCallback? onPressed,
     Color? color,
   }) {
+    // karing-v2：竖排（左侧栏）时图标加大（aa 2026-12-12）：
+    // 图标 16→20、按钮 24→32、内边距 4→6；横排保持原样。
+    final vertical =
+        SettingManager.getConfig().ui.toolbarPosition == "left";
     return Tooltip(
       message: tooltip,
       child: IconButton(
-        icon: Icon(icon, size: 16, color: color),
-        padding: const EdgeInsets.all(4),
-        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+        icon: Icon(icon, size: vertical ? 20 : 16, color: color),
+        padding: EdgeInsets.all(vertical ? 6 : 4),
+        constraints: BoxConstraints(
+          minWidth: vertical ? 32 : 24,
+          minHeight: vertical ? 32 : 24,
+        ),
         style: IconButton.styleFrom(
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
