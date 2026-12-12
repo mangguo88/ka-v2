@@ -102,6 +102,9 @@ flutter { source = "../.." }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.browser:browser:1.8.0")
+    // karing-v2: libbox.aar (sing-box core, built in CI) must be an app
+    // dependency; AGP rejects direct local .aar deps in library modules.
+    implementation(files("../../vpn-service/android/libs/libbox.aar"))
 }
 
 configurations.configureEach {
