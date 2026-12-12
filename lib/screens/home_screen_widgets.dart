@@ -7398,7 +7398,7 @@ class ServerTableCardState extends State<ServerTableCard> {
               });
             },
             onDoubleTap: () => Platform.isAndroid
-                ? _editServer(server)
+                ? _showRowMenu(server)
                 : widget.onSelectServer(server),
             onSecondaryTapDown: (details) {
               _secondaryTapPosition = details.globalPosition;
@@ -7935,7 +7935,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           });
         },
         onDoubleTap: () => Platform.isAndroid
-                ? _editServer(server)
+                ? _showRowMenu(server)
                 : widget.onSelectServer(server),
         onSecondaryTapDown: (details) {
           _secondaryTapPosition = details.globalPosition;
