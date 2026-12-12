@@ -732,17 +732,18 @@ class SingboxOutboundUrltest extends SingboxOutboundOptions {
     if (url != null) {
       ret['url'] = url;
     }
-    if (method != null) {
+    if (method != null && Platform.isWindows) {
       ret['method'] = method;
     }
     if (interval != null) {
       ret['interval'] = interval;
     }
     ret['interrupt_exist_connections'] = interrupt_exist_connections;
-    if (default_ != null) {
+    if (default_ != null && Platform.isWindows) {
       ret['default'] = default_;
     }
-    if (retest_if_network_udpate != null) {
+    // karing-v2: karing core extension; official sing-box rejects it.
+    if (retest_if_network_udpate != null && Platform.isWindows) {
       ret['retest_if_network_udpate'] = retest_if_network_udpate;
     }
     if (tolerance != null) {
@@ -2417,7 +2418,7 @@ class SingboxConfigBuilder {
           option.type = "local";
         }
         if (exportType == SingboxExportType.karing) {
-          option.is_asset = Platform.isAndroid ? true : null;
+          option.is_asset = null; // karing-v2: official sing-box rejects is_asset; native side extracts assets to disk
           option.path = "flutter_assets/assets/datas/geosite/$rs.srs";
         }
 
@@ -2437,7 +2438,7 @@ class SingboxConfigBuilder {
           option.type = "local";
         }
         if (exportType == SingboxExportType.karing) {
-          option.is_asset = Platform.isAndroid ? true : null;
+          option.is_asset = null; // karing-v2: official sing-box rejects is_asset; native side extracts assets to disk
           option.path = "flutter_assets/assets/datas/geoip/$rs.srs";
         }
 
@@ -2457,7 +2458,7 @@ class SingboxConfigBuilder {
           option.type = "local";
         }
         if (exportType == SingboxExportType.karing) {
-          option.is_asset = Platform.isAndroid ? true : null;
+          option.is_asset = null; // karing-v2: official sing-box rejects is_asset; native side extracts assets to disk
           option.path = "flutter_assets/assets/datas/acl/$rs.srs";
         }
 
