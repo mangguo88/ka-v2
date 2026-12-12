@@ -57,18 +57,22 @@ jobs:
           cache: true
       - name: Install Android NDK and build tools
         run: |
-          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "build-tools;36.0.0"
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "ndk;28.0.13004108" "build-tools;36.0.0"
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25.5'
           cache: false
       - name: Build libbox.aar from official sing-box v1.14.0
         run: |
+          set -x
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108"
           git clone --depth 1 --branch v1.14.0 https://github.com/SagerNet/sing-box.git /tmp/sing-box
           cd /tmp/sing-box
           make lib_install
           export PATH="$HOME/go/bin:$PATH"
-          make lib_android
+          # Only the main variant (API 24); make lib_android also builds
+          # the legacy API 21 variant we do not need (minSdk is 26).
+          "$HOME/go/bin/gomobile" bind -v -o libbox.aar -target android -androidapi 24 -javapkg=io.nekohasekai -libname=box -trimpath -buildvcs=false -ldflags "-X github.com/sagernet/sing-box/constant.Version=1.14.0 -X runtime.godebugDefault=multipathtcp=0,tlssha1=1 -checklinkname=0 -s -w -buildid=" -tags "with_gvisor,with_quic,with_wireguard,with_utls,with_naive_outbound,with_clash_api,with_usbip,with_openvpn,with_openconnect,badlinkname,tfogo_checklinkname0,with_tailscale,ts_omit_logtail,ts_omit_ssh,ts_omit_drive,ts_omit_taildrop,ts_omit_webclient,ts_omit_doctor,ts_omit_capture,ts_omit_kube,ts_omit_aws,ts_omit_synology,ts_omit_bird" ./experimental/libbox
           mkdir -p "$GITHUB_WORKSPACE/vpn-service/android/libs"
           cp libbox.aar "$GITHUB_WORKSPACE/vpn-service/android/libs/libbox.aar"
           ls -la "$GITHUB_WORKSPACE/vpn-service/android/libs/"
