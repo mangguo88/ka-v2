@@ -111,7 +111,7 @@ class VpnServicePlugin :
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
         eventSink = events
-        events?.success(stateName(VpnServiceImpl.currentState))
+        events?.success(stateName(VpnServiceImpl.getCurrentState()))
     }
 
     override fun onCancel(arguments: Any?) {
@@ -155,7 +155,7 @@ class VpnServicePlugin :
                 result.success(null)
             }
             "start" -> {
-                if (VpnServiceImpl.currentState == VpnState.CONNECTED) {
+                if (VpnServiceImpl.getCurrentState() == VpnState.CONNECTED) {
                     // 已连接：重载新配置即可。
                     startService()
                     result.success(null)
@@ -186,7 +186,7 @@ class VpnServicePlugin :
                 result.success(null)
             }
             "state" -> {
-                result.success(stateName(VpnServiceImpl.currentState))
+                result.success(stateName(VpnServiceImpl.getCurrentState()))
             }
             "getSystemVersion" -> {
                 result.success(Build.VERSION.SDK_INT.toString())

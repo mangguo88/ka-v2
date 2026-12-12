@@ -70,7 +70,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         private const val NOTIFICATION_ID = 1001
 
         @Volatile
-        var currentState: VpnState = VpnState.DISCONNECTED
+        var stateValue: VpnState = VpnState.DISCONNECTED
             private set
 
         @Volatile
@@ -82,10 +82,10 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         var stateListener: ((VpnState, String?) -> Unit)? = null
 
         @JvmStatic
-        fun getCurrentState(): VpnState = currentState
+        fun getCurrentState(): VpnState = stateValue
 
         internal fun setState(state: VpnState, error: String? = null) {
-            currentState = state
+            stateValue = state
             if (error != null) {
                 lastError = error
             }
@@ -138,7 +138,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
     private fun prefs() = getSharedPreferences(VpnServicePlugin.PREFS_NAME, Context.MODE_PRIVATE)
 
     private fun startCore() {
-        if (currentState == VpnState.CONNECTED || currentState == VpnState.CONNECTING) {
+        if (stateValue == VpnState.CONNECTED || stateValue == VpnState.CONNECTING) {
             // 已在跑：重载新配置（Dart restart 走 stop+start，这里兜底）。
             reloadCore()
             return
