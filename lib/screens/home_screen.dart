@@ -2452,7 +2452,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // karing-v2：节点表格数据（当前显示的分组），只读现有 ServerManager 数据。
     // _tableGroupId 为空时跟随当前节点所在分组；点分组胶囊后固定显示该分组；
     // 选“所有”时显示全部节点的合并列表。
-    final tableGroupId = _tableGroupId.isEmpty ? groupid : _tableGroupId;
+    var tableGroupId = _tableGroupId.isEmpty ? groupid : _tableGroupId;
+    // karing-v2: hide urltest_out placeholder (aa 2026-12-13, option A):
+    // when current server is the auto-select placeholder, show all groups
+    // instead of a list with only that useless row.
+    if (tableGroupId == ServerManager.getUrltestGroupId()) {
+      tableGroupId = ThemeDefine.kAllGroupsId;
+    }
     final tableGroups = ServerManager.getConfig().items;
     List<ProxyConfig> tableServers = [];
     if (tableGroupId == ThemeDefine.kAllGroupsId) {
@@ -2935,9 +2941,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 放主区顶部，两边共用同一份。
   Widget _buildPillsBar() {
     final tableGroups = ServerManager.getConfig().items;
-    final tableGroupId = _tableGroupId.isEmpty
+    var tableGroupId = _tableGroupId.isEmpty
         ? getCurrentGroupId()
         : _tableGroupId;
+    if (tableGroupId == ServerManager.getUrltestGroupId()) {
+      tableGroupId = ThemeDefine.kAllGroupsId;
+    }
     final showPills = SettingManager.getConfig().ui.showDiversionGroup;
     if (!showPills) {
       return const SizedBox.shrink();
@@ -3193,7 +3202,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final latencySuffix = latencyText == "—" || latencyText == "-1"
         ? latencyText
         : "$latencyText ms";
-    final serverText = _currentServer.tag.isEmpty
+    final isUrltestPlaceholder =
+        _currentServer.groupid == ServerManager.getUrltestGroupId() &&
+        _currentServer.tag == kOutboundTagUrltest;
+    final serverText = _currentServer.tag.isEmpty || isUrltestPlaceholder
         ? "未选择节点"
         : "[${_currentServer.getShowType()}] ${_currentServer.tag} "
               "(${_currentServer.server}:${_currentServer.serverport})";
@@ -3311,7 +3323,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           color: ThemeDefine.bodyTextColor(context),
                         ),
                       ),
-                    if (ui.showLatency && _currentServer.tag.isNotEmpty)
+                    if (ui.showLatency &&
+                        _currentServer.tag.isNotEmpty &&
+                        !isUrltestPlaceholder)
                       TextSpan(
                         text: " 延迟：$latencySuffix",
                         style: TextStyle(color: latencyColor),
