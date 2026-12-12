@@ -69,13 +69,9 @@ android {
             // shrinkResources = true
             // proguardFiles = getDefaultProguardFile('proguard-android-optimize.txt'),
             // 'proguard-rules.pro'
-            signingConfig =
-                    signingConfigs.create("release") {
-                        storeFile = rootProject.file(prop.getProperty("storeFile.release"))
-                        storePassword = prop.getProperty("storePassword.release")
-                        keyAlias = prop.getProperty("keyAlias.release")
-                        keyPassword = prop.getProperty("keyPassword.release")
-                    }
+            // KAV2: no release keystore yet, sign release with debug key so
+            // the release APK can be built in CI and installed directly.
+            signingConfig = signingConfigs.getByName("debug")
             ndk {
                 abiFilters.clear()
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
