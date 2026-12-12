@@ -6,7 +6,87 @@ on:
   workflow_dispatch:
 
 jobs:
+  analyze:name: Build kav2
+
+on:
+  push:
+    branches: [restore-utils-test]
+  workflow_dispatch:
+
+jobs:
   analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Add kav2Service.exe from official Karing release (sing-box core)
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\karing-official-win.zip"
+          Invoke-WebRequest -Uri "https://github.com/KaringX/karing/releases/download/v1.2.26.2934/karing_1.2.26.2934_windows_x64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:TEMP\karing-official" -Force
+          Copy-Item "$env:TEMP\karing-official\karingService.exe" -Destination "build/windows/x64/runner/Release/kav2Service.exe" -Force
+          Get-Item "build/windows/x64/runner/Release/kav2Service.exe" | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kav2-windows
+          path: build/windows/x64/runner/Release
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          cache: true
+      - name: Install Android NDK and build tools
+        run: |
+          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "build-tools;36.0.0"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - name: Build libbox.aar from official sing-box v1.14.0
+        run: |
+          git clone --depth 1 --branch v1.14.0 https://github.com/SagerNet/sing-box.git /tmp/sing-box
+          cd /tmp/sing-box
+          make lib_install
+          export PATH="$HOME/go/bin:$PATH"
+          make lib_android
+          mkdir -p "$GITHUB_WORKSPACE/vpn-service/android/libs"
+          cp libbox.aar "$GITHUB_WORKSPACE/vpn-service/android/libs/libbox.aar"
+          ls -la "$GITHUB_WORKSPACE/vpn-service/android/libs/"
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kav2-android
+          path: build/app/outputs/flutter-apk/app-release.apk
+
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
