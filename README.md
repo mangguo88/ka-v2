@@ -1,122 +1,105 @@
-<h1 align="center">
-  <img src="./README_assets/img/mascot.jpg" alt="Karing" width="256" />
-  <br>
-  Karing - Simple & Powerful proxy utility
-  <br>
-</h1>
+<p align="center"><img src="./README_assets/img/kav2-logo.png" width="420" alt="KA-V2"></p>
 
-<h3 align="center">
-A <a href="https://github.com/SagerNet/sing-box">singbox</a> GUI based on <a href="https://github.com/flutter/flutter">flutter</a>.
-</h3>
+# KA-V2
 
-English | [简体中文](./README_cn.md) | [繁體中文](./README_tw.md) | [日本語](./README_ja.md) | [한국어](./README_ko.md) | [Español](./README_es.md) | [Français](./README_fr.md) | [Deutsch](./README_de.md) | [Italiano](./README_it.md) | [Tiếng Việt](./README_vi.md) | [Türkçe](./README_tr.md) | [Русский](./README_ru.md) | [فارسی](./README_fa.md) | [العربية](./README_ar.md) | [Português](./README_pt.md) | [Português (BR)](./README_pt_BR.md) | [Українська](./README_uk.md) | [Polski](./README_pl.md) | [اردو](./README_ur.md) | [Svenska](./README_sv.md) | [Norsk](./README_no.md) | [Nederlands](./README_nl.md) | [हिन्दी](./README_hi.md) | [Ελληνικά](./README_el.md) | [Dansk](./README_da.md) | [বাংলা](./README_bn.md) | [ไทย](./README_th.md) | [ਪੰਜਾਬੀ](./README_pa.md)
+基于 Flutter 的 sing-box 图形用户界面，基于 karing / v2ray 代理软件二次开发，把 karing 的功能和 v2rayN 风格的节点面板融合在一起，取长补短。
 
-### Note: Karing has not opened any channel related to Karing on any video platform
+- 兼容 Clash、V2ray / V2fly、Sing-box、Shadowsocks、Sub、GitHub 订阅
+- 完全支持 Clash 配置，部分支持 Clash.Meta 配置
+- 两套路由规则（v2 规则 / ka 规则），任意设置、随意切换使用
+- 支持创建多种协议节点：VMess、VLESS、Shadowsocks、SOCKS、HTTP、Trojan、Hysteria2、TUIC、WireGuard、Anytls、Naive
+- 支持对节点进行编辑，编辑面板按 v2rayN 一比一排版，左边名称、右边填入项
+- 策略组、链式代理、自动选择（最低延迟 / 故障转移）
+- 导入链接识别：kav2://、clash://、sing-box:// 一键导入链接默认全开
+- Windows / Android 双平台，GitHub Actions 自动构建
 
-## Features
-- Compatible with Clash, V2ray/V2fly, Sing-box, Shadowsocks, Sub, Github Subscriptions.
-  - Full `clash` config supported, Partial `clash.meta` config supported.
+## 界面与使用说明
 
-- A set of routing rules applied to multiple subscription sources automatically selects efficient nodes.
-- Supports custom routing rule groups and node groups.
-  - Customizes default routing rule groups for novice users - ready to use right out of the box.
-  - Built-in geo-IP, geo-site, ACL, and [other rulesets](https://github.com/KaringX/karing-ruleset/)
+### 首页节点面板（表格）
 
-- Backup and synchronization, synchronizing multiple devices with a single configuration.
-  - Supports iCloud synchronization [IOS/MacOS].
-  - Supports synchronization within the local area network.
-  - Supports WebDAV.
-  - Supports importing/exporting ZIP files.
+![首页节点面板](./README_assets/img/kav2-home-table.png)
 
-- Built-in support for [the modified sing-box core](https://github.com/KaringX/sing-box).
-- Introduces a beginner mode for simpler configuration.
-- Plan to support more platforms.
+节点按分组胶囊切换，表格列出数列、类型、别名、地址、端口、协议、TLS、分组和延迟。双击节点只启动服务、不碰电脑系统代理；点表头绿色测速表图标测当前组延迟，测着时图标转圈，测完恢复；金色箭头按延迟排序。右侧信息栏看连接时长和流量。
 
-## Promotion
-<details>
-<summary>View all promotions
+### 首页节点面板（九宫格）
 
-### 推荐机场
+![九宫格视图](./README_assets/img/kav2-home-grid.png)
 
-[狗狗加速 —— 技术流机场 Doggygo VPN](https://2.x31415926.top/redir.html?url=aHR0cHM6Ly93d3cuZGc2LnRvcC8jL3JlZ2lzdGVyP2NvZGU9bEZINGlpOUQ=&i=3eb&t=1723644053)
+表格和九宫格两种视图一键切换，九宫格可调卡片大小，紧凑 / 宽松两种排布，延迟和 ⚡ 单节点测延迟都在卡片上。
 
-- 高性能海外机场，海外团队，无跑路风险
-- 专属链接注册送 3 天，每天 1G 流量 [免费试用](https://2.x31415926.top/redir.html?url=aHR0cHM6Ly93d3cuZGc2LnRvcC8jL3JlZ2lzdGVyP2NvZGU9bEZINGlpOUQ=&i=3eb&t=1723644053)
-- 优惠套餐每月仅需 15.8 元，160G 流量，年付 8 折
-- 全球首家支持`Hysteria2` 协议，集群负载均衡设计，高速专线，极低延迟，无视晚高峰，4K 秒开
-- 解锁流媒体及 ChatGPT
+### 创建节点
 
-[👉更多机场优惠 每日更新](https://2.x31415926.top/)
+![创建节点菜单](./README_assets/img/kav2-add-node.png)
 
-</summary>
+点分组旁的绿色 + 创建：从剪贴板导入分享链接、扫描屏幕上的二维码、添加自定义配置服务器，或直接添加 VMess、VLESS、Shadowsocks、SOCKS、HTTP、Trojan、Hysteria2、TUIC、WireGuard、Anytls、Naive 各协议服务器。订阅分组在创建分组时粘贴订阅链接、输名称按回车直接创建。
 
-### 🤝VPN Providers Collaboration Announcement
-- 👉[Contact information and forms of cooperation](https://karing.app/blog/isp/cooperation#for-vpn-providers-from-other-regions)👈
-</details>
+### 编辑节点（VMess）
 
-## System Requirements
-- Windows >= 10 (64-bit only)
-- Android >= 8 (arm64-v8a, armeabi-v7a)
-- Linux (64-bit only, glibc >= 2.38 for current .deb packages)
-- IOS >= 15
-- MacOS >= 12 (Intel, Apple Silicon)
-- TvOS >= 17
+![编辑节点 VMess](./README_assets/img/kav2-edit-vmess.png)
 
-## Install
-- **IOS/TvOS AppStore**: (Search Keywords: karing vpn)
-  - https://apps.apple.com/us/app/karing/id6472431552
-- **IOS/TvOS TestFlight**:
-  - https://testflight.apple.com/join/RLU59OsJ
-- **Android**:
-  - [https://karing.app/download](https://karing.app/download)
-  - https://github.com/KaringX/karing/releases/latest
-  - APKPure https://apkpure.com/p/com.nebula.karing
-  - Amazon AppStore https://www.amazon.com/gp/product/B0DJSQDDM8
-- **Windows/Macos/Linux**:
-  - [https://karing.app/download](https://karing.app/download)
-  - https://github.com/KaringX/karing/releases/latest
-  - `brew install karing`
-  - On Linux, if an in-app update fails, dismiss the error and choose **Not Now** to return to Settings.
+创建和编辑共用同一个面板，左边名称、右边填入项 / 选择项，不用胶囊长框。分服务器、底层传输方式（transport）、Finalmask、传输层安全（TLS）四段，面板加长一次显示全部内容，不用滑动鼠标找下面的项。用户 ID 旁有绿色生成按钮，点一下随机生成。
 
-### FAQ
+### 节点右键菜单
 
-> [FAQ|en](https://karing.app/en/faq/)
+![节点右键菜单](./README_assets/img/kav2-context-menu.png)
 
+右键节点：启动节点、编辑节点、复制节点（分享链接到剪贴板）、克隆节点（自动添加到当前组列表最末尾，名字叫「原名 副本」）、测延迟、重启服务、删除节点。
 
-## Screenshots
+### 编辑节点（VLESS）
 
-<div align="center">
-  <img src="./README_assets/demo/home.png" alt="demo1" width="50%" />
-  </br></br>
-  <img src="./README_assets/demo/select_server.png" alt="demo2" width="50%" />
-    </br></br>
-  <img src="./README_assets/demo/connections.png" alt="demo3" width="50%" />
-  </br></br>
-  <img src="./README_assets/demo/setting.png" alt="demo4" width="50%" />
-  </br></br>
-  <img src="./README_assets/demo/routing_group.png" alt="demo5" width="50%" />
-  </br></br>
-  <img src="./README_assets/demo/add_profile_link.png" alt="demo6" width="50%" />
-</div>
+![编辑节点 VLESS](./README_assets/img/kav2-edit-vless.png)
 
-## Contributions
-[welcome to report issue!](https://github.com/KaringX/karing/issues)
+各协议字段按 v2rayN 一比一补齐：VLESS 有用户 ID 生成按钮、流控、加密、开启 Mux 多路复用，传输段有伪装域名、路径、Finalmask，TLS 段有 SNI 等。填好点确定保存，节点改动重连后生效。
 
-## Donate
-![donate](./README_assets/img/donate-usdt.jpg)
+### 代理模式
 
-## Projects
-### Acknowledgement: Karing was based on or inspired by these projects and so on:
+![代理模式](./README_assets/img/kav2-mode-menu.png)
 
-- [flutter](https://flutter.dev/): makes it easy and fast to build beautiful apps for mobile and beyond.
-- [singbox](https://sing-box.sagernet.org/): The universal proxy platform.
-- [Meta-Docs](https://wiki.metacubex.one/config/): Clash.Meta docs
+四种模式：全局代理（全部流量走当前节点）、绕过大陆（大陆直连、其余走节点）、规则（按分流规则走）、直连（全部直连）。只有全局模式才自动打开电脑系统代理；规则 / 绕过大陆 / 直连模式下测延迟、启动服务都不会自动打开系统代理。TUN 是虚拟网卡抓全部流量，和模式是两个维度，可以叠加。
 
-### Karing Team:
-- [Karing](https://karing.app): https://karing.app
-- [Clash Mi](https://clashmi.app/): https://clashmi.app/
-- [sing-poet](https://github.com/KaringX/sing-poet)
+### 分流规则配置
 
-## Star History
+![分流规则配置](./README_assets/img/kav2-diversion.png)
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=KaringX/karing&type=Date)](https://star-history.dera.page/#KaringX/karing&Date)
+两套路由规则：v2 规则和 ka 规则，两个开关互斥，开谁用谁，随意切换。生效规则预览放在最前，一眼看清当前实际生效的规则。私有网络直连、禁用 [VPN 服务商（机场）] 分流规则是独立开关，始终生效。分流规则只在规则 / 绕过大陆模式下生效。
+
+### v2 路由方案
+
+![路由设置](./README_assets/img/kav2-routing-schemes.png)
+
+v2 规则带四套预设方案：完美分流、V4-绕过大陆、V4-黑名单、V4-全局，点一行进规则集设置并设为当前方案，长按方案可改名或删除，改完下次重连生效。域名解析策略和 sing-box 域名解析策略在这里选，DNS 仍按设置里的 DNS 选项走。
+
+### 规则集设置
+
+![规则集设置](./README_assets/img/kav2-rule-set.png)
+
+每套方案就是一个规则集：别名、排序、域名解析策略、可选地址（Url）、自定义图标、自定义 sing-box rule-set 都能改。规则列表逐条列出：谷歌邮箱、阻断 udp443、代理 Google、绕过局域网 IP / 域名、绕过中国公共 DNS 等，每条可指定出站节点或直连 / 阻断，可添加规则、从文件导入、从剪贴板导入、从订阅 Url 导入。
+
+### ka 规则配置
+
+![ka 规则配置](./README_assets/img/kav2-ka-rules.png)
+
+ka 规则是自定义分流组：苹果服务、Google Play、Google、哔哩哔哩、国内直连、国外穿墙等分组，每组选直连或当前选择，也可指定节点；下面 GeoSite、GeoIP、final 兜底。规则从上到下依次尝试匹配，都没匹配上就用 final。
+
+### 链式代理配置
+
+![链式代理配置](./README_assets/img/kav2-chain-proxy.png)
+
+单条设置链式代理、链式代理组设置：把节点串成链，前一个节点的出口再走下一个节点，适合需要多跳出口的场景。
+
+### 策略组
+
+![策略组](./README_assets/img/kav2-policy-group.png)
+
+策略组配置在设置页单独成项。Core 类型 sing_box，策略组类型可选最低延迟 / 故障转移 / 最稳定，自动挑健康节点。子配置项一从订阅分组中自动添加（别名正则过滤），子配置项二从自建节点选择，子配置项预览实时看生效节点。策略组会同步成节点面板里的一个分组，可以当当前出站使用。
+
+## 下载与构建
+
+- 下载：到仓库 Actions 页下载最新一次全绿构建的 Windows / Android 包
+- 源码构建：Flutter 项目，`flutter pub get` 后按平台构建；Windows 服务核心 sing-box 由构建流程打包
+
+## 来源与许可证
+
+本项目基于 [KaringX/karing](https://github.com/KaringX/karing) 二次开发，节点面板版式参考 [2dust/v2rayN](https://github.com/2dust/v2rayN)，代理核心为 [SagerNet/sing-box](https://github.com/SagerNet/sing-box)。遵循 GPL-3.0 许可证开源，保留原项目许可证与来源说明。
+
+本软件仅供学习交流使用，请遵守当地法律法规。
