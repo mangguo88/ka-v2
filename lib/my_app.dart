@@ -127,14 +127,13 @@ class MyAppState extends State<MyApp>
     }
   }
 
-  // karing-v2：第 73 点：点右上角 X 不应退出软件，只应缩到托盘。
-  // 之前这里先调 _quit()（里面排了 exitApplication）再返回 cancel，
-  // 自相矛盾——cancel 没拦住，排好的退出照样跑，点了 X 就直接退了。
-  // 改成只返回 cancel（不做任何退出动作）：引擎的退出请求被拦住，
-  // 程序继续跑在托盘里；真正退出走托盘菜单的“退出”（直接调 _quit()）。
+  // karing-v2：第 83 点：点右上角 X 就是退出软件（aa 2026-12-11：
+  // “点击它就是退出软件的效果”）。第 73 点改成缩到托盘是理解错了，
+  // 改回来：X 点一下就退出，不缩托盘。onWindowClose() 里直接调
+  // _quit()；这里返回 exit，放行退出请求。
   @override
   Future<AppExitResponse> didRequestAppExit() async {
-    return AppExitResponse.cancel;
+    return AppExitResponse.exit;
   }
 
   @override
@@ -257,9 +256,10 @@ class MyAppState extends State<MyApp>
   void onWindowClose() async {
     Log.d("onWindowClose");
     await WindowBounds.saveWindowBounds();
-    await windowManager.hide();
-    _windowVisibleForMac = false;
-    AppLifecycleStateNofity.statePaused("close");
+    // karing-v2：第 83 点：点右上角 X 就是退出软件（aa 2026-12-11），
+    // 不缩到托盘。第 73 点改成 hide() 是理解错了，改回来：直接调
+    // _quit() 退出（跟托盘菜单“退出”同一条路，先 _uninit 再强制退出）。
+    await _quit();
   }
 
   @override

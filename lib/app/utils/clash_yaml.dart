@@ -373,6 +373,11 @@ class ClashYamlOutboundTlsOptions {
   List<String>? alpn;
   String? sni;
   bool? disable_sni;
+  // karing-v2：第 82 点：Reality 公钥与 ShortID（Anytls 导入用，
+  // 见 v2ray_txt_utils 的 _parseAnytls；makeTls 不读这两项，
+  // 只在 convertAnytls 里用，不影响其他协议）。
+  String? reality_public_key;
+  String? reality_short_id;
   HiddifyTLSFragmentOptions tls_fragment =
       HiddifyTLSFragmentOptions(); //hiddify
   HiddifyTLSTricksOptions tls_tricks = HiddifyTLSTricksOptions(); //hiddify
@@ -388,6 +393,8 @@ class ClashYamlOutboundTlsOptions {
     alpn = ConvertUtils.convertYList(map["alpn"]);
     sni = map["sni"];
     disable_sni = ConvertUtils.boolParseDynamic(map["disable-sni"], null);
+    reality_public_key = map["reality-public-key"];
+    reality_short_id = map["reality-short-id"];
     tls_fragment.fromYaml(map);
     tls_tricks.fromYaml(map);
   }
@@ -1015,6 +1022,65 @@ class ClashYamlOutboundTuicOptions {
   }
 }
 
+// karing-v2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
+// 字段按 sing-box anytls 出站；给分享链接导入用。
+class ClashYamlOutboundAnytlsOptions {
+  String? password;
+  ClashYamlOutboundTlsOptions tls_opts = ClashYamlOutboundTlsOptions();
+
+  void fromYaml(YamlMap? map) {
+    if (map == null) {
+      return;
+    }
+    password = map["password"];
+    tls_opts.fromYaml(map);
+  }
+
+  static ClashYamlOutboundAnytlsOptions? fromYamlStatic(YamlMap? map) {
+    if (map == null) {
+      return null;
+    }
+    ClashYamlOutboundAnytlsOptions opt = ClashYamlOutboundAnytlsOptions();
+    opt.fromYaml(map);
+    return opt;
+  }
+}
+
+// karing-v2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
+// 字段按 sing-box naive 出站；给分享链接导入用。
+class ClashYamlOutboundNaiveOptions {
+  String? username;
+  String? password;
+  int? insecure_concurrency;
+  bool? quic;
+  String? quic_congestion_control;
+  bool? udp_over_tcp;
+  ClashYamlOutboundTlsOptions tls_opts = ClashYamlOutboundTlsOptions();
+
+  void fromYaml(YamlMap? map) {
+    if (map == null) {
+      return;
+    }
+    username = map["username"];
+    password = map["password"];
+    insecure_concurrency =
+        ConvertUtils.intParseDynamic(map["insecure-concurrency"]);
+    quic = ConvertUtils.boolParseDynamic(map["quic"], null);
+    quic_congestion_control = map["quic-congestion-control"];
+    udp_over_tcp = ConvertUtils.boolParseDynamic(map["udp-over-tcp"], null);
+    tls_opts.fromYaml(map);
+  }
+
+  static ClashYamlOutboundNaiveOptions? fromYamlStatic(YamlMap? map) {
+    if (map == null) {
+      return null;
+    }
+    ClashYamlOutboundNaiveOptions opt = ClashYamlOutboundNaiveOptions();
+    opt.fromYaml(map);
+    return opt;
+  }
+}
+
 class ClashYamlOutboundSSHOptions {
   String? user;
   String? password;
@@ -1099,6 +1165,9 @@ class ClashYamlOubboundOptions {
   ClashYamlOutboundTuicOptions? tuic;
   ClashYamlOutboundWireguardOptions? wg;
   ClashYamlOutboundSSHOptions? ssh;
+  // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
+  ClashYamlOutboundAnytlsOptions? anytls;
+  ClashYamlOutboundNaiveOptions? naive;
 
   static String emojiName(String name) {
     name = EmojiUtils.emojify(name).trim();
@@ -1177,6 +1246,13 @@ class ClashYamlOubboundOptions {
         break;
       case "ssh":
         ssh = ClashYamlOutboundSSHOptions.fromYamlStatic(map);
+        break;
+      // karing-v2：第 82 点：Anytls 与 Naive。
+      case "anytls":
+        anytls = ClashYamlOutboundAnytlsOptions.fromYamlStatic(map);
+        break;
+      case "naive":
+        naive = ClashYamlOutboundNaiveOptions.fromYamlStatic(map);
         break;
     }
   }

@@ -28,7 +28,10 @@ enum SingboxOutboundType {
   wireguard(name: "wireguard"),
   tuic(name: "tuic"),
   tor(name: "tor"),
-  ssh(name: "ssh");
+  ssh(name: "ssh"),
+  // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
+  anytls(name: "anytls"),
+  naive(name: "naive");
 
   const SingboxOutboundType({required this.name});
   final String name;
@@ -3565,6 +3568,160 @@ class SingboxJsonOutboundTrojanOptions extends SingboxJsonServerOptions {
   }
 }
 
+// karing-v2：第 82 点：Anytls 出站（aa 2026-12-11：一比一补全）。
+// sing-box 1.11+ 原生支持，字段只有密码 + TLS。给导入链路用
+// （ClashToSingbox.convert → SingboxJsonOptions），编辑器是
+// _editServer，不走这里的 getWidgetOptions（沿用基类的）。
+class SingboxJsonOutboundAnytlsOptions extends SingboxJsonServerOptions {
+  String password = "";
+  SingboxJsonTLSOptions? tls;
+
+  SingboxJsonOutboundAnytlsOptions({this.password = "", this.tls});
+
+  @override
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> ret = {};
+    ret.addAll(super.toJson());
+    ret['password'] = password;
+    if (tls != null && tls!.enabled == true) {
+      ret['tls'] = tls!.toJson();
+    }
+    return ret;
+  }
+
+  @override
+  void fromJson(Map<String, dynamic>? map) {
+    if (map == null) {
+      return;
+    }
+    super.fromJson(map);
+    password = map["password"] ?? "";
+    tls = SingboxJsonTLSOptions.fromJsonStatic(map["tls"]);
+  }
+
+  static SingboxJsonOutboundAnytlsOptions? fromJsonStatic(
+      Map<String, dynamic>? map) {
+    if (map == null) {
+      return null;
+    }
+    SingboxJsonOutboundAnytlsOptions options =
+        SingboxJsonOutboundAnytlsOptions();
+    options.fromJson(map);
+    return options;
+  }
+
+  @override
+  String? getRequired() {
+    String? ret = super.getRequired();
+    if (ret != null) {
+      return ret;
+    }
+    if (password.isEmpty) {
+      return "password";
+    }
+    return null;
+  }
+}
+
+// karing-v2：第 82 点：Naive 出站（aa 2026-12-11：一比一补全）。
+// sing-box 1.13+ 原生支持。字段按 sing-box naive 出站文档；
+// tls 只认 server_name/证书/ECH（见 _editServer 里的处理）。
+class SingboxJsonOutboundNaiveOptions extends SingboxJsonServerOptions {
+  String username = "";
+  String password = "";
+  int? insecure_concurrency;
+  Map<String, dynamic>? extra_headers;
+  bool? udp_over_tcp;
+  bool? quic;
+  String? quic_congestion_control;
+  SingboxJsonTLSOptions? tls;
+
+  SingboxJsonOutboundNaiveOptions({
+    this.username = "",
+    this.password = "",
+    this.insecure_concurrency,
+    this.extra_headers,
+    this.udp_over_tcp,
+    this.quic,
+    this.quic_congestion_control,
+    this.tls,
+  });
+
+  @override
+  Map<String, dynamic> toJson() {
+    Map<String, dynamic> ret = {};
+    ret.addAll(super.toJson());
+    if (username.isNotEmpty) {
+      ret['username'] = username;
+    }
+    ret['password'] = password;
+    if (insecure_concurrency != null && insecure_concurrency! > 0) {
+      ret['insecure_concurrency'] = insecure_concurrency;
+    }
+    if (extra_headers != null && extra_headers!.isNotEmpty) {
+      ret['extra_headers'] = extra_headers;
+    }
+    if (udp_over_tcp == true) {
+      ret['udp_over_tcp'] = true;
+    }
+    if (quic == true) {
+      ret['quic'] = true;
+    }
+    if (quic_congestion_control != null &&
+        quic_congestion_control!.isNotEmpty) {
+      ret['quic_congestion_control'] = quic_congestion_control;
+    }
+    if (tls != null && tls!.enabled == true) {
+      ret['tls'] = tls!.toJson();
+    }
+    return ret;
+  }
+
+  @override
+  void fromJson(Map<String, dynamic>? map) {
+    if (map == null) {
+      return;
+    }
+    super.fromJson(map);
+    username = map["username"] ?? "";
+    password = map["password"] ?? "";
+    insecure_concurrency = map["insecure_concurrency"];
+    final headers = map["extra_headers"];
+    if (headers is Map<String, dynamic>) {
+      extra_headers = headers;
+    } else if (headers is Map) {
+      extra_headers = Map<String, dynamic>.from(headers);
+    }
+    udp_over_tcp = map["udp_over_tcp"] == true;
+    quic = map["quic"] == true;
+    quic_congestion_control = map["quic_congestion_control"];
+    tls = SingboxJsonTLSOptions.fromJsonStatic(map["tls"]);
+  }
+
+  static SingboxJsonOutboundNaiveOptions? fromJsonStatic(
+      Map<String, dynamic>? map) {
+    if (map == null) {
+      return null;
+    }
+    SingboxJsonOutboundNaiveOptions options =
+        SingboxJsonOutboundNaiveOptions();
+    options.fromJson(map);
+    return options;
+  }
+
+  @override
+  String? getRequired() {
+    String? ret = super.getRequired();
+    if (ret != null) {
+      return ret;
+    }
+    if (password.isEmpty) {
+      return "password";
+    }
+    return null;
+  }
+}
+
 class SingboxJsonOutboundVLESSOptions extends SingboxJsonServerOptions {
   String uuid = "";
   String? flow;
@@ -5191,6 +5348,9 @@ class SingboxJsonOptions {
   SingboxJsonOutboundTUICOptions? tuic;
   SingboxJsonOutboundTorOptions? tor;
   SingboxJsonOutboundSSHOptions? ssh;
+  // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
+  SingboxJsonOutboundAnytlsOptions? anytls;
+  SingboxJsonOutboundNaiveOptions? naive;
 
   SingboxJsonOptions(
       {this.tag = "", this.type = "", this.server = "", this.server_port = 0});
@@ -5245,6 +5405,13 @@ class SingboxJsonOptions {
     }
     if (ssh != null) {
       ret.addAll(ssh!.toJson());
+    }
+    // karing-v2：第 82 点：Anytls 与 Naive。
+    if (anytls != null) {
+      ret.addAll(anytls!.toJson());
+    }
+    if (naive != null) {
+      ret.addAll(naive!.toJson());
     }
     return ret;
   }
@@ -5302,6 +5469,13 @@ class SingboxJsonOptions {
         break;
       case "ssh":
         ssh = SingboxJsonOutboundSSHOptions.fromJsonStatic(map);
+        break;
+      // karing-v2：第 82 点：Anytls 与 Naive。
+      case "anytls":
+        anytls = SingboxJsonOutboundAnytlsOptions.fromJsonStatic(map);
+        break;
+      case "naive":
+        naive = SingboxJsonOutboundNaiveOptions.fromJsonStatic(map);
         break;
     }
   }
@@ -5379,6 +5553,13 @@ class SingboxJsonOptions {
     }
     if (ssh != null) {
       return ssh!.getWidgetOptions(context, setstate);
+    }
+    // karing-v2：第 82 点：Anytls 与 Naive（沿用基类的服务器/端口项）。
+    if (anytls != null) {
+      return anytls!.getWidgetOptions(context, setstate);
+    }
+    if (naive != null) {
+      return naive!.getWidgetOptions(context, setstate);
     }
 
     return [];

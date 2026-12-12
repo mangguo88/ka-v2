@@ -2357,6 +2357,10 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           value: "wireguard",
           child: Text("添加[WireGuard]服务器"),
         ),
+        // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一
+        // 补全；创建菜单里原来没有这两个协议，sing-box 1.14 原生支持）。
+        PopupMenuItem(value: "anytls", child: Text("添加[Anytls]服务器")),
+        PopupMenuItem(value: "naive", child: Text("添加[Naive]服务器")),
       ],
     );
     if (!mounted || result == null) {
@@ -2374,7 +2378,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         break;
       default:
         // 协议类型：vmess/vless/shadowsocks/socks/http/trojan/
-        // hysteria2/tuic/wireguard。
+        // hysteria2/tuic/wireguard/anytls/naive。
         widget.onCreateServer?.call(groupid, result);
         break;
     }
@@ -3993,6 +3997,206 @@ class ServerTableCardState extends State<ServerTableCard> {
     return "";
   }
 
+  // karing-v2：第 82 点：HY2 跳跃端口范围。sing-box 里 server_ports
+  // 是冒号范围列表，如 ["1000:2000", "3000:3000"]（已用 sing-box
+  // 1.14.0 实测：连字符 "1000-2000"、单端口 "3000"、逗号拼在一个
+  // 串里都会报 bad port range）；编辑框里按 v2rayN 的样子显示
+  // "1000-2000,3000,4000"，保存时再转回冒号列表。
+  static String _serverPortsText(Map<String, dynamic> raw) {
+    final v = raw["server_ports"];
+    if (v is List) {
+      final parts = <String>[];
+      for (final e in v) {
+        final s = e.toString();
+        final idx = s.indexOf(":");
+        if (idx > 0) {
+          final a = s.substring(0, idx);
+          final b = s.substring(idx + 1);
+          parts.add(a == b ? a : "$a-$b");
+        } else if (s.isNotEmpty) {
+          parts.add(s);
+        }
+      }
+      return parts.join(",");
+    }
+    if (v != null) {
+      return v.toString();
+    }
+    return "";
+  }
+
+  // 编辑框文字 → sing-box server_ports 列表；空返回 []，
+  // 有非法段返回 null（调用方提示格式错误）。
+  static List<String>? _parseServerPorts(String text) {
+    final out = <String>[];
+    for (final part in text.split(",")) {
+      final t = part.trim();
+      if (t.isEmpty) {
+        continue;
+      }
+      final sep = t.contains("-")
+          ? "-"
+          : (t.contains(":") ? ":" : null);
+      if (sep == null) {
+        final n = int.tryParse(t);
+        if (n == null || n < 1 || n > 65535) {
+          return null;
+        }
+        out.add("$n:$n");
+      } else {
+        final seg = t.split(sep);
+        if (seg.length != 2) {
+          return null;
+        }
+        final a = int.tryParse(seg[0].trim());
+        final b = int.tryParse(seg[1].trim());
+        if (a == null || b == null || a < 1 || b > 65535 || a > b) {
+          return null;
+        }
+        out.add("$a:$b");
+      }
+    }
+    return out;
+  }
+
+  // karing-v2：第 82 点：HY2 Realm URL。v2rayN 的格式是
+  // realm://<token>@<host>[:port]/<realm_id>?stun=<s1>&stun=<s2>
+  // （或 realm+http:// 开头走 http）；sing-box 里 realm 是对象
+  // {server_url, token, realm_id, stun_servers}。以下两个函数
+  // 在“编辑框文字”和“sing-box 对象”之间来回转。
+  static String _realmUrlText(Map<String, dynamic> raw) {
+    final v = raw["realm"];
+    if (v is String) {
+      return v;
+    }
+    if (v is Map) {
+      final m = _asMap(v);
+      final serverUrl = _s(m, "server_url");
+      if (serverUrl.isEmpty) {
+        return "";
+      }
+      final uri = Uri.tryParse(serverUrl);
+      if (uri == null || uri.host.isEmpty) {
+        return serverUrl;
+      }
+      final isHttp = uri.scheme == "http";
+      final prefix = isHttp ? "realm+http://" : "realm://";
+      final host = uri.host;
+      final port = uri.hasPort
+          ? uri.port
+          : (isHttp ? 80 : 443);
+      final hostPort = (isHttp && port == 80) || (!isHttp && port == 443)
+          ? host
+          : "$host:$port";
+      final token = _s(m, "token");
+      final realmId = _s(m, "realm_id");
+      final stuns = m["stun_servers"];
+      final buf = StringBuffer(prefix);
+      if (token.isNotEmpty) {
+        buf.write(Uri.encodeComponent(token));
+        buf.write("@");
+      }
+      buf.write(hostPort);
+      if (realmId.isNotEmpty) {
+        buf.write("/");
+        buf.write(Uri.encodeComponent(realmId));
+      }
+      if (stuns is List && stuns.isNotEmpty) {
+        buf.write("?");
+        buf.write(stuns
+            .map((e) => "stun=${Uri.encodeComponent(e.toString())}")
+            .join("&"));
+      }
+      return buf.toString();
+    }
+    return "";
+  }
+
+  // Realm URL 文字 → sing-box realm 对象；空返回 null（表示不填），
+  // 格式不对也返回 null（调用方提示格式错误）。
+  static Map<String, dynamic>? _parseRealmUrl(String text) {
+    final t = text.trim();
+    if (t.isEmpty) {
+      return null;
+    }
+    final isHttp = t.startsWith("realm+http://");
+    final prefix = isHttp ? "realm+http://" : "realm://";
+    if (!t.startsWith(prefix)) {
+      return null;
+    }
+    final uri = Uri.tryParse(t);
+    if (uri == null || uri.host.isEmpty) {
+      return null;
+    }
+    final port = uri.hasPort ? uri.port : (isHttp ? 80 : 443);
+    final scheme = isHttp ? "http" : "https";
+    final out = <String, dynamic>{
+      "server_url": "$scheme://${uri.host}:$port",
+    };
+    final token = Uri.decodeComponent(uri.userInfo);
+    if (token.isNotEmpty) {
+      out["token"] = token;
+    }
+    final realmId = uri.path.replaceAll(RegExp(r"^/+"), "");
+    if (realmId.isNotEmpty) {
+      out["realm_id"] = Uri.decodeComponent(realmId);
+    }
+    final stuns = uri.queryParametersAll["stun"]
+            ?.map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        [];
+    if (stuns.isNotEmpty) {
+      out["stun_servers"] = stuns;
+    }
+    return out;
+  }
+
+  // karing-v2：第 82 点：HTTP 请求头。sing-box 里 http 出站的
+  // headers 是 JSON 对象（值是字符串或字符串列表），编辑框里
+  // 直接写 JSON 文本；读出来格式化显示，保存时再解析回去。
+  static String _headersText(Map<String, dynamic> raw) {
+    final v = raw["headers"];
+    if (v is Map) {
+      try {
+        return const JsonEncoder.withIndent("  ").convert(v);
+      } catch (_) {
+        return v.toString();
+      }
+    }
+    if (v != null) {
+      return v.toString();
+    }
+    return "";
+  }
+
+  // karing-v2：第 82 点：TLS 的 EchConfigList。sing-box 里
+  // tls.ech.config 是字符串列表，编辑框里用逗号分隔。
+  static String _echText(Map<String, dynamic> tls) {
+    final ech = _asMap(tls["ech"]);
+    final v = ech["config"];
+    if (v is List) {
+      return v.map((e) => e.toString()).join(",");
+    }
+    if (v != null) {
+      return v.toString();
+    }
+    return "";
+  }
+
+  // karing-v2：第 82 点：TLS 的固定证书。sing-box 里 tls.certificate
+  // 是 PEM 字符串列表，编辑框里直接贴 PEM 全文（多行）。
+  static String _certText(Map<String, dynamic> tls) {
+    final v = tls["certificate"];
+    if (v is List) {
+      return v.map((e) => e.toString()).join("\n");
+    }
+    if (v != null) {
+      return v.toString();
+    }
+    return "";
+  }
+
   static int? _leadingNumber(dynamic v) {
     if (v is int) {
       return v;
@@ -4284,6 +4488,62 @@ class ServerTableCardState extends State<ServerTableCard> {
         }
         final query = _q(params);
         return "wireguard://${Uri.encodeComponent(privateKey)}@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      case "anytls":
+        // karing-v2：第 82 点：Anytls 分享链接（格式按 v2rayN 的
+        // AnytlsFmt.ToUri：anytls://密码@地址:端口?sni=...&insecure=1#备注）。
+        final password = _s(map, "password");
+        if (password.isEmpty) {
+          return null;
+        }
+        final params = <String, String>{};
+        if (sni.isNotEmpty) {
+          params["sni"] = sni;
+        }
+        if (fp.isNotEmpty) {
+          params["fp"] = fp;
+        }
+        if (tls["insecure"] == true) {
+          params["insecure"] = "1";
+        }
+        final alpn = tls["alpn"];
+        if (alpn is List && alpn.isNotEmpty) {
+          params["alpn"] = alpn.join(",");
+        }
+        if (realityEnabled) {
+          final pbk = _s(reality, "public_key");
+          if (pbk.isNotEmpty) {
+            params["pbk"] = pbk;
+          }
+          final sid = _s(reality, "short_id");
+          if (sid.isNotEmpty) {
+            params["sid"] = sid;
+          }
+        }
+        final query = _q(params);
+        return "anytls://${Uri.encodeComponent(password)}@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      case "naive":
+        // karing-v2：第 82 点：Naive 分享链接（格式按 v2rayN 的
+        // NaiveFmt.ToUri：naive+https://用户名:密码@地址:端口?
+        // insecure-concurrency=N#备注；QUIC 开着时用 naive+quic://）。
+        final user = _s(map, "username");
+        final password = _s(map, "password");
+        if (password.isEmpty && user.isEmpty) {
+          return null;
+        }
+        final params = <String, String>{};
+        if (sni.isNotEmpty) {
+          params["sni"] = sni;
+        }
+        final insecureConcurrency = map["insecure_concurrency"];
+        if (insecureConcurrency != null) {
+          params["insecure-concurrency"] = insecureConcurrency.toString();
+        }
+        final query = _q(params);
+        final userinfo = user.isNotEmpty
+            ? "${Uri.encodeComponent(user)}:${Uri.encodeComponent(password)}"
+            : Uri.encodeComponent(password);
+        final scheme = map["quic"] == true ? "naive+quic" : "naive+https";
+        return "$scheme://$userinfo@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
       default:
         return null;
     }
@@ -4722,16 +4982,44 @@ class ServerTableCardState extends State<ServerTableCard> {
     final isHy1 = type == "hysteria";
     final isTuic = type == "tuic";
     final isWireguard = type == "wireguard";
-    final showUserPass = type == "socks" || type == "http";
+    // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一
+    // 补全；创建菜单里原来没有这两个协议）。
+    final isAnytls = type == "anytls";
+    final isNaive = type == "naive";
+    final showUserPass = type == "socks" || type == "http" || isNaive;
     final showMethodPass = type == "shadowsocks" || type == "shadowsocksr";
-    final showPasswordOnly = isTrojan || isHy2 || type == "shadowtls";
+    final showPasswordOnly =
+        isTrojan || isHy2 || type == "shadowtls" || isAnytls;
     final showAuth = isHy1;
     final showUuid = isVless || isVmess || isTuic;
     final showTuicPass = isTuic;
-    // 底层传输段：只有这三个协议有 transport。
-    final hasTransportSection = isVless || isVmess || isTrojan;
-    // TLS 段：这五个协议有 tls。
-    final hasTlsSection = isVless || isVmess || isTrojan || isHy2 || isTuic;
+    // karing-v2：第 82 点：底层传输段按 v2rayN 补到六个协议——
+    // SS/SOCKS/HTTP 的 transport 只是照 v2rayN 样子显示、只存不发
+    // （sing-box 的这三个出站没有 transport 字段，buildOutbound
+    // 里剥掉，见 singbox_config_builder.dart）。
+    final hasTransportSection = isVless ||
+        isVmess ||
+        isTrojan ||
+        type == "shadowsocks" ||
+        type == "socks" ||
+        type == "http";
+    // karing-v2：第 82 点：TLS 段按 v2rayN 补到九个协议——HTTP 的
+    // tls 是真字段（sing-box 的 http 出站有 tls）；Anytls 与
+    // Naive 的 tls 也是真字段；SS/SOCKS 的 tls 只是显示、只存不
+    // 发（buildOutbound 里剥掉）。Naive 的 tls 只认 server_name/
+    // 证书/ECH，指纹/Alpn/跳过证书验证/Reality 在 TLS 段里另行
+    // 隐藏（sing-box 实测：naive 写 insecure 直接报
+    // "insecure is not supported on naive outbound"）。
+    final hasTlsSection = isVless ||
+        isVmess ||
+        isTrojan ||
+        isHy2 ||
+        isTuic ||
+        type == "http" ||
+        isAnytls ||
+        isNaive ||
+        type == "shadowsocks" ||
+        type == "socks";
 
     final remarkCtl = TextEditingController(text: server.tag);
     final addressCtl = TextEditingController(text: server.server);
@@ -4801,6 +5089,46 @@ class ServerTableCardState extends State<ServerTableCard> {
     final wgDnsCtl = TextEditingController(
       text: _wgDnsText(raw),
     );
+    // karing-v2：第 82 点：HY2 跳跃端口范围（aa 2026-12-11：一比一
+    // 补全；没有它端口跳跃开不起来，hop_interval 单独存在无意义）。
+    // 编辑框里按 v2rayN 的样子写 "1000-2000,3000,4000"，保存时
+    // 转成 sing-box 的冒号列表。
+    final serverPortsCtl = TextEditingController(
+      text: _serverPortsText(raw),
+    );
+    // karing-v2：第 82 点：HY2 的 Gecko 包大小（sing-box 1.14 新增；
+    // 只在混淆类型选 gecko 时显示）。
+    final obfsMap = _asMap(raw["obfs"]);
+    final geckoMinCtl = TextEditingController(
+      text: _s(obfsMap, "min_packet_size"),
+    );
+    final geckoMaxCtl = TextEditingController(
+      text: _s(obfsMap, "max_packet_size"),
+    );
+    // karing-v2：第 82 点：HY2 的 Realm URL（sing-box 1.14 新增；
+    // 填了 realm 就不用填地址端口，见下面的保存逻辑）。
+    final realmCtl = TextEditingController(
+      text: _realmUrlText(raw),
+    );
+    // karing-v2：第 82 点：HTTP 请求头（aa 2026-12-11：一比一补全；
+    // v2rayN 里是 JSON 文本框，sing-box 的 http 出站有 headers 字段）。
+    final headersCtl = TextEditingController(
+      text: _headersText(raw),
+    );
+    // karing-v2：第 82 点：TLS 的 EchConfigList 与固定证书（只加
+    // sing-box 认的这两项；VerifyPeerCertByName/SpiderX/
+    // Mldsa65Verify 是 Xray 专属，不加）。
+    final echCtl = TextEditingController(
+      text: _echText(tls),
+    );
+    final certCtl = TextEditingController(
+      text: _certText(tls),
+    );
+    // karing-v2：第 82 点：Naive 的不安全并发（aa 2026-12-11：
+    // 一比一补全）。
+    final naiveInsecureConcurrencyCtl = TextEditingController(
+      text: _s(raw, "insecure_concurrency"),
+    );
 
     // 下拉类状态。选项表以 sing-box 的 SingboxJson*Options.getAttributes() 为准。
     const flowOptions = ["", "xtls-rprx-vision"];
@@ -4852,12 +5180,18 @@ class ServerTableCardState extends State<ServerTableCard> {
     ];
     const congestionOptions = ["", "cubic", "new_reno", "bbr"];
     const udpRelayOptions = ["", "native", "quic"];
-    const obfsTypeOptions = ["", "salamander"];
+    // karing-v2：第 82 点：混淆类型加 gecko（sing-box 1.14 新增；
+    // 选 gecko 时下面出现最小/最大包大小两个输入框）。
+    const obfsTypeOptions = ["", "salamander", "gecko"];
     // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：传输协议
-    // 加 kcp、xhttp；TCP/KCP 伪装类型、XHTTP 模式、VLESS 加密。
+    // 加 xhttp；TCP/KCP 伪装类型、XHTTP 模式、VLESS 加密。
+    // karing-v2：第 82 点：下拉里去掉 kcp——sing-box 没有 KCP
+    // transport，选了的节点生成配置时核心直接拒绝（已用 sing-box
+    // 1.14.0 实测）；旧节点 transport 是 kcp 时，buildOutbound
+    // 里整个 transport 段去掉、当纯 TCP 用，编辑器打开时 network
+    // 回落到 tcp、保存时 transport 一并清掉。
     const networks = [
       "tcp",
-      "kcp",
       "ws",
       "http",
       "grpc",
@@ -4882,6 +5216,10 @@ class ServerTableCardState extends State<ServerTableCard> {
       "stream-up",
       "packet-up",
     ];
+    // karing-v2：第 82 点：gRPC 模式（v2rayN 的 grpc 段有这项；
+    // gun 是默认，multi 是多路模式；只存不发，sing-box 的 grpc
+    // transport 只有 service_name）。
+    const grpcModeOptions = ["", "gun", "multi"];
     const vlessEncryptionOptions = ["", "none"];
 
     String inList(String v, List<String> options, String fallback) =>
@@ -4893,6 +5231,14 @@ class ServerTableCardState extends State<ServerTableCard> {
         inList(_s(utls, "fingerprint"), fingerprintOptions, "");
     String congestion =
         inList(_s(raw, "congestion_control"), congestionOptions, "");
+    // karing-v2：第 82 点：Naive 的拥塞控制存在另一个字段
+    // quic_congestion_control 里（sing-box 的 naive 出站字段），
+    // 不跟 TUIC 的 congestion_control 共用一个变量。
+    String naiveCongestion = inList(
+      _s(raw, "quic_congestion_control"),
+      congestionOptions,
+      "",
+    );
     String udpRelay = inList(_s(raw, "udp_relay_mode"), udpRelayOptions, "");
     String obfsType =
         inList(_s(_asMap(raw["obfs"]), "type"), obfsTypeOptions, "");
@@ -4913,6 +5259,16 @@ class ServerTableCardState extends State<ServerTableCard> {
       xhttpModeOptions,
       "",
     );
+    // karing-v2：第 82 点：gRPC 的模式与 Authority（v2rayN 的 grpc
+    // 段有这两项；只存不发，见 transport 段末尾的 Finalmask 注释）。
+    String grpcMode = inList(
+      _s(transport, "mode"),
+      grpcModeOptions,
+      "",
+    );
+    final grpcAuthorityCtl = TextEditingController(
+      text: _s(transport, "authority"),
+    );
     String vlessEncryption = inList(
       _s(raw, "encryption"),
       vlessEncryptionOptions,
@@ -4920,9 +5276,18 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     // SS 的 UDP over TCP（v2rayN 叫 UoT）：sing-box 里叫 uot。
     bool uot = raw["uot"] == true;
-    // karing-v2：VMess 开启 Mux 多路复用（aa 2026-12-08：v2rayN
-    // 面板里有这个开关；sing-box 出站认 mux.enabled，存 raw["mux"]）。
-    bool mux = _asMap(raw["mux"])["enabled"] == true;
+    // karing-v2：第 82 点：Naive 的 QUIC 开关与 UDP over TCP
+    // （aa 2026-12-11：一比一补全；sing-box 的 naive 出站有
+    // quic 与 udp_over_tcp 两个字段）。
+    bool naiveQuic = raw["quic"] == true;
+    bool naiveUot = raw["udp_over_tcp"] == true;
+    // karing-v2：第 82 点：节点 Mux 改存 sing-box 认的 multiplex
+    // （aa 2026-12-11：一比一补全；之前存 raw["mux"]，sing-box
+    // 1.14 严格校验报 unknown field "mux"、整个配置失效——已
+    // 用 sing-box 1.14.0 实测）。读的时候先认 multiplex，再兼
+    // 容旧的 mux（老节点升级后第一次打开还能读到开关状态）。
+    bool mux = _asMap(raw["multiplex"])["enabled"] == true ||
+        _asMap(raw["mux"])["enabled"] == true;
     // TLS 安全类型：none=不启用，tls=普通 TLS，reality=Reality。
     String tlsMode;
     if (tls["enabled"] != true) {
@@ -5008,6 +5373,26 @@ class ServerTableCardState extends State<ServerTableCard> {
                             controller: ctl,
                             keyboardType: keyboardType,
                             obscureText: obscure,
+                            decoration: const InputDecoration(
+                              border: UnderlineInputBorder(),
+                              isDense: true,
+                            ),
+                          ),
+                        );
+                      }
+
+                      // karing-v2：第 82 点：多行输入框（HTTP 请求头是
+                      // JSON 文本、固定证书是 PEM 全文，都要多行才好填）。
+                      Widget fieldArea(
+                        String label,
+                        TextEditingController ctl, {
+                        int maxLines = 4,
+                      }) {
+                        return fieldRow(
+                          label,
+                          TextField(
+                            controller: ctl,
+                            maxLines: maxLines,
                             decoration: const InputDecoration(
                               border: UnderlineInputBorder(),
                               isDense: true,
@@ -5296,6 +5681,42 @@ class ServerTableCardState extends State<ServerTableCard> {
                       field("用户名", userCtl),
                       field("密码", passCtl, obscure: true),
                     ],
+                    // karing-v2：第 82 点：HTTP 请求头（aa 2026-12-11：
+                    // 一比一补全；v2rayN 里是 JSON 文本框，sing-box
+                    // 的 http 出站有 headers 字段，值是字符串或字符
+                    // 串列表，如 {"User-Agent": ["Mozilla/5.0"]}）。
+                    if (type == "http")
+                      fieldArea(
+                        "HTTP 请求头(headers，JSON 对象)",
+                        headersCtl,
+                      ),
+                    // karing-v2：第 82 点：Naive（aa 2026-12-11：一比
+                    // 一补全；用户名/密码走上面 showUserPass 那两行，
+                    // 这里只排 Naive 专属的四项，顺序按 v2rayN 来）。
+                    if (isNaive) ...[
+                      switchRow(
+                        "QUIC",
+                        naiveQuic,
+                        (v) => setDialogState(() => naiveQuic = v),
+                      ),
+                      dropdown(
+                        "拥塞控制算法(congestion_control)",
+                        naiveCongestion,
+                        congestionOptions,
+                        (v) => setDialogState(() => naiveCongestion = v),
+                        labels: const {"": "默认"},
+                      ),
+                      field(
+                        "不安全并发(insecure_concurrency)",
+                        naiveInsecureConcurrencyCtl,
+                        keyboardType: TextInputType.number,
+                      ),
+                      switchRow(
+                        "UDP over TCP (uot)",
+                        naiveUot,
+                        (v) => setDialogState(() => naiveUot = v),
+                      ),
+                    ],
                     if (showMethodPass) ...[
                       dropdown(
                         "加密方法(method)",
@@ -5311,9 +5732,27 @@ class ServerTableCardState extends State<ServerTableCard> {
                         uot,
                         (v) => setDialogState(() => uot = v),
                       ),
+                      // karing-v2：第 82 点：SS 也加“开启 Mux 多路复用”
+                      // 开关（aa 2026-12-11：一比一补全；sing-box
+                      // 的 shadowsocks 出站认 multiplex，走 A 批修
+                      // 好的 multiplex 路径）。
+                      switchRow(
+                        "开启 Mux 多路复用",
+                        mux,
+                        (v) => setDialogState(() => mux = v),
+                      ),
                     ],
                     if (showPasswordOnly)
                       field("密码", passCtl, obscure: true),
+                    // karing-v2：第 82 点：Trojan 也加“开启 Mux 多路
+                    // 复用”开关（aa 2026-12-11：一比一补全；v2rayN
+                    // 的 Trojan 面板没有 flow，别补流控）。
+                    if (isTrojan)
+                      switchRow(
+                        "开启 Mux 多路复用",
+                        mux,
+                        (v) => setDialogState(() => mux = v),
+                      ),
                     if (showAuth) field("密码(auth)", authCtl, obscure: true),
                     if (showTuicPass) field("密码", passCtl, obscure: true),
                     if (isHy2) ...[
@@ -5329,6 +5768,31 @@ class ServerTableCardState extends State<ServerTableCard> {
                         obfsPassCtl,
                         obscure: true,
                       ),
+                      // karing-v2：第 82 点：Gecko 包大小（sing-box
+                      // 1.14 新增；只在混淆类型选 gecko 时显示）。
+                      if (obfsType == "gecko") ...[
+                        field(
+                          "Gecko 最小包大小(min_packet_size)",
+                          geckoMinCtl,
+                          keyboardType: TextInputType.number,
+                        ),
+                        field(
+                          "Gecko 最大包大小(max_packet_size)",
+                          geckoMaxCtl,
+                          keyboardType: TextInputType.number,
+                        ),
+                      ],
+                      // karing-v2：第 82 点：跳跃端口范围（aa 2026-12-11：
+                      // 一比一补全；没有它端口跳跃开不起来。格式如
+                      // 1000-2000,3000,4000，保存时转成 sing-box 的
+                      // 冒号列表；格式不对保存时提示）。
+                      field(
+                        "跳跃端口范围(server_ports)",
+                        serverPortsCtl,
+                      ),
+                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // HY2 跳跃间隔（hop_interval，如 30s）。
+                      field("跳跃间隔(hop_interval)", hopIntervalCtl),
                       field(
                         "上传带宽(up_mbps)",
                         upCtl,
@@ -5339,9 +5803,13 @@ class ServerTableCardState extends State<ServerTableCard> {
                         downCtl,
                         keyboardType: TextInputType.number,
                       ),
-                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
-                      // HY2 跳跃间隔（hop_interval，如 30s）。
-                      field("跳跃间隔(hop_interval)", hopIntervalCtl),
+                      // karing-v2：第 82 点：Realm URL（sing-box 1.14
+                      // 新增；格式如 realm://token@host/realm_id，
+                      // 填了 realm 就不用填地址端口，见保存逻辑）。
+                      field("Realm URL(realm)", realmCtl),
+                      // karing-v2：第 82 点：Finalmask（v2rayN 的 HY2
+                      // 面板里有；只存不发，sing-box 不认它）。
+                      field("Finalmask", finalmaskCtl),
                     ],
                     // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                     // HY1 之前只有密码没有带宽和跳跃间隔，补上。
@@ -5407,6 +5875,9 @@ class ServerTableCardState extends State<ServerTableCard> {
                         "DNS（多个用逗号隔开）",
                         wgDnsCtl,
                       ),
+                      // karing-v2：第 82 点：Finalmask（v2rayN 的 WG
+                      // 面板里有；只存不发，sing-box 不认它）。
+                      field("Finalmask", finalmaskCtl),
                     ],
                     if (hasTransportSection) ...[
                       const Divider(),
@@ -5431,9 +5902,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                           (v) => setDialogState(() => tcpHeaderType = v),
                           labels: const {"": "无"},
                         ),
-                        // karing-v2：VMess Finalmask（aa 2026-12-08：
-                        // v2rayN 面板里传输方式那块有这个框）。
-                        if (isVmess) field("Finalmask", finalmaskCtl),
+                        // karing-v2：第 82 点：TCP + http 伪装时的伪装
+                        // 域名与路径（v2rayN 选 raw + http 伪装类型后
+                        // 出现这两个框；只存不发，sing-box 的 tcp
+                        // transport 没有这两个字段，buildOutbound 里剥掉）。
+                        if (tcpHeaderType == "http") ...[
+                          field("伪装域名(host)", hostCtl),
+                          field("路径(path)", pathCtl),
+                        ],
                       ],
                       // karing-v2：KCP 伪装类型 + 种子。
                       if (network == "kcp") ...[
@@ -5452,8 +5928,21 @@ class ServerTableCardState extends State<ServerTableCard> {
                         field("伪装域名(host)", hostCtl),
                         field("路径(path)", pathCtl),
                       ],
-                      if (network == "grpc")
+                      if (network == "grpc") ...[
                         field("服务名(service_name)", serviceCtl),
+                        // karing-v2：第 82 点：gRPC 的模式与 Authority
+                        // （v2rayN 的 grpc 段有这两项；只存不发，
+                        // sing-box 的 grpc transport 只有 service_name，
+                        // buildOutbound 里剥掉）。
+                        dropdown(
+                          "模式(mode)",
+                          grpcMode,
+                          grpcModeOptions,
+                          (v) => setDialogState(() => grpcMode = v),
+                          labels: const {"": "无"},
+                        ),
+                        field("Authority", grpcAuthorityCtl),
+                      ],
                       // karing-v2：XHTTP 模式 + 额外配置。
                       if (network == "xhttp") ...[
                         field("伪装域名(host)", hostCtl),
@@ -5467,12 +5956,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                         ),
                         field("额外配置(extra)", xhttpExtraCtl),
                       ],
-                      // karing-v2：第 81 点：VLESS 也加 Finalmask（aa
-                      // 2026-12-11：v2 的 VLESS 面板里有这行）。v2 里
-                      // 这行在传输区末尾、跟 network 无关（ws 也显
-                      // 示），所以放传输区末尾、不放 tcp 那块里；
-                      // VMess 那行还在 tcp 块里，没动。
-                      if (isVless) field("Finalmask", finalmaskCtl),
+                      // karing-v2：第 82 点：Finalmask 独立一栏、跟
+                      // network 无关（v2rayN 里 VMess/VLESS/SS/
+                      // SOCKS/HTTP/Trojan 六个协议都有；只存不发，
+                      // sing-box 不认它，buildOutbound 里剥掉）。
+                      // 之前 VMess 的 Finalmask 只在 tcp 时显示、
+                      // VLESS 的在传输区末尾，这里统一到传输区末尾，
+                      // 六个协议都有（传输段本身就是这六个协议）。
+                      field("Finalmask", finalmaskCtl),
                     ],
                     if (hasTlsSection) ...[
                       const Divider(),
@@ -5484,7 +5975,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                       dropdown(
                         "安全类型(security)",
                         tlsMode,
-                        const ["none", "tls", "reality"],
+                        // karing-v2：第 82 点：Naive 的 tls 只认
+                        // server_name/证书/ECH，没有 Reality 选项
+                        // （sing-box 的 naive 出站 tls 不支持 reality）。
+                        isNaive
+                            ? const ["none", "tls"]
+                            : const ["none", "tls", "reality"],
                         (v) => setDialogState(() => tlsMode = v),
                         labels: const {
                           "none": "不启用",
@@ -5494,22 +5990,41 @@ class ServerTableCardState extends State<ServerTableCard> {
                       ),
                       if (tlsMode != "none") ...[
                         field("SNI(server_name)", sniCtl),
-                        dropdown(
-                          "Fingerprint",
-                          fingerprint,
-                          fingerprintOptions,
-                          (v) => setDialogState(() => fingerprint = v),
-                          labels: const {"": "无"},
-                        ),
-                        // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
-                        // ALPN（截图里 v2rayN 就有，Karing 之前没有；多个
-                        // 用逗号隔开，如 h2,http/1.1）。
-                        field("Alpn（多个用逗号隔开）", alpnCtl),
-                        switchRow(
-                          "允许不安全的证书(insecure)",
-                          tlsInsecure,
-                          (v) => setDialogState(() => tlsInsecure = v),
-                        ),
+                        // karing-v2：第 82 点：Naive 藏起指纹、Alpn
+                        // 与跳过证书验证（sing-box 的 naive 出站 tls
+                        // 只认 server_name/证书/ECH，写 insecure 直
+                        // 接报 "insecure is not supported on naive
+                        // outbound"，已用 sing-box 1.14.0 实测）。
+                        if (!isNaive) ...[
+                          dropdown(
+                            "Fingerprint",
+                            fingerprint,
+                            fingerprintOptions,
+                            (v) => setDialogState(() => fingerprint = v),
+                            labels: const {"": "无"},
+                          ),
+                          // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                          // ALPN（截图里 v2rayN 就有，Karing 之前没有；多个
+                          // 用逗号隔开，如 h2,http/1.1）。
+                          field("Alpn（多个用逗号隔开）", alpnCtl),
+                          switchRow(
+                            "允许不安全的证书(insecure)",
+                            tlsInsecure,
+                            (v) => setDialogState(() => tlsInsecure = v),
+                          ),
+                        ],
+                        // karing-v2：第 82 点：EchConfigList 与固定证
+                        // 书（aa 2026-12-11：一比一补全；只加 sing-box
+                        // 认的这两项。ECH 是逗号分隔的配置列表；固定
+                        // 证书是 PEM 全文。TLS 模式下显示，Reality
+                        // 模式下不显示；Naive 的 tls 也认这两项）。
+                        if (tlsMode == "tls") ...[
+                          field("EchConfigList（多个用逗号隔开）", echCtl),
+                          fieldArea(
+                            "固定证书(certificate，PEM 全文)",
+                            certCtl,
+                          ),
+                        ],
                         if (tlsMode == "reality") ...[
                           field("PublicKey", publicKeyCtl),
                           field("ShortId", shortIdCtl),
@@ -5546,21 +6061,68 @@ class ServerTableCardState extends State<ServerTableCard> {
                                     final address = addressCtl.text.trim();
                                     final port =
                                         int.tryParse(portCtl.text.trim());
+                                    // karing-v2：第 82 点：HY2 填了 Realm
+                                    // URL 就不用填地址端口（sing-box 里
+                                    // realm 与 server/server_port/
+                                    // server_ports 互斥，填了 realm 地址
+                                    // 端口留空；见下面的保存逻辑）。
+                                    final useRealm = isHy2 &&
+                                        realmCtl.text.trim().isNotEmpty;
                                     if (remark.isEmpty) {
                                       setDialogState(() => error = "别名不能为空");
                                       return;
                                     }
-                                    if (address.isEmpty) {
+                                    if (address.isEmpty && !useRealm) {
                                       setDialogState(() => error = "地址不能为空");
                                       return;
                                     }
-                                    if (port == null ||
-                                        port < 1 ||
-                                        port > 65535) {
+                                    if (!useRealm &&
+                                        (port == null ||
+                                            port < 1 ||
+                                            port > 65535)) {
                                       setDialogState(
                                         () => error = "端口必须是 1~65535 的数字",
                                       );
                                       return;
+                                    }
+                                    if (isHy2 &&
+                                        serverPortsCtl.text.trim().isNotEmpty &&
+                                        _parseServerPorts(
+                                                serverPortsCtl.text.trim()) ==
+                                            null) {
+                                      setDialogState(
+                                        () => error =
+                                            "跳跃端口范围格式不对，如 1000-2000,3000,4000",
+                                      );
+                                      return;
+                                    }
+                                    if (isHy2 &&
+                                        realmCtl.text.trim().isNotEmpty &&
+                                        _parseRealmUrl(
+                                                realmCtl.text.trim()) ==
+                                            null) {
+                                      setDialogState(
+                                        () => error =
+                                            "Realm URL 格式不对，如 realm://token@host/realm_id",
+                                      );
+                                      return;
+                                    }
+                                    if (type == "http" &&
+                                        headersCtl.text.trim().isNotEmpty) {
+                                      try {
+                                        final decoded = jsonDecode(
+                                            headersCtl.text.trim());
+                                        if (decoded is! Map) {
+                                          throw const FormatException(
+                                              "not a JSON object");
+                                        }
+                                      } catch (_) {
+                                        setDialogState(
+                                          () => error =
+                                              "HTTP 请求头必须是 JSON 对象，如 {\"User-Agent\": [\"Mozilla/5.0\"]}",
+                                        );
+                                        return;
+                                      }
                                     }
                                     if (showUuid &&
                                         uuidCtl.text.trim().isEmpty) {
@@ -5652,6 +6214,22 @@ class ServerTableCardState extends State<ServerTableCard> {
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
+    // karing-v2：第 82 点：读新字段的值。
+    final serverPorts = _parseServerPorts(serverPortsCtl.text.trim()) ?? [];
+    final geckoMin = int.tryParse(geckoMinCtl.text.trim());
+    final geckoMax = int.tryParse(geckoMaxCtl.text.trim());
+    final realmText = realmCtl.text.trim();
+    final realmObj =
+        realmText.isEmpty ? null : _parseRealmUrl(realmText);
+    final echList = echCtl.text
+        .split(",")
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final certText = certCtl.text.trim();
+    final naiveInsecureConcurrency =
+        int.tryParse(naiveInsecureConcurrencyCtl.text.trim());
+    final grpcAuthority = grpcAuthorityCtl.text.trim();
     for (final ctl in [
       remarkCtl,
       addressCtl,
@@ -5683,6 +6261,15 @@ class ServerTableCardState extends State<ServerTableCard> {
       wgMtuCtl,
       wgReservedCtl,
       wgDnsCtl,
+      serverPortsCtl,
+      geckoMinCtl,
+      geckoMaxCtl,
+      realmCtl,
+      headersCtl,
+      echCtl,
+      certCtl,
+      naiveInsecureConcurrencyCtl,
+      grpcAuthorityCtl,
     ]) {
       ctl.dispose();
     }
@@ -5690,7 +6277,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       return false;
     }
 
-    final port = int.parse(portText);
+    final port = int.tryParse(portText) ?? 0;
     server.tag = remark;
     server.server = address;
     server.serverport = port;
@@ -5737,14 +6324,35 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     // karing-v2：第 81 点：Mux 与 Finalmask 的保存从只认 VMess 改
     // 成 VMess 与 VLESS 都存（aa 2026-12-11：v2 的 VLESS 面板里
-    // 也有这两项；sing-box 出站认 mux.enabled，Finalmask 只存
-    // 下来、sing-box 不认它）。
-    if (isVmess || isVless) {
+    // 也有这两项）。
+    // karing-v2：第 82 点：Mux 改存 multiplex（sing-box 出站认的
+    // 字段名，之前存的 mux 会让 sing-box 1.14 校验失败）；旧的
+    // mux 键顺手删掉，buildOutbound 里也有安全网。Finalmask 只存
+    // 下来、编辑时照样显示，sing-box 不认它，buildOutbound 里剥掉。
+    // Mux 开关扩到 SS 与 Trojan（aa 2026-12-11：一比一补全）；
+    // Finalmask 扩到 v2rayN 里有的全部八个协议（TUIC/Anytls/
+    // Naive 没有，不存）。
+    final hasMuxSwitch = isVmess ||
+        isVless ||
+        isTrojan ||
+        type == "shadowsocks";
+    if (hasMuxSwitch) {
       if (mux) {
-        raw["mux"] = {"enabled": true};
+        raw["multiplex"] = {"enabled": true};
       } else {
-        raw.remove("mux");
+        raw.remove("multiplex");
       }
+      raw.remove("mux");
+    }
+    final showFinalmask = isVmess ||
+        isVless ||
+        isTrojan ||
+        isHy2 ||
+        isWireguard ||
+        type == "shadowsocks" ||
+        type == "socks" ||
+        type == "http";
+    if (showFinalmask) {
       final finalmask = finalmaskCtl.text.trim();
       if (finalmask.isEmpty) {
         raw.remove("finalmask");
@@ -5768,7 +6376,18 @@ class ServerTableCardState extends State<ServerTableCard> {
       if (obfsT.isEmpty && obfsPassword.isEmpty) {
         raw.remove("obfs");
       } else {
-        raw["obfs"] = {"type": obfsT, "password": obfsPassword};
+        final obfs = <String, dynamic>{"type": obfsT, "password": obfsPassword};
+        // karing-v2：第 82 点：Gecko 包大小（sing-box 1.14 新增；
+        // 只在混淆类型是 gecko 时写）。
+        if (obfsT == "gecko") {
+          if (geckoMin != null && geckoMin > 0) {
+            obfs["min_packet_size"] = geckoMin;
+          }
+          if (geckoMax != null && geckoMax > 0) {
+            obfs["max_packet_size"] = geckoMax;
+          }
+        }
+        raw["obfs"] = obfs;
       }
       if (upMbps == null || upMbps <= 0) {
         raw.remove("up_mbps");
@@ -5785,6 +6404,29 @@ class ServerTableCardState extends State<ServerTableCard> {
         raw.remove("hop_interval");
       } else {
         raw["hop_interval"] = hopInterval;
+      }
+      // karing-v2：第 82 点：跳跃端口范围（没有它端口跳跃开不起来；
+      // 保存时已转成 sing-box 的冒号列表）。
+      if (serverPorts.isEmpty) {
+        raw.remove("server_ports");
+      } else {
+        raw["server_ports"] = serverPorts;
+      }
+      // karing-v2：第 82 点：Realm URL（sing-box 1.14 新增）。
+      // realm 与 server/server_port/server_ports 互斥（实测：
+      // 一起写报 "realm conflicts with server, server_port, and
+      // server_ports"），所以填了 realm 就把地址端口那三个键都
+      // 删掉，节点对象上的 server/serverport 也清掉（Realm 节点
+      // 没有地址端口，表格里那两栏就是空的）。
+      if (realmObj == null) {
+        raw.remove("realm");
+      } else {
+        raw["realm"] = realmObj;
+        raw.remove("server");
+        raw.remove("server_port");
+        raw.remove("server_ports");
+        server.server = "";
+        server.serverport = 0;
       }
     }
     if (isHy1) {
@@ -5857,6 +6499,52 @@ class ServerTableCardState extends State<ServerTableCard> {
         raw["udp_relay_mode"] = udpRelay;
       }
     }
+    // karing-v2：第 82 点：HTTP 请求头（aa 2026-12-11：一比一补全；
+    // 保存时把 JSON 文本解析成对象写进 raw["headers"]，格式不对
+    // 在“确定”按钮那里已经拦住了，不会走到这里）。
+    if (type == "http") {
+      final headersText = headersCtl.text.trim();
+      if (headersText.isEmpty) {
+        raw.remove("headers");
+      } else {
+        try {
+          final decoded = jsonDecode(headersText);
+          if (decoded is Map<String, dynamic>) {
+            raw["headers"] = decoded;
+          } else if (decoded is Map) {
+            raw["headers"] = Map<String, dynamic>.from(decoded);
+          }
+        } catch (_) {
+          raw.remove("headers");
+        }
+      }
+    }
+    // karing-v2：第 82 点：Naive（aa 2026-12-11：一比一补全；
+    // 用户名/密码走上面 showUserPass 那两行，这里只存 Naive 专属
+    // 的四项；拥塞控制存在 quic_congestion_control 里）。
+    if (isNaive) {
+      if (naiveQuic) {
+        raw["quic"] = true;
+      } else {
+        raw.remove("quic");
+      }
+      if (naiveCongestion.isEmpty) {
+        raw.remove("quic_congestion_control");
+      } else {
+        raw["quic_congestion_control"] = naiveCongestion;
+      }
+      if (naiveInsecureConcurrency == null ||
+          naiveInsecureConcurrency <= 0) {
+        raw.remove("insecure_concurrency");
+      } else {
+        raw["insecure_concurrency"] = naiveInsecureConcurrency;
+      }
+      if (naiveUot) {
+        raw["udp_over_tcp"] = true;
+      } else {
+        raw.remove("udp_over_tcp");
+      }
+    }
     if (hasTransportSection) {
       if (network == "tcp") {
         // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：TCP 伪
@@ -5865,10 +6553,22 @@ class ServerTableCardState extends State<ServerTableCard> {
         if (tcpHeaderType.isEmpty || tcpHeaderType == "none") {
           raw.remove("transport");
         } else {
-          raw["transport"] = {
+          final t = <String, dynamic>{
             "type": "tcp",
             "header": {"type": tcpHeaderType},
           };
+          // karing-v2：第 82 点：TCP + http 伪装时的伪装域名与路径
+          // （只存不发，sing-box 的 tcp transport 没有这两个字段，
+          // buildOutbound 里剥掉）。
+          if (tcpHeaderType == "http") {
+            if (host.isNotEmpty) {
+              t["host"] = host;
+            }
+            if (path.isNotEmpty) {
+              t["path"] = path;
+            }
+          }
+          raw["transport"] = t;
         }
       } else {
         final t = <String, dynamic>{"type": network};
@@ -5886,6 +6586,15 @@ class ServerTableCardState extends State<ServerTableCard> {
         } else if (network == "grpc") {
           if (serviceName.isNotEmpty) {
             t["service_name"] = serviceName;
+          }
+          // karing-v2：第 82 点：gRPC 的模式与 Authority（只存不发，
+          // sing-box 的 grpc transport 只有 service_name，
+          // buildOutbound 里剥掉）。
+          if (grpcMode.isNotEmpty) {
+            t["mode"] = grpcMode;
+          }
+          if (grpcAuthority.isNotEmpty) {
+            t["authority"] = grpcAuthority;
           }
         } else if (network == "kcp") {
           // karing-v2：KCP 伪装类型 + 种子。
@@ -5920,6 +6629,10 @@ class ServerTableCardState extends State<ServerTableCard> {
         tls["enabled"] = false;
         tls.remove("reality");
         tls.remove("utls");
+        // karing-v2：第 82 点：ECH 与固定证书也是 TLS 的子段，
+        // 不启用时一并删掉（跟 utls/reality 一个道理）。
+        tls.remove("ech");
+        tls.remove("certificate");
         // 原来就没有 tls 段的节点，不凭空加一个只有 enabled=false 的段。
         if (raw["tls"] is Map || tls.length > 1) {
           raw["tls"] = tls;
@@ -5931,17 +6644,46 @@ class ServerTableCardState extends State<ServerTableCard> {
         } else {
           tls["server_name"] = sni;
         }
-        tls["insecure"] = tlsInsecure;
-        // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN。
-        if (alpn.isEmpty) {
+        // karing-v2：第 82 点：Naive 的 tls 只认 server_name/证书/
+        // ECH，insecure/alpn/utls/reality 写了就校验失败（已实测），
+        // 所以这四项只在非 Naive 时写，Naive 时强制删掉（导入的老
+        // 节点 tls 里可能带着这些键）。
+        if (isNaive) {
+          tls.remove("insecure");
           tls.remove("alpn");
-        } else {
-          tls["alpn"] = alpn;
-        }
-        if (fingerprint.isEmpty) {
           tls.remove("utls");
+          tls.remove("reality");
         } else {
-          tls["utls"] = {"enabled": true, "fingerprint": fingerprint};
+          tls["insecure"] = tlsInsecure;
+          // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN。
+          if (alpn.isEmpty) {
+            tls.remove("alpn");
+          } else {
+            tls["alpn"] = alpn;
+          }
+          if (fingerprint.isEmpty) {
+            tls.remove("utls");
+          } else {
+            tls["utls"] = {"enabled": true, "fingerprint": fingerprint};
+          }
+        }
+        // karing-v2：第 82 点：EchConfigList 与固定证书（aa 2026-12-11：
+        // 一比一补全；只加 sing-box 认的这两项）。TLS 模式下写，
+        // Reality 模式下不写（Reality 不走这套）。
+        if (tlsMode == "tls") {
+          if (echList.isEmpty) {
+            tls.remove("ech");
+          } else {
+            tls["ech"] = {"enabled": true, "config": echList};
+          }
+          if (certText.isEmpty) {
+            tls.remove("certificate");
+          } else {
+            tls["certificate"] = [certText];
+          }
+        } else {
+          tls.remove("ech");
+          tls.remove("certificate");
         }
         if (tlsMode == "reality") {
           final r = <String, dynamic>{"enabled": true};
@@ -6208,11 +6950,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
-  /// karing-v2：第 78 点：表头延迟列改成测当前组延迟按钮（aa 2026-12-11：
+  /// karing-v2：第 78 点：表头延迟列加测当前组延迟按钮（aa 2026-12-11：
   /// “延迟”点一下就测当前组延迟）。图标用 Icons.speed，跟顶栏“测当前
   /// 分组延迟”同一个功能、同一个图标；悬停/长按弹出说明“点击测试当前
-  /// 组延迟”。测着的时候禁用，防重复点。排序按钮不动（九宫格那边还
-  /// 在用 _latencySortButton，表头这里只是不再用它）。
+  /// 组延迟”。测着的时候禁用，防重复点。第 78 点纠正（aa 2026-12-11
+  /// 22:37）：这颗是加在排序图标后面，不是替换它——排序图标还在表头，
+  /// 两颗都在。
   Widget _latencyTestButton() {
     final testing = ServerManager.isTestLatency(widget.currentGroupId);
     return IconButton(
@@ -6279,10 +7022,17 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
             const SizedBox(width: 4),
-            // karing-v2：第 78 点：延迟列图标改成测当前组延迟（aa
-            // 2026-12-11），框还是 24×28、与每行 ⚡ 对齐在同一条竖线
-            //（aa 2026-12-08 定的对齐关系不变，只是图标从排序上下
-            // 箭头换成测速表、功能从排序换成测当前组延迟）。
+            // karing-v2：第 78 点纠正：延迟列同时放两个图标（aa
+            // 2026-12-11 22:37：搞错了，延迟排序图标、功能不要取消）。
+            // 排序图标在前（原来那个位置不动，还跟每行 ⚡ 对齐在同
+            // 一条竖线），测延迟图标在后（第 78 点那颗测速表）；两
+            // 颗之间只留 2px，延迟列默认 105px 刚好放得下。
+            SizedBox(
+              width: 24,
+              height: 28,
+              child: _latencySortButton(),
+            ),
+            const SizedBox(width: 2),
             SizedBox(
               width: 24,
               height: 28,

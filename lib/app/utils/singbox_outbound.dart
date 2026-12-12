@@ -84,32 +84,10 @@ class SingboxOutboundTorOptions extends SingboxJsonOutboundTorOptions {}
 
 class SingboxOutboundSSHOptions extends SingboxJsonOutboundSSHOptions {}
 
-// 以下 9 个协议在 singbox_json.dart 里没有对应类，只按调用方用到的接口
+// 以下 7 个协议在 singbox_json.dart 里没有对应类，只按调用方用到的接口
 // （server/server_port/getRequired/toJson/fromJson/编辑界面）做最小实现。
-class SingboxOutboundAnyTlsOptions extends SingboxJsonServerOptions {
-  static SingboxOutboundAnyTlsOptions? fromJsonStatic(
-      Map<String, dynamic>? map) {
-    if (map == null) {
-      return null;
-    }
-    SingboxOutboundAnyTlsOptions options = SingboxOutboundAnyTlsOptions();
-    options.fromJson(map);
-    return options;
-  }
-}
-
-class SingboxOutboundNaiveOptions extends SingboxJsonServerOptions {
-  static SingboxOutboundNaiveOptions? fromJsonStatic(
-      Map<String, dynamic>? map) {
-    if (map == null) {
-      return null;
-    }
-    SingboxOutboundNaiveOptions options = SingboxOutboundNaiveOptions();
-    options.fromJson(map);
-    return options;
-  }
-}
-
+// （Anytls 与 Naive 原来也在这一组，第 82 点已在 singbox_json.dart 里
+// 补了完整类，这里不再留极简包装，避免与父类字段类型冲突。）
 class SingboxOutboundSnellOptions extends SingboxJsonServerOptions {
   static SingboxOutboundSnellOptions? fromJsonStatic(
       Map<String, dynamic>? map) {
@@ -261,8 +239,8 @@ class SingboxOutboundMasqueOptions extends SingboxJsonServerOptions {
 /// - lib/app/utils/proxy_conf_utils.dart 的 ProxyConfig 继承的是
 ///   singbox_config_builder.dart 里的同名极简类，不是本类。
 class SingboxOutboundOptions extends SingboxJsonOptions {
-  SingboxOutboundAnyTlsOptions? anytls;
-  SingboxOutboundNaiveOptions? naive;
+  // karing-v2：第 82 点：anytls/naive 字段已在父类 SingboxJsonOptions
+  // 里（完整类，带密码/TLS），这里不再重复声明，避免类型冲突。
   SingboxOutboundSnellOptions? snell;
   SingboxOutboundTailscaleOptions? tailscale;
   SingboxOutboundOpenvpnOptions? openvpn;
@@ -281,12 +259,8 @@ class SingboxOutboundOptions extends SingboxJsonOptions {
   @override
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = super.toJson();
-    if (anytls != null) {
-      ret.addAll(anytls!.toJson());
-    }
-    if (naive != null) {
-      ret.addAll(naive!.toJson());
-    }
+    // karing-v2：第 82 点：anytls/naive 已由父类 super.toJson() 合并，
+    // 这里不再重复加。
     if (snell != null) {
       ret.addAll(snell!.toJson());
     }
@@ -318,12 +292,8 @@ class SingboxOutboundOptions extends SingboxJsonOptions {
       return;
     }
     switch (type) {
-      case "anytls":
-        anytls = SingboxOutboundAnyTlsOptions.fromJsonStatic(map);
-        break;
-      case "naive":
-        naive = SingboxOutboundNaiveOptions.fromJsonStatic(map);
-        break;
+      // karing-v2：第 82 点：anytls/naive 已由父类 super.fromJson()
+      // 处理，这里不再重复解析。
       case "snell":
         snell = SingboxOutboundSnellOptions.fromJsonStatic(map);
         break;

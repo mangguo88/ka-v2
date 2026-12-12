@@ -394,6 +394,11 @@ class V2RayTxtUtils {
         "warp": _parseWarp,
         "tuic": _parseTuic,
         "ssh": _parseSSH,
+        // karing-v2：第 82 点：Anytls 与 Naive。
+        "anytls": _parseAnytls,
+        "naive": _parseNaive,
+        "naive+https": _parseNaive,
+        "naive+quic": _parseNaive,
       };
       //链接格式参考 https://clashnode.com/p/1316.html
       try {
@@ -1634,6 +1639,124 @@ class V2RayTxtUtils {
         uri.queryParameters["mport"] ?? uri.queryParameters["ports"]);
     clash.hysteria2!.hop_interval =
         ConvertUtils.intParse(uri.queryParameters["hop_interval"]);
+    return true;
+  }
+
+  // karing-v2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
+  // 链接格式按 v2rayN 的 AnytlsFmt.ToUri：
+  // anytls://密码@地址:端口/?sni=...&insecure=1&fp=...&alpn=...&pbk=...&sid=...#备注
+  static Future<bool> _parseAnytls(
+      Uri? uri,
+      String proxy,
+      String scheme,
+      String body,
+      ReturnResult<bool> result,
+      ClashYamlOubboundOptions clash,
+      TransExceptionAndUnsupport eu) async {
+    if (uri == null) {
+      eu.unsupports.add(TransUnsupport(
+        context: proxy.toString(),
+        message: "parse uri failed",
+      ));
+
+      return false;
+    }
+    scheme = "anytls";
+
+    clash.type = "anytls";
+    clash.anytls = ClashYamlOutboundAnytlsOptions();
+    clash.server = Uri.decodeComponent(uri.host);
+    clash.port = uri.port == 0 ? "443" : uri.port.toString();
+
+    if (uri.fragment.isNotEmpty) {
+      try {
+        clash.name = Uri.decodeComponent(uri.fragment).trim();
+      } catch (err) {
+        clash.name = uri.fragment.trim();
+      }
+    } else {
+      clash.name = "${uri.host}:${clash.port}";
+    }
+
+    clash.anytls!.password =
+        ConvertUtils.stringParse(Uri.decodeComponent(uri.userInfo));
+    clash.anytls!.tls_opts.skip_cert_verify =
+        ConvertUtils.boolParse(uri.queryParameters["insecure"], null);
+    clash.anytls!.tls_opts.sni =
+        ConvertUtils.stringParse(uri.queryParameters["sni"]);
+    clash.anytls!.tls_opts.client_fingerprint =
+        ConvertUtils.stringParse(uri.queryParameters["fp"]);
+    String? _alpn = ConvertUtils.stringParse(uri.queryParameters["alpn"]);
+    if (_alpn != null) {
+      List<String> alpn = _alpn.split(",");
+      alpn.removeWhere((item) => item.trim().isEmpty);
+      clash.anytls!.tls_opts.alpn = alpn;
+    }
+    clash.anytls!.tls_opts.reality_public_key =
+        ConvertUtils.stringParse(uri.queryParameters["pbk"]);
+    clash.anytls!.tls_opts.reality_short_id =
+        ConvertUtils.stringParse(uri.queryParameters["sid"]);
+    return true;
+  }
+
+  // karing-v2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
+  // 链接格式按 v2rayN 的 NaiveFmt.ToUri：
+  // naive+https://用户名:密码@地址:端口/?insecure-concurrency=N#备注
+  // naive+quic://密码@地址:端口/?sni=...#备注（QUIC 开着时）
+  static Future<bool> _parseNaive(
+      Uri? uri,
+      String proxy,
+      String scheme,
+      String body,
+      ReturnResult<bool> result,
+      ClashYamlOubboundOptions clash,
+      TransExceptionAndUnsupport eu) async {
+    if (uri == null) {
+      eu.unsupports.add(TransUnsupport(
+        context: proxy.toString(),
+        message: "parse uri failed",
+      ));
+
+      return false;
+    }
+    // scheme 传进来时是 naive / naive+https / naive+quic，
+    // 先记下是不是 quic 再改写。
+    final isQuic = scheme == "naive+quic";
+    scheme = "naive";
+
+    clash.type = "naive";
+    clash.naive = ClashYamlOutboundNaiveOptions();
+    clash.server = Uri.decodeComponent(uri.host);
+    clash.port = uri.port == 0 ? "443" : uri.port.toString();
+
+    if (uri.fragment.isNotEmpty) {
+      try {
+        clash.name = Uri.decodeComponent(uri.fragment).trim();
+      } catch (err) {
+        clash.name = uri.fragment.trim();
+      }
+    } else {
+      clash.name = "${uri.host}:${clash.port}";
+    }
+
+    // userInfo 可能是 user:pass，也可能只有 pass。
+    final userInfo = Uri.decodeComponent(uri.userInfo);
+    final idx = userInfo.indexOf(":");
+    if (idx >= 0) {
+      clash.naive!.username = userInfo.substring(0, idx);
+      clash.naive!.password = userInfo.substring(idx + 1);
+    } else {
+      clash.naive!.password = userInfo;
+    }
+    clash.naive!.quic = isQuic;
+    clash.naive!.insecure_concurrency =
+        ConvertUtils.intParse(uri.queryParameters["insecure-concurrency"]);
+    clash.naive!.udp_over_tcp =
+        ConvertUtils.boolParse(uri.queryParameters["udp-over-tcp"], null);
+    clash.naive!.quic_congestion_control =
+        ConvertUtils.stringParse(uri.queryParameters["congestion-control"]);
+    clash.naive!.tls_opts.sni =
+        ConvertUtils.stringParse(uri.queryParameters["sni"]);
     return true;
   }
 

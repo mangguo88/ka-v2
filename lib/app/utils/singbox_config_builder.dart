@@ -2697,6 +2697,46 @@ class SingboxConfigBuilder {
     values.remove("latency");
     values.remove("outlet_ip");
     values.remove("outlet_region");
+    // karing-v2：第 82 点：只存不发的字段绝不能进生成配置——
+    // sing-box 1.14 对出站 JSON 是严格校验，未知字段整个配置失
+    // 效、服务起不来（已用 sing-box 1.14.0 实测：raw["mux"] 报
+    // unknown field "mux"，raw["finalmask"] 报 unknown field
+    // "finalmask"）。所以这里统一剥掉：
+    // ① finalmask：v2rayN 的显示项，sing-box 完全不认，只存
+    // 在节点数据里供编辑显示；
+    // ② mux：旧键，节点 Mux 现在改存 sing-box 认的 multiplex，
+    // 这里当安全网（旧节点还带着 mux 时也不让它漏进去）。
+    values.remove("finalmask");
+    values.remove("mux");
+    // ③ SS/SOCKS 的 transport 与 tls：编辑器里照 v2rayN 样子
+    // 显示、只存不发，sing-box 的这两个出站没有这两个字段
+    // （实测 SS 带 transport 报 unknown field "transport"）；
+    // HTTP 的 transport 同理，但 HTTP 的 tls 是真字段，留着。
+    final outboundType = values["type"];
+    if (outboundType == "shadowsocks" || outboundType == "socks") {
+      values.remove("transport");
+      values.remove("tls");
+    } else if (outboundType == "http") {
+      values.remove("transport");
+    }
+    // ④ transport 里 sing-box 不认的显示用字段也剥掉（只存不发）：
+    // gRPC 的 mode/authority（sing-box 的 grpc transport 只有
+    // service_name）、TCP+http 伪装的 host/path（sing-box 的 tcp
+    // transport 只有 header）；旧节点 transport 是 kcp（sing-box
+    // 没有 KCP transport）时整个 transport 段去掉、当纯 TCP 用。
+    final transport = values["transport"];
+    if (transport is Map) {
+      if (transport["type"] == "kcp") {
+        values.remove("transport");
+      } else {
+        transport.remove("mode");
+        transport.remove("authority");
+        if (transport["type"] == "tcp") {
+          transport.remove("host");
+          transport.remove("path");
+        }
+      }
+    }
 
     return values;
   }

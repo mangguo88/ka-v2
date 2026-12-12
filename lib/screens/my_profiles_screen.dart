@@ -19,6 +19,8 @@ import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/ruleset_codes_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart'
     hide SingboxOutboundOptions;
+import 'package:kav2/app/utils/singbox_json.dart'
+    hide SingboxOutboundType;
 import 'package:kav2/app/utils/singbox_outbound.dart';
 import 'package:kav2/app/utils/url_launcher_utils.dart' show UrlLauncherUtils;
 import 'package:kav2/app/utils/windows_version_helper.dart';
@@ -1530,11 +1532,13 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
         sbOptions.ssh = SingboxOutboundSSHOptions();
         break;
       case "anytls":
-        sbOptions.anytls = SingboxOutboundAnyTlsOptions();
+        // karing-v2：第 82 点：改用 singbox_json.dart 里的完整类
+        // （带密码/TLS；旧的极简包装类已删）。
+        sbOptions.anytls = SingboxJsonOutboundAnytlsOptions();
         break;
 
       case "naive":
-        sbOptions.naive = SingboxOutboundNaiveOptions();
+        sbOptions.naive = SingboxJsonOutboundNaiveOptions();
         break;
       case "snell":
         sbOptions.snell = SingboxOutboundSnellOptions();
