@@ -529,6 +529,16 @@ class _AddProfileByLinkOrContentScreenState
                             hintText: tcontext.meta.required,
                             prefixIcon: const Icon(Icons.edit_note_outlined),
                           ),
+                          // karing-v2：第 85 点（aa 2026-12-12）：创建分组
+                          // 输入名称后按回车直接创建成功，不用再点上面
+                          // 的勾。回车等同于点勾（调同一个 onAdd，校验
+                          // 与报错一致）；加载中不响应，跟勾被转圈替换
+                          // 时点不了保持一致。
+                          onSubmitted: (String? text) {
+                            if (!_loading) {
+                              onAdd(context);
+                            }
+                          },
                         ),
                         const SizedBox(height: 20),
                         FutureBuilder(
