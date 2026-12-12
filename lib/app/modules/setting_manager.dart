@@ -880,10 +880,8 @@ class SettingConfigItemTUN {
   }
 
   static bool getTun() {
-    if (Platform.isWindows) {
-      return false;
-    }
-    return true;
+    // karing-v2: TUN 默认关闭（aa 2026-12-12），所有平台一致。
+    return false;
   }
 
   static String getStack() {
@@ -2399,11 +2397,7 @@ class SettingManager {
   static Future<void> init({bool fromBackupRestore = false}) async {
     _fileSaver.setSavePath(await PathUtils.settingFilePath());
     await load();
-    if (fromBackupRestore) {
-      if (!Platform.isWindows) {
-        _config.tun.enable = true;
-      }
-    }
+    // karing-v2: 恢复备份后也不强制开 TUN（默认关闭，aa 2026-12-12）。
 
     bool needSave = await parseConfig();
     if (needSave) {
