@@ -2896,17 +2896,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 borderRadius: BorderRadius.circular(12),
                 child: Stack(
                   children: [
-                    // karing-v2：设置齿轮 24px 框、16px 图标（跟顶栏
-                    // 图标按钮同尺寸；原来 28px 框）。
-                    const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: Icon(Icons.settings_outlined, size: 16),
+                    // karing-v2：设置齿轮跟顶栏图标按钮同尺寸；
+                    // 竖排时同步加大到 32px 框、20px 图标
+                    // （aa 2026-12-12：最下面的设置图标没同步变大）。
+                    SizedBox(
+                      width: vertical ? 32 : 24,
+                      height: vertical ? 32 : 24,
+                      child: Icon(
+                        Icons.settings_outlined,
+                        size: vertical ? 20 : 16,
+                      ),
                     ),
                     if (hasSettingBadge)
                       Positioned(
-                        left: 5,
-                        top: 2,
+                        left: vertical ? 7 : 5,
+                        top: vertical ? 3 : 2,
                         child: Container(
                           width: 8,
                           height: 8,
