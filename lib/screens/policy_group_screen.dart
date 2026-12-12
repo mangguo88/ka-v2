@@ -7,7 +7,8 @@ import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 
 // karing-v2：第 58 点：策略组列表页（v2rayN 策略组一比一搬运，sing-box 版）。
-// 入口在链式代理配置页。点一行进编辑页，右上角 + 新建，长按删。
+// 入口在设置页“策略组配置”（第 86 点从链式代理配置页移出）。
+// 点一行进编辑页，右上角 + 新建，长按删。
 class PolicyGroupScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
     return const RouteSettings(name: "PolicyGroupScreen");

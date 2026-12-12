@@ -52,7 +52,6 @@ import 'package:kav2/screens/region_settings_screen.dart';
 import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/statistics_records_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
-import 'package:kav2/screens/policy_group_screen.dart';
 import 'package:kav2/screens/urltest_group_custom_screen.dart';
 import 'package:kav2/screens/webview_helper.dart';
 import 'package:path/path.dart' as path;
@@ -1688,8 +1687,9 @@ class GroupHelper {
   }
 
   // karing-v2：第 56 点：链式代理单独成项，不放分流页里。
-  // 下面三行：单条设置链式代理（全局一条链）+ 链式代理组设置（按组设前置代理）
-  // + 策略组（第 58 点，v2rayN 策略组 sing-box 版）。
+  // 下面两行：单条设置链式代理（全局一条链）+ 链式代理组设置（按组设前置代理）。
+  // 策略组原是这里第三行，第 86 点（aa 2026-12-12）移出到设置页，
+  // 放在链式代理配置下面单独成项。
   static Future<void> showChainProxySettings(BuildContext context) async {
     Future<List<GroupItem>> getOptions(
       BuildContext context,
@@ -1715,21 +1715,6 @@ class GroupHelper {
                 MaterialPageRoute(
                   settings: UrlTestGroupCustomScreen.routeSettings(),
                   builder: (context) => const UrlTestGroupCustomScreen(),
-                ),
-              );
-            },
-          ),
-        ),
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: "策略组",
-            tips: "一组节点 + 一个挑选策略（最低延迟/故障转移/最稳定），流量走到这个组时按策略自动挑节点用。点进去新建或编辑策略组，建好后在节点选择页里能当当前出站。",
-            onPush: () async {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  settings: PolicyGroupScreen.routeSettings(),
-                  builder: (context) => const PolicyGroupScreen(),
                 ),
               );
             },

@@ -7012,17 +7012,27 @@ class ServerTableCardState extends State<ServerTableCard> {
             // karing-v2：第 84 点（aa 2026-12-12）：取消“延迟”二字，
             // 这个位置直接放测延迟图标（绿色测速表，点一下测当前组
             // 延迟、测着时图标本身转圈），排序图标跟在后面；两颗之
-            // 间只留 2px。测延迟图标左内边距 10，与下面延迟数字左
-            // 对齐。
+            // 间只留 2px。
+            // 第 87 点（aa 2026-12-12）：排序图标与每行 ⚡ 对齐。
+            // 第 88 点（aa 2026-12-12）：测当前组延迟图标与下面延迟
+            // 数值左边对齐。图标是 16px 居中放在 24px 框里，图形左
+            // 边缘比框左边缘多 4px；数字左边缘在 10，所以表头左内
+            // 边距放 6，绿色测速表图形左边缘 = 6 + 4 = 10，与数字
+            // 左边缘同一条竖线（aa 11:18 看效果图指出图形没对齐）。
+            // 第 89 点（aa 2026-12-12）：两列间隔缩小，不要太宽。
+            // 下面数字格 40 → 32、数字与 ⚡ 间隔 4 → 2，⚡ 框起点
+            // 变为 10 + 32 + 2 = 44；表头两颗图标间隔 14，排序框
+            // 起点 = 6 + 24 + 14 = 44，仍与 ⚡ 同一条竖线。两个对
+            // 齐都保留。
             Padding(
-              padding: const EdgeInsets.only(left: 10),
+              padding: const EdgeInsets.only(left: 6),
               child: SizedBox(
                 width: 24,
                 height: 28,
                 child: _latencyTestButton(),
               ),
             ),
-            const SizedBox(width: 2),
+            const SizedBox(width: 14),
             SizedBox(
               width: 24,
               height: 28,
@@ -7176,15 +7186,17 @@ class ServerTableCardState extends State<ServerTableCard> {
       context,
     );
     final isTesting = _testingTag == server.tag;
-    // karing-v2：延迟数字放在 40px 定宽格里左对齐（aa 2026-12-08：
-    // 数字左边缘与表头“延迟”同一起点；⚡ 移到格子后面、与标题排序
-    // 图标同 x，刚好留出 4 位数的位置；之前 ⚡ 紧贴数字、落点参差
-    // 不齐的排法作废）。
+    // karing-v2：延迟数字放在 32px 定宽格里左对齐（aa 2026-12-08：
+    // 数字左边缘与表头测延迟图标图形同一起点；⚡ 移到格子后面、与
+    // 标题排序图标同 x，刚好留出 4 位数的位置；之前 ⚡ 紧贴数字、
+    // 落点参差不齐的排法作废）。第 89 点（aa 2026-12-12）：两列间
+    // 隔缩小，数字格 40 → 32、与 ⚡ 间隔 4 → 2，⚡ 框起点变为
+    // 10 + 32 + 2 = 44，表头排序框同步移到 44。
     return Row(
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
         SizedBox(
-          width: 40,
+          width: 32,
           child: Text(
             text,
             maxLines: 1,
@@ -7197,7 +7209,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             ),
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 2),
         SizedBox(
           width: 24,
           height: 28,

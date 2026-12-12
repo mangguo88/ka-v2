@@ -36,6 +36,7 @@ import 'package:kav2/screens/inapp_webview_screen.dart';
 import 'package:kav2/screens/language_settings_screen.dart';
 import 'package:kav2/screens/list_add_screen.dart';
 import 'package:kav2/screens/packageid_multi_select_android_screen.dart';
+import 'package:kav2/screens/policy_group_screen.dart';
 import 'package:kav2/screens/richtext_viewer.screen.dart';
 import 'package:kav2/screens/speedtest_settings_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
@@ -1072,6 +1073,17 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               name: "链式代理配置",
               onPush: () async {
                 await onTapChainProxySettings();
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              // karing-v2：第 86 点（aa 2026-12-12）：策略组配置从链式
+              // 代理配置页里移出来，放在链式代理配置下面单独成项。
+              name: "策略组配置",
+              tips: "一组节点 + 一个挑选策略（最低延迟/故障转移/最稳定），流量走到这个组时按策略自动挑节点用。点进去新建或编辑策略组，建好后在节点选择页里能当当前出站。",
+              onPush: () async {
+                await onTapPolicyGroup();
               },
             ),
           ),
@@ -2618,6 +2630,17 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
   // karing-v2：第 56 点：链式代理单独成项。
   Future<void> onTapChainProxySettings() async {
     GroupHelper.showChainProxySettings(context);
+  }
+
+  // karing-v2：第 86 点：策略组配置从链式代理配置页移出，设置页单独成项。
+  Future<void> onTapPolicyGroup() async {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: PolicyGroupScreen.routeSettings(),
+        builder: (context) => const PolicyGroupScreen(),
+      ),
+    );
   }
 
   Future<void> onTapAutoSelect() async {
