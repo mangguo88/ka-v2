@@ -94,7 +94,15 @@ class PathUtils {
       await fixAndriodStoragePath(sharedDirectory);
       return sharedDirectory.path;
     }
-    return "";
+    // karing-v2: vpn_service native side is a stub in this repo, so
+    // getAppGroupDirectory returns null on Android/iOS and the app used
+    // to hang on the splash screen with an empty profile dir. Fall back
+    // to the app documents directory so the UI can start.
+    Directory documentsDirectory = await getApplicationDocumentsDirectory();
+    if (!await documentsDirectory.exists()) {
+      await documentsDirectory.create(recursive: true);
+    }
+    return documentsDirectory.path;
   }
 
   static Future<String> profileDir() async {
