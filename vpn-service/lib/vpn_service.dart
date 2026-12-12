@@ -23,6 +23,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:vpn_service/proxy_manager.dart';
 import 'package:vpn_service/state.dart';
 
@@ -130,6 +131,46 @@ class FlutterVpnService {
     _stateCallback?.call(state, {});
   }
 
+  // karing-v2：安卓真核心 channel。原生侧 VpnServicePlugin/VpnServiceImpl
+  // 跑 libbox；start 等状态变 connected 才返回，失败带真实原因。
+  static const MethodChannel _androidChannel =
+      MethodChannel('io.nebula.vpn_service');
+  static const EventChannel _androidStateChannel =
+      EventChannel('io.nebula.vpn_service/state');
+  static StreamSubscription<dynamic>? _androidStateSubscription;
+  static FlutterVpnServiceState _androidState =
+      FlutterVpnServiceState.disconnected;
+
+  static FlutterVpnServiceState _parseAndroidState(String? name) {
+    switch (name) {
+      case 'connected':
+        return FlutterVpnServiceState.connected;
+      case 'connecting':
+        return FlutterVpnServiceState.connecting;
+      case 'disconnecting':
+        return FlutterVpnServiceState.disconnecting;
+      default:
+        return FlutterVpnServiceState.disconnected;
+    }
+  }
+
+  static void _ensureAndroidStateSubscription() {
+    if (!Platform.isAndroid || _androidStateSubscription != null) {
+      return;
+    }
+    _androidStateSubscription =
+        _androidStateChannel.receiveBroadcastStream().listen((event) {
+      final state = _parseAndroidState(event?.toString());
+      _androidState = state;
+      if (state == FlutterVpnServiceState.connected) {
+        _serviceStartTime ??= DateTime.now();
+      } else if (state == FlutterVpnServiceState.disconnected) {
+        _serviceStartTime = null;
+      }
+      _fireState(state);
+    }, onError: (_) {});
+  }
+
   /// 控制端口是否已有 core 在监听（127.0.0.1:control_port）。
   static Future<bool> _isControlPortOpen() async {
     final port = _preparedConfig?.control_port ?? 0;
@@ -214,13 +255,23 @@ class FlutterVpnService {
 
   static Future<void> firewallAddPorts(List<int> ports, String exeName) async {}
 
-  static Future<String> getABIs() async => '';
+  static Future<String> getABIs() async {
+    if (Platform.isAndroid) {
+      try {
+        return await _androidChannel.invokeMethod<String>('getABIs') ?? '';
+      } catch (_) {
+        return '';
+      }
+    }
+    return '';
+  }
 
   static void onStateChanged(
     void Function(FlutterVpnServiceState state, Map<String, String> params)
         callback,
   ) {
     _stateCallback = callback;
+    _ensureAndroidStateSubscription();
   }
 
   static Future<bool> getSystemProxyEnable(ProxyOption options) async => false;
@@ -241,6 +292,18 @@ class FlutterVpnService {
     _tunnelServicePath = tunnelServicePath;
     // karing-v2：service.json 路径必须存下来，start() 要以 -s 传给 exe。
     _serviceConfigPath = configFilePath;
+    if (Platform.isAndroid) {
+      // karing-v2：安卓原生侧靠这些路径找核心配置/数据目录，存进
+      // SharedPreferences，VpnServiceImpl 启动时读。
+      try {
+        await _androidChannel.invokeMethod('prepareConfig', {
+          ...config.toJson(),
+          'config_file_path': configFilePath,
+          'exclude_ports': excludePorts.join(','),
+        });
+      } catch (_) {}
+      _ensureAndroidStateSubscription();
+    }
   }
 
   static Future<VpnServiceResultError?> installService() async => null;
@@ -411,6 +474,12 @@ class FlutterVpnService {
   }
 
   static Future<VpnServiceWaitResult> restart(Duration timeout) async {
+    if (Platform.isAndroid) {
+      // karing-v2：安卓重载走全停全起，TUN 一并重建，避免 libbox
+      // reload 时旧 TUN fd 与新配置对不上。
+      await stop();
+      return start(timeout);
+    }
     if (!Platform.isWindows) {
       return VpnServiceWaitResult(VpnServiceWaitType.done, null);
     }
@@ -429,6 +498,32 @@ class FlutterVpnService {
   static Future<VpnServiceWaitResult>? _startFuture;
 
   static Future<VpnServiceWaitResult> start(Duration timeout) async {
+    if (Platform.isAndroid) {
+      _ensureAndroidStateSubscription();
+      try {
+        // 原生侧等核心 connected 才返回；失败返回错误字符串。
+        final err = await _androidChannel
+            .invokeMethod<String>('start')
+            .timeout(timeout);
+        if (err != null && err.isNotEmpty) {
+          return VpnServiceWaitResult(
+            VpnServiceWaitType.done,
+            VpnServiceResultError(err),
+          );
+        }
+        _androidState = FlutterVpnServiceState.connected;
+        _serviceStartTime = DateTime.now();
+        _fireState(FlutterVpnServiceState.connected);
+        return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+      } on TimeoutException {
+        return VpnServiceWaitResult(VpnServiceWaitType.timeout, null);
+      } catch (err) {
+        return VpnServiceWaitResult(
+          VpnServiceWaitType.done,
+          VpnServiceResultError('start service failed: $err'),
+        );
+      }
+    }
     if (!Platform.isWindows) {
       return VpnServiceWaitResult(VpnServiceWaitType.done, null);
     }
@@ -635,6 +730,18 @@ class FlutterVpnService {
   }
 
   static Future<void> stop() async {
+    if (Platform.isAndroid) {
+      try {
+        await _androidChannel.invokeMethod('stop');
+      } catch (_) {}
+      _androidState = FlutterVpnServiceState.disconnected;
+      _prevUploadTotal = 0;
+      _prevDownloadTotal = 0;
+      _prevTrafficAt = null;
+      _serviceStartTime = null;
+      _fireState(FlutterVpnServiceState.disconnected);
+      return;
+    }
     final process = _serviceProcess;
     _serviceProcess = null;
     if (process != null) {
@@ -666,7 +773,18 @@ class FlutterVpnService {
 
   static Future<void> setSystemProxy(ProxyOption options) async {}
 
-  static Future<String> getSystemVersion() async => '';
+  static Future<String> getSystemVersion() async {
+    if (Platform.isAndroid) {
+      try {
+        return await _androidChannel
+                .invokeMethod<String>('getSystemVersion') ??
+            '';
+      } catch (_) {
+        return '';
+      }
+    }
+    return '';
+  }
 
   /// karing-v2：首页流量/速度统计的真实数据来源。
   /// 之前返回空串，jsonDecode 抛错被 _updateConnections 静默吞掉，
@@ -796,6 +914,13 @@ class FlutterVpnService {
   static Future<bool> autoStartIsActive(String taskName) async => false;
 
   static Future<FlutterVpnServiceState> get currentState async {
+    if (Platform.isAndroid) {
+      try {
+        final name = await _androidChannel.invokeMethod<String>('state');
+        _androidState = _parseAndroidState(name);
+      } catch (_) {}
+      return _androidState;
+    }
     if (!Platform.isWindows) {
       return FlutterVpnServiceState.disconnected;
     }

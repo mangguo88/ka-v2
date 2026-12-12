@@ -1,2 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- karing-v2：安卓真核心的 VPN 服务声明。之前没有声明，系统根本
+         不认这个 VpnService，TUN 建不起来。 -->
+    <application>
+        <service
+            android:name="io.nebula.vpn_service.VpnServiceImpl"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+    </application>
 </manifest>

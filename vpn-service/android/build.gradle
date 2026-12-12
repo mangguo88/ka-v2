@@ -40,3 +40,11 @@ android {
         jvmTarget = '17'
     }
 }
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    // karing-v2：官方 sing-box libbox（CI 用 gomobile 从 SagerNet/sing-box
+    // v1.14.0 源码现编后放进 libs/，见 build.yml build-android job）。
+    // 仓库里不存 AAR 二进制，本地没这个文件时安卓构建会失败，属预期。
+    implementation files('libs/libbox.aar')
+}
