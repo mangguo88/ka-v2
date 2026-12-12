@@ -594,9 +594,8 @@ class SingboxInboundTunPlatformOptions {
     if (http_proxy != null) {
       ret['http_proxy'] = http_proxy;
     }
-    if (allow_bypass != null) {
-      ret['allow_bypass'] = allow_bypass;
-    }
+    // karing-v2: allow_bypass is a karing core extension; official
+    // sing-box rejects it in config (native side enables bypass itself).
     return ret;
   }
 }
@@ -1410,7 +1409,7 @@ class SingboxConfigBuilder {
             type != kOutboundTypeDirect) {
           continue;
         }
-        if (setting.tls.enableFragment) {
+        if (setting.tls.enableFragment && Platform.isWindows) {
           outbound["tcp_fast_open"] = false;
           outbound["tls_fragment"] = {
             "enabled": true,
@@ -1418,7 +1417,8 @@ class SingboxConfigBuilder {
             "sleep": setting.tls.fragmentSleep
           };
         }
-        if (type == "vless" || type == "vmess" || type == "trojan") {
+        if (Platform.isWindows &&
+            (type == "vless" || type == "vmess" || type == "trojan")) {
           var transport = tls["transport"];
           if (transport != "ws" &&
               transport != "grpc" &&
@@ -2715,6 +2715,15 @@ class SingboxConfigBuilder {
     // 这里当安全网（旧节点还带着 mux 时也不让它漏进去）。
     values.remove("finalmask");
     values.remove("mux");
+    // karing-v2: tls_fragment / tls.tls_tricks are hiddify/karing core
+    // extensions; official sing-box (Android) rejects them.
+    if (!Platform.isWindows) {
+      values.remove("tls_fragment");
+      final tlsMap = values["tls"];
+      if (tlsMap is Map) {
+        tlsMap.remove("tls_tricks");
+      }
+    }
     // ③ SS/SOCKS 的 transport 与 tls：编辑器里照 v2rayN 样子
     // 显示、只存不发，sing-box 的这两个出站没有这两个字段
     // （实测 SS 带 transport 报 unknown field "transport"）；
