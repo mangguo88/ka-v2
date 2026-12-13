@@ -3450,6 +3450,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   /// karing-v2：顶栏系统代理开关（原 SystemProxyCard 的开关逻辑）。
   Future<void> _onSystemProxyToggle(bool value) async {
+    // karing-v2: Android proxy switch syncs with the shield button:
+    // on = start node, off = stop node (aa 2026-12-13).
+    if (Platform.isAndroid) {
+      bool started = await VPNService.getStarted();
+      if (value && !started) {
+        await start("switch");
+        return;
+      }
+      if (!value && started) {
+        await stop();
+        return;
+      }
+    }
     await VPNService.setSystemProxy(value);
   }
 
@@ -3967,7 +3980,7 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
     _refresh();
     // karing-v2：Windows 上系统代理可能被外部改掉，每秒轮询一次保持同步
     // （与原 SystemProxyCard 的做法一致）。
-    if (widget.pollOnWindows && Platform.isWindows) {
+    if (widget.pollOnWindows && (Platform.isWindows || Platform.isAndroid)) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
     }
   }
