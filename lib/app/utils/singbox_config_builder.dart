@@ -1801,8 +1801,13 @@ class SingboxConfigBuilder {
           if (rule.port.isNotEmpty) {
             rules["port"] = rule.port;
           }
-          if (rule.portRanges.isNotEmpty) {
-            rules["port_range"] = rule.portRanges;
+          // sing-box rejects port 0; 0-65535 means all ports, drop it.
+          final validPortRanges = rule.portRanges
+              .where((e) => e.trim() != "0-65535")
+              .map((e) => e.startsWith("0-") ? "1-${e.substring(2)}" : e)
+              .toList();
+          if (validPortRanges.isNotEmpty) {
+            rules["port_range"] = validPortRanges;
           }
           if (rule.protocol.isNotEmpty) {
             rules["protocol"] = rule.protocol;
