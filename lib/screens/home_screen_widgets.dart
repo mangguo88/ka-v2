@@ -2318,6 +2318,73 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
+  // karing-v2: test this group's latency from the group menu
+  // (aa 2026-12-13, Android double-tap and Windows right-click).
+  Future<void> _testGroupLatency(String groupid) async {
+    final wasStarted = await VPNService.getStarted();
+    if (!wasStarted) {
+      Biz.isTestOnlyServiceStart = true;
+    }
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "GroupPillsBar");
+    if (!ok || !mounted) {
+      if (!wasStarted) {
+        Biz.isTestOnlyServiceStart = false;
+      }
+      return;
+    }
+    if (!wasStarted) {
+      await VPNService.setSystemProxy(false);
+    }
+    final groups = groupid == ThemeDefine.kAllGroupsId
+        ? ServerManager.getConfig().items
+        : [ServerManager.getByGroupId(groupid)].nonNulls.toList();
+    for (final group in groups) {
+      for (final server in group.servers) {
+        server.latency = "";
+      }
+    }
+    // Wait until the service is really running before queueing.
+    var started = false;
+    for (int i = 0; i < 25 && !started; i++) {
+      started = await VPNService.getStarted();
+      if (!started) {
+        await Future.delayed(const Duration(milliseconds: 200));
+      }
+    }
+    ReturnResultError? err;
+    var testedAny = false;
+    for (final group in groups) {
+      if (group.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix) ||
+          group.servers.isEmpty ||
+          !group.enable) {
+        continue;
+      }
+      err = await ServerManager.testOutboundLatencyForGroup(group.groupid);
+      if (err == null) {
+        testedAny = true;
+      }
+    }
+    if (testedAny) {
+      err = null;
+    }
+    if (!mounted) {
+      return;
+    }
+    if (err != null) {
+      if (Biz.isTestOnlyServiceStart) {
+        Biz.isTestOnlyServiceStart = false;
+        VPNService.stop();
+      }
+      DialogUtils.showAlertDialog(
+        context,
+        err.message,
+        showCopy: true,
+        showFAQ: true,
+        withVersion: true,
+      );
+    }
+  }
+
   /// karing-v2：创建节点列表（aa 2026-12-07）：v2rayN 新建节点同款
   /// 列表。剪贴板导入/扫码/自定义走各自的入口；选一个协议就新建一个
   /// 该协议的空节点并打开编辑框，填完点确定才算建成。
@@ -3469,71 +3536,6 @@ class ServerTableCardState extends State<ServerTableCard> {
       // karing-v2：测试没排队成功时不会有全部测完的回调，这里直接
       // 把只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成
       // 已连接）。
-      _stopTestOnlyService();
-      DialogUtils.showAlertDialog(
-        context,
-        err.message,
-        showCopy: true,
-        showFAQ: true,
-        withVersion: true,
-      );
-    }
-  }
-
-  // karing-v2: test one group's latency from the group menu.
-  Future<void> _testGroupLatency(String groupid) async {
-    final wasStarted = await VPNService.getStarted();
-    if (!wasStarted) {
-      Biz.isTestOnlyServiceStart = true;
-    }
-    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
-    if (!ok || !mounted) {
-      if (!wasStarted) {
-        Biz.isTestOnlyServiceStart = false;
-      }
-      return;
-    }
-    if (!wasStarted) {
-      await VPNService.setSystemProxy(false);
-    }
-    if (groupid == ThemeDefine.kAllGroupsId) {
-      _clearLatency(
-        ServerManager.getConfig().items.expand((g) => g.servers),
-      );
-    } else {
-      final group = ServerManager.getByGroupId(groupid);
-      if (group != null) {
-        _clearLatency(group.servers);
-      }
-    }
-    if (!await _ensureServiceForTest()) {
-      _stopTestOnlyService();
-      return;
-    }
-    ReturnResultError? err;
-    if (groupid == ThemeDefine.kAllGroupsId) {
-      var testedAny = false;
-      for (final item in ServerManager.getConfig().items) {
-        if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix) ||
-            item.servers.isEmpty ||
-            !item.enable) {
-          continue;
-        }
-        err = await ServerManager.testOutboundLatencyForGroup(item.groupid);
-        if (err == null) {
-          testedAny = true;
-        }
-      }
-      if (testedAny) {
-        err = null;
-      }
-    } else {
-      err = await ServerManager.testOutboundLatencyForGroup(groupid);
-    }
-    if (!mounted) {
-      return;
-    }
-    if (err != null) {
       _stopTestOnlyService();
       DialogUtils.showAlertDialog(
         context,
