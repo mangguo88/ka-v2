@@ -112,6 +112,12 @@ ka 规则是自定义分流组：苹果服务、Google Play、Google、哔哩哔
 三、政策更新与停止分享
 本项目可能因法律法规、行业标准或业务变化等原因，不定期更新本声明，或停止分享本项目，恕不另行通知。请定期查阅本声明，以了解最新内容。
 
+## 常见问题
+
+**支持切换内核吗？**
+
+目前 KAV2 是单 sing-box 内核，暂时不支持切换内核。Clash 订阅会自动转换后使用，绝大多数节点都能正常跑；只有 Xray 独有的 Finalmask、KCP 等写法目前只能保存、不能生效。v2rayN 是把 v2fly、Xray、sing_box 三个内核都打包了，所以能按协议切换。KAV2 后续如果加多内核，会优先考虑 Xray，v2fly 已基本被 Xray 替代，不计划加。
+
 ## 来源与许可证
 
 本项目基于 [KaringX/karing](https://github.com/KaringX/karing) 二次开发，节点面板版式参考 [2dust/v2rayN](https://github.com/2dust/v2rayN)，代理核心为 [SagerNet/sing-box](https://github.com/SagerNet/sing-box)。遵循 GPL-3.0 许可证开源，保留原项目许可证与来源说明。
