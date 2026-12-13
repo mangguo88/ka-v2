@@ -2208,9 +2208,11 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
     final position = RelativeRect.fromRect(
+      // karing-v2: menu at group's right-below, not covering it
+      // (aa 2026-12-13).
       Rect.fromLTWH(
-        _groupTapPosition.dx,
-        _groupTapPosition.dy,
+        _groupTapPosition.dx + 40,
+        _groupTapPosition.dy + 30,
         1,
         1,
       ),
@@ -2244,18 +2246,6 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             height: menuItemHeight,
             child: const Text("编辑"),
           ),
-        // karing-v2：本分组隐藏 -1 节点（aa 2026-12-07：分组菜单里按
-        // 分组开关，只影响本分组；aa 2026-12-08：改名“隐藏-1节点”，
-        // 文字靠左对齐）。不用 CheckedPopupMenuItem——它左边会留一
-        // 块打勾区，把这行文字顶到比别的行靠右、对不齐；改成普通项，
-        // 开启时在文字后面加 ✓，所有行文字都从同一位置开始。
-        if (!isAll)
-          PopupMenuItem(
-            value: "hideInvalid",
-            height: menuItemHeight,
-            child: Text(
-              "隐藏-1节点${(group?.hideInvalidServer ?? false) ? " ✓" : ""}",
-            ),
           ),
         // karing-v2：新建分组（只在“所有”里；本地/订阅分组的菜单
         // 不再放全局操作）。
@@ -2282,6 +2272,18 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           height: menuItemHeight,
           child: const Text("测试延迟"),
         ),
+        // karing-v2：本分组隐藏 -1 节点（aa 2026-12-07：分组菜单里按
+        // 分组开关，只影响本分组；aa 2026-12-08：改名“隐藏-1节点”，
+        // 文字靠左对齐）。不用 CheckedPopupMenuItem——它左边会留一
+        // 块打勾区，把这行文字顶到比别的行靠右、对不齐；改成普通项，
+        // 开启时在文字后面加 ✓，所有行文字都从同一位置开始。
+        if (!isAll)
+          PopupMenuItem(
+            value: "hideInvalid",
+            height: menuItemHeight,
+            child: Text(
+              "隐藏-1节点${(group?.hideInvalidServer ?? false) ? " ✓" : ""}",
+            ),
         if (!isBuiltin && !isAll)
           PopupMenuItem(
             value: "delete",
