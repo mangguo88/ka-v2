@@ -7895,28 +7895,15 @@ class ServerTableCardState extends State<ServerTableCard> {
           // 这两项离得太远）。两个按钮放进一个带底色+边框+圆角的
           // 盒子里、中间不留空，看着就是一组分段开关；原来两按钮
           // 之间 2px 的空也去掉了。盒子高 24，跟按钮同高。
-          Container(
-            height: 24,
-            decoration: BoxDecoration(
-              color: ThemeDefine.webPanel(context),
-              border: Border.all(color: ThemeDefine.webBorder(context)),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
-                sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
-              ],
-            ),
-          ),
+          sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
+          sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
           // karing-v2：“自定义”字样已取消展示（aa 2026-12-08 点名）。
           // 自定义状态不再单独占一个按钮，滑条和数字框本身就能看出
           // 当前宽度；省下的位置给滑条加长。紧凑/宽松都不亮时即
           // 表示当前是自定义宽度。
           const SizedBox(width: 2),
           SizedBox(
-            width: 140,
+            width: 90,
             child: Slider(
               value: _gridCardWidth,
               min: ThemeDefine.kGridCardWidthMin,
@@ -8001,6 +7988,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           // karing-v2：自定义滑条右旁边的排序图标，三档循环（从低到高
           // → 从高到低 → 恢复原样，-1 垫底）；排过之后图标变主题色。
           const SizedBox(width: 2),
+          _latencyTestButton(),
           _latencySortButton(),
         ],
       ),
