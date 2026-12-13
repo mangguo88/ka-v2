@@ -3279,7 +3279,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 跟着右组走（窄屏折行时线也在右组行首，不会单独飘到一行）。
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.start,
         spacing: 16,
         runSpacing: 0,
         children: [
@@ -3356,7 +3356,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           // 是一个整体子项，窄了就整段换到下一行，不会被截掉）。
           if (ui.showCurrentServer || ui.showLatency)
             Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.start,
               children: [
           // karing-v2：两栏之间的分隔线（aa 2026-12-08）：1px 竖线、
           // 高 20px、边框色，放在右组最前面，线后留 12px 再接节点文字。
