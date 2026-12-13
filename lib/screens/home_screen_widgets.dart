@@ -2246,7 +2246,6 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             height: menuItemHeight,
             child: const Text("编辑"),
           ),
-          ),
         // karing-v2：新建分组（只在“所有”里；本地/订阅分组的菜单
         // 不再放全局操作）。
         if (isAll) const PopupMenuItem(value: "create", child: Text("新建分组")),
@@ -2284,6 +2283,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             child: Text(
               "隐藏-1节点${(group?.hideInvalidServer ?? false) ? " ✓" : ""}",
             ),
+          ),
         if (!isBuiltin && !isAll)
           PopupMenuItem(
             value: "delete",
