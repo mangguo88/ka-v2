@@ -3142,7 +3142,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   // 略号截断、可以再拖宽；用户拖过的列宽存配置里，不走这组默认值）。
   static const List<(String, String, double)> _columns = [
     ("index", "数列", 40),
-    ("type", "类型", 56),
+    ("type", "类型", 90),
     ("alias", "别名", 120),
     ("address", "地址", 140),
     ("port", "端口", 64),
@@ -3295,7 +3295,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         if (decoded is Map) {
           decoded.forEach((key, value) {
             if (key is String && value is num && _widths.containsKey(key)) {
-              _widths[key] = value.toDouble().clamp(44.0, 420.0);
+              _widths[key] = value.toDouble().clamp(key == "type" ? 90.0 : 44.0, 420.0);
             }
           });
         }
@@ -7267,7 +7267,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 },
                 onHorizontalDragEnd: (_) => _saveWidths(),
                 child: Container(
-                  width: 10,
+                  width: 18,
                   height: 28,
                   color: Colors.transparent,
                   // karing-v2：分隔线贴右边缘（与数据行单元格的右边框同 x），
@@ -7849,7 +7849,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final barActiveTextStyle = TextStyle(
       fontSize: ThemeDefine.scaledFontSize(12),
       fontWeight: ThemeDefine.kFontWeightBody,
-      color: ThemeDefine.selectedTextColor(context),
+      color: accent,
     );
     Widget sizeButton(String label, double width) {
       final active = _gridCardWidth == width;
@@ -7859,13 +7859,11 @@ class ServerTableCardState extends State<ServerTableCard> {
           style: TextButton.styleFrom(
           // karing-v2：按钮横向内边距 4 → 2（aa 2026-12-08：九宫格栏
             // 各项间距太宽，缩短）。
-            padding: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            backgroundColor: active ? accent : null,
-            foregroundColor: active
-                ? ThemeDefine.selectedTextColor(context)
-                : null,
+            backgroundColor: null,
+foregroundColor: active ? accent : null,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -7905,7 +7903,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           // 表示当前是自定义宽度。
           const SizedBox(width: 2),
           SizedBox(
-            width: 70,
+            width: 120,
             child: Slider(
               value: _gridCardWidth,
               min: ThemeDefine.kGridCardWidthMin,
