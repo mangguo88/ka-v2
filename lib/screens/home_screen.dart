@@ -44,6 +44,7 @@ import 'package:kav2/app/utils/network_utils.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/routing_scheme_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/stacktrace_utils.dart';
 import 'package:kav2/app/utils/system_scheme_utils.dart';
@@ -2660,7 +2661,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     bool vertical = false,
     required bool hasSettingBadge,
   }) {
-    final mode = proxyModeFromSetting();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final showRightPanelButton = MediaQuery.of(context).size.width >= 900;
     // karing-v2：左侧栏间距统一 8px（aa 2026-12-09 定 4px，
@@ -2686,12 +2686,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       final globeColor = proxyRunning
           ? ThemeDefine.accentColor(context)
           : Colors.blue;
-      final modeLabel = switch (mode) {
-        Mode.global => "全局代理",
-        Mode.bypass => "绕过大陆",
-        Mode.rule => "规则",
-        Mode.direct => "直连",
-      };
+      // karing-v2: label shows selected rule type + scheme
+      // (aa 2026-12-13), e.g. v2 / V4-绕过大陆.
+      final ruleSetsLabel = SettingManager.getConfig().ruleSets;
+      final modeLabel = ruleSetsLabel.enableV2rayRouting
+          ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
+          : "ka规则";
       return [
         // karing-v2：工具栏位置切换（aa 2026-12-09：默认左侧栏；点这
         // 个图标在置顶栏/左侧栏之间切换，放在重启图标前面。图标按当
@@ -2785,37 +2785,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           // cover the proxy icon (aa 2026-12-13).
           offset: const Offset(48, 0),
           onSelected: (value) {
-            switch (value) {
-              case "global":
-                _setOutboundMode(Mode.global);
-                break;
-              case "bypass":
-                _setOutboundMode(Mode.bypass);
-                break;
-              case "rule":
-                _setOutboundMode(Mode.rule);
-                break;
-              case "direct":
-                _setOutboundMode(Mode.direct);
-                break;
-              case "v2":
-                _setRuleType(true);
-                break;
-              case "ka":
-                _setRuleType(false);
-                break;
+            if (value == "v2") {
+              _setRuleType(true);
+            } else if (value == "ka") {
+              _setRuleType(false);
+            } else if (value.startsWith("scheme:")) {
+              _setV2Scheme(value.substring(7));
             }
           },
           itemBuilder: (context) {
             final ruleSets = SettingManager.getConfig().ruleSets;
+            final schemes = V2rayRoutingSchemes.loadSync();
             return [
-              const PopupMenuItem(value: "global", child: Text("全局代理")),
-              const PopupMenuItem(value: "bypass", child: Text("绕过大陆")),
-              const PopupMenuItem(value: "rule", child: Text("规则")),
-              const PopupMenuItem(value: "direct", child: Text("直连")),
-              const PopupMenuDivider(),
-              // karing-v2: v2/ka rule type selector, synced with the
-              // diversion rules settings (aa 2026-12-13).
               PopupMenuItem(
                 value: "v2",
                 child: Text(
@@ -2828,6 +2809,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
                 ),
               ),
+              const PopupMenuDivider(),
+              if (ruleSets.enableV2rayRouting)
+                for (final scheme in schemes.schemes)
+                  PopupMenuItem(
+                    value: "scheme:${scheme.id}",
+                    child: Text(
+                      "${scheme.name}${scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
+                    ),
+                  )
+              else
+                const PopupMenuItem(
+                  value: "ka",
+                  child: Text("预设分组分流 ✓"),
+                ),
             ];
           },
           // karing-v2：竖排时图标在上、全部字竖着排、箭头在下
@@ -2842,12 +2837,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
                     const SizedBox(height: 2),
                     Text(
-                      switch (mode) {
-                        Mode.global => "全\n局\n代\n理",
-                        Mode.bypass => "绕\n过\n大\n陆",
-                        Mode.rule => "规\n则",
-                        Mode.direct => "直\n连",
-                      },
+                      modeLabel
+                          .replaceAll(" · ", "\n")
+                          .replaceAllMapped(
+                            RegExp(r"([A-Za-z0-9]+)|([^A-Za-z0-9\n])"),
+                            (m) => "${m.group(0)}\n",
+                          )
+                          .trim(),
+                      maxLines: 12,
+                      overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: ThemeDefine.scaledFontSize(14),
@@ -3499,11 +3497,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     ruleSets.enableKaringDiversion = !v2;
     SettingManager.setDirty(true);
     SettingManager.save();
+    await _setOutboundMode(Mode.rule);
     setState(() {});
     if (await VPNService.getStarted()) {
       await stop();
       await start("switch");
     }
+  }
+
+  Future<void> _setV2Scheme(String id) async {
+    final schemes = V2rayRoutingSchemes.loadSync();
+    schemes.currentSchemeId = id;
+    await V2rayRoutingSchemes.save();
+    await _setRuleType(true);
   }
 
   /// karing-v2：顶栏 TUN 开关，复用 TunCard 的完整逻辑。
