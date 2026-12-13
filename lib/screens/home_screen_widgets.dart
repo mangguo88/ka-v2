@@ -2275,6 +2275,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           height: menuItemHeight,
           child: const Text("创建节点"),
         ),
+        // karing-v2: test this group's latency from group menu
+        // (aa 2026-12-13, Android double-tap and Windows right-click).
+        PopupMenuItem(
+          value: "testLatency",
+          height: menuItemHeight,
+          child: const Text("测试延迟"),
+        ),
         if (!isBuiltin && !isAll)
           PopupMenuItem(
             value: "delete",
@@ -2304,6 +2311,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         break;
       case "createServer":
         await _showCreateServerMenu(createGroupId);
+        break;
+      case "testLatency":
+        await _testGroupLatency(groupid);
         break;
     }
   }
@@ -3459,6 +3469,71 @@ class ServerTableCardState extends State<ServerTableCard> {
       // karing-v2：测试没排队成功时不会有全部测完的回调，这里直接
       // 把只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成
       // 已连接）。
+      _stopTestOnlyService();
+      DialogUtils.showAlertDialog(
+        context,
+        err.message,
+        showCopy: true,
+        showFAQ: true,
+        withVersion: true,
+      );
+    }
+  }
+
+  // karing-v2: test one group's latency from the group menu.
+  Future<void> _testGroupLatency(String groupid) async {
+    final wasStarted = await VPNService.getStarted();
+    if (!wasStarted) {
+      Biz.isTestOnlyServiceStart = true;
+    }
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (!ok || !mounted) {
+      if (!wasStarted) {
+        Biz.isTestOnlyServiceStart = false;
+      }
+      return;
+    }
+    if (!wasStarted) {
+      await VPNService.setSystemProxy(false);
+    }
+    if (groupid == ThemeDefine.kAllGroupsId) {
+      _clearLatency(
+        ServerManager.getConfig().items.expand((g) => g.servers),
+      );
+    } else {
+      final group = ServerManager.getByGroupId(groupid);
+      if (group != null) {
+        _clearLatency(group.servers);
+      }
+    }
+    if (!await _ensureServiceForTest()) {
+      _stopTestOnlyService();
+      return;
+    }
+    ReturnResultError? err;
+    if (groupid == ThemeDefine.kAllGroupsId) {
+      var testedAny = false;
+      for (final item in ServerManager.getConfig().items) {
+        if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix) ||
+            item.servers.isEmpty ||
+            !item.enable) {
+          continue;
+        }
+        err = await ServerManager.testOutboundLatencyForGroup(item.groupid);
+        if (err == null) {
+          testedAny = true;
+        }
+      }
+      if (testedAny) {
+        err = null;
+      }
+    } else {
+      err = await ServerManager.testOutboundLatencyForGroup(groupid);
+    }
+    if (!mounted) {
+      return;
+    }
+    if (err != null) {
       _stopTestOnlyService();
       DialogUtils.showAlertDialog(
         context,
