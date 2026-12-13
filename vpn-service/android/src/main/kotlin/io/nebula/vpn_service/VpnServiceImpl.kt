@@ -137,6 +137,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun prefs() = getSharedPreferences(VpnServicePlugin.PREFS_NAME, Context.MODE_PRIVATE)
 
+    @Synchronized
     private fun startCore() {
         if (stateValue == VpnState.CONNECTED || stateValue == VpnState.CONNECTING) {
             // 已在跑：重载新配置（Dart restart 走 stop+start，这里兜底）。
@@ -170,6 +171,11 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
             options.appMarketingVersion = p.getString("version", "") ?: ""
             Libbox.setup(options)
 
+            // karing-v2: close any previous core first, otherwise its
+            // cache-file (bbolt) lock makes the new start time out.
+            try { commandServer?.closeService() } catch (_: Exception) {}
+            try { commandServer?.close() } catch (_: Exception) {}
+            commandServer = null
             val server = CommandServer(this, this)
             server.start()
             commandServer = server
@@ -188,6 +194,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         }
     }
 
+    @Synchronized
     private fun reloadCore() {
         try {
             val corePath = prefs().getString("core_path", "") ?: ""
