@@ -605,6 +605,13 @@ class VPNService {
     return true;
   }
 
+  // TUN switch shows real tun.enable only, not proxy-only VPN.
+  static Future<bool> getTunSwitchValue() async {
+    if (!SettingManager.getConfig().tun.enable) return false;
+    if (Platform.isWindows) return isRunAsAdmin();
+    return true;
+  }
+
   static Future<FlutterVpnServiceState> getState() async {
     return await FlutterVpnService.currentState;
   }

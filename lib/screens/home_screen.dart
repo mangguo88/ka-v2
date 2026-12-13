@@ -2752,7 +2752,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         gap(4),
         _TopBarSwitch(
           label: "TUN",
-          getValue: VPNService.getTunMode,
+          getValue: VPNService.getTunSwitchValue,
           onChanged: _onTunToggle,
           // karing-v2：竖排时标签在上、开关在下（aa 2026-12-09）。
           vertical: vertical,
