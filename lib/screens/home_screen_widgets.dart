@@ -7859,7 +7859,9 @@ class ServerTableCardState extends State<ServerTableCard> {
           style: TextButton.styleFrom(
           // karing-v2：按钮横向内边距 4 → 2（aa 2026-12-08：九宫格栏
             // 各项间距太宽，缩短）。
-            padding: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             backgroundColor: active ? accent : null,
             foregroundColor: active
                 ? ThemeDefine.selectedTextColor(context)
@@ -7903,7 +7905,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           // 表示当前是自定义宽度。
           const SizedBox(width: 2),
           SizedBox(
-            width: 90,
+            width: 70,
             child: Slider(
               value: _gridCardWidth,
               min: ThemeDefine.kGridCardWidthMin,
