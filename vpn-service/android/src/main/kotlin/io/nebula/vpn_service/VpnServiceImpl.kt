@@ -84,6 +84,13 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         @JvmStatic
         fun getCurrentState(): VpnState = stateValue
 
+        // karing-v2: core state must be static: Android may create a new
+        // service instance while the old one is still stopping, and two
+        // cores fight over the cache-file lock (timeout).
+        val coreLock = Any()
+        var sharedCommandServer: CommandServer? = null
+        var sharedTunFd: ParcelFileDescriptor? = null
+
         internal fun setState(state: VpnState, error: String? = null) {
             stateValue = state
             if (error != null) {
@@ -100,8 +107,12 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         }
     }
 
-    private var commandServer: CommandServer? = null
-    private var tunFd: ParcelFileDescriptor? = null
+    private var commandServer: CommandServer?
+        get() = sharedCommandServer
+        set(value) { sharedCommandServer = value }
+    private var tunFd: ParcelFileDescriptor?
+        get() = sharedTunFd
+        set(value) { sharedTunFd = value }
     private var interfaceListener: InterfaceUpdateListener? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var systemProxyAvailable = false
@@ -137,8 +148,9 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun prefs() = getSharedPreferences(VpnServicePlugin.PREFS_NAME, Context.MODE_PRIVATE)
 
-    @Synchronized
-    private fun startCore() {
+    private fun startCore() = synchronized(coreLock) { startCoreLocked() }
+
+    private fun startCoreLocked() {
         if (stateValue == VpnState.CONNECTED || stateValue == VpnState.CONNECTING) {
             // 已在跑：重载新配置（Dart restart 走 stop+start，这里兜底）。
             reloadCore()
@@ -194,8 +206,9 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         }
     }
 
-    @Synchronized
-    private fun reloadCore() {
+    private fun reloadCore() = synchronized(coreLock) { reloadCoreLocked() }
+
+    private fun reloadCoreLocked() {
         try {
             val corePath = prefs().getString("core_path", "") ?: ""
             val content = File(corePath).readText()
@@ -208,8 +221,9 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         }
     }
 
-    @Synchronized
-    private fun stopCore() {
+    private fun stopCore() = synchronized(coreLock) { stopCoreLocked() }
+
+    private fun stopCoreLocked() {
         try {
             tunFd?.close()
         } catch (_: Exception) {

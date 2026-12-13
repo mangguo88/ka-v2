@@ -862,7 +862,9 @@ class SingboxConfigBuilder {
     exp.clash_api.external_controller =
         "$externalControllerHost:${setting.proxy.controlPort}";
     exp.clash_api.secret = secret;
-    exp.cache_file.enabled = true;
+    // karing-v2: Android cache-file lock timeout on restart; disable it
+    // there (only stores fakeip/urltest cache, not needed for proxying).
+    exp.cache_file.enabled = !Platform.isAndroid;
     exp.cache_file.path = cache_file;
     exp.debug.max_threads = null;
 
