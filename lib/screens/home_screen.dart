@@ -2051,6 +2051,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   Future<ReturnResultError?> onTapToggle(String from) async {
     bool started = await VPNService.getStarted();
     if (started) {
+      // karing-v2: Android shield click while connected restarts the
+      // current node (close + reopen, aa 2026-12-13); stopping is via
+      // the proxy switch.
+      if (Platform.isAndroid) {
+        await stop();
+        return await start(from);
+      }
       await stop();
       return null;
     } else {
