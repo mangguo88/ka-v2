@@ -388,6 +388,10 @@ class VPNService {
   }
 
   static Future<ReturnResultError?> start(Duration timeout) async {
+    if (Platform.isAndroid && !SettingManager.getConfig().tun.enable) {
+      // karing-v2: starting a node auto-enables system proxy (aa 2026-12-13).
+      SettingManager.getConfig().tun.appendHttpProxy = true;
+    }
     bool reinstall = await _prepareConfig();
     if (reinstall) {
       await uninstall();
@@ -482,7 +486,9 @@ class VPNService {
     if (Platform.isIOS || Platform.isMacOS) {
       await FlutterVpnService.setAlwaysOn(false);
     }
-    if (clearSystemProxy) {
+    if (Platform.isAndroid) {
+      SettingManager.getConfig().tun.appendHttpProxy = false;
+    } else if (clearSystemProxy) {
       await setSystemProxy(false);
     }
     await FlutterVpnService.stop();
@@ -497,6 +503,20 @@ class VPNService {
   }
 
   static Future<void> setSystemProxy(bool enable) async {
+    if (Platform.isAndroid) {
+      // karing-v2: Android system proxy = proxy-only VPN (http_proxy,
+      // no routes) when TUN is off; with TUN on it appends http proxy.
+      var setting = SettingManager.getConfig();
+      if (setting.tun.appendHttpProxy != enable) {
+        setting.tun.appendHttpProxy = enable;
+        SettingManager.setDirty(true);
+        SettingManager.save();
+        if (await getStarted()) {
+          await restart(const Duration(seconds: 10));
+        }
+      }
+      return;
+    }
     if (getSupportSystemProxy()) {
       try {
         // karing-v2：Windows 走真实现（注册表 + WinINet 通知，HTTP/SOCKS
@@ -539,6 +559,9 @@ class VPNService {
   }
 
   static Future<bool> getSystemProxy() async {
+    if (Platform.isAndroid) {
+      return SettingManager.getConfig().tun.appendHttpProxy;
+    }
     if (getSupportSystemProxy()) {
       // karing-v2：Windows 读注册表真值；其余平台仍走占位。
       if (Platform.isWindows) {
@@ -562,6 +585,13 @@ class VPNService {
   }
 
   static Future<bool> getTunMode() async {
+    // karing-v2: Android proxy-only mode (aa 2026-12-13): TUN off but
+    // system proxy on still needs a VPN interface carrying http_proxy.
+    if (Platform.isAndroid &&
+        !SettingManager.getConfig().tun.enable &&
+        SettingManager.getConfig().tun.appendHttpProxy) {
+      return true;
+    }
     if (!SettingManager.getConfig().tun.enable) {
       return false;
     }

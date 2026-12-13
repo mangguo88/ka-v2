@@ -1138,7 +1138,11 @@ class SingboxConfigBuilder {
       } else {
         tun.stack = SingboxInboundTunOptions.tunModeGvisor;
       }
-        tun.auto_route = Platform.isWindows ? setting.tun.autoRoute : true;
+        // karing-v2: Android proxy-only (TUN off, proxy on): no routes,
+        // only platform http_proxy so apps use the local proxy port.
+        final androidProxyOnly = Platform.isAndroid && !setting.tun.enable;
+        tun.auto_route =
+            androidProxyOnly ? false : (Platform.isWindows ? setting.tun.autoRoute : true);
         tun.strict_route = setting.tun.strictRoute;
 
       tun.address = ["${SingboxInboundTunOptions.i4Address}/30"];
