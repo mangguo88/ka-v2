@@ -767,9 +767,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       final proxyDown = (totalDown - directDown).clamp(0, 1 << 62);
       _statusTrafficNotifier.value =
           "proxy ↑${ProxyConfUtils.convertTrafficToStringDouble(proxyUp)}/s "
-          "↓${ProxyConfUtils.convertTrafficToStringDouble(proxyDown)}/s | "
-          "direct ↑${ProxyConfUtils.convertTrafficToStringDouble(directUp)}/s "
-          "↓${ProxyConfUtils.convertTrafficToStringDouble(directDown)}/s";
+          // karing-v2: only proxy traffic shown (aa 2026-12-13).
+          "↓${ProxyConfUtils.convertTrafficToStringDouble(proxyDown)}/s";
     }
     _prevUpTotal = con.uploadTotal;
     _prevDownTotal = con.downloadTotal;
