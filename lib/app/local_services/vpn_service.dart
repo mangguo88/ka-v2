@@ -388,6 +388,10 @@ class VPNService {
   }
 
   static Future<ReturnResultError?> start(Duration timeout) async {
+    // Android: stop old core first, else wrong-state / port-in-use.
+    if (Platform.isAndroid && await getStarted()) {
+      await stop();
+    }
     if (Platform.isAndroid && !SettingManager.getConfig().tun.enable) {
       // karing-v2: starting a node auto-enables system proxy (aa 2026-12-13).
       SettingManager.getConfig().tun.appendHttpProxy = true;

@@ -200,6 +200,9 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         } catch (e: Exception) {
             Log.e(TAG, "start core failed", e)
             writeErrorFile(e.message ?: e.toString())
+            // A half-started core may already hold inbound ports; close
+            // it now or the next start fails address already in use.
+            closeCoreLocked()
             setState(VpnState.DISCONNECTED, e.message ?: e.toString())
             sendBroadcast(Intent(ACTION_START_RESULT).setPackage(packageName))
             stopSelf()
@@ -217,13 +220,16 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         } catch (e: Exception) {
             Log.e(TAG, "reload core failed", e)
             writeErrorFile(e.message ?: e.toString())
+            closeCoreLocked()
             setState(VpnState.DISCONNECTED, e.message ?: e.toString())
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
         }
     }
 
     private fun stopCore() = synchronized(coreLock) { stopCoreLocked() }
 
-    private fun stopCoreLocked() {
+    private fun closeCoreLocked() {
         try {
             tunFd?.close()
         } catch (_: Exception) {
@@ -240,6 +246,10 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
             Log.e(TAG, "commandServer close failed", e)
         }
         commandServer = null
+    }
+
+    private fun stopCoreLocked() {
+        closeCoreLocked()
         setState(VpnState.DISCONNECTED)
         sendBroadcast(Intent(ACTION_STOPED).setPackage(packageName))
         sendBroadcast(Intent(ACTION_STATE).setPackage(packageName))

@@ -499,6 +499,42 @@ class FlutterVpnService {
 
   static Future<VpnServiceWaitResult> start(Duration timeout) async {
     if (Platform.isAndroid) {
+      // Same anti-concurrency guard as Windows: two starts at once
+      // overwrite the native pending result and race the core.
+      final ongoing = _startFuture;
+      if (ongoing != null) {
+        return ongoing;
+      }
+      final future = _startAndroidImpl(timeout);
+      _startFuture = future;
+      try {
+        return await future;
+      } finally {
+        _startFuture = null;
+      }
+    }
+    if (!Platform.isWindows) {
+      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
+    }
+    // karing-v2：防并发重复拉起。两个 start() 同时跑时，await 之间
+    // 的空隙会让第二个也通过“未在跑/控制端口未通”的检查，两个
+    // kav2Service.exe 先后起来、第二个 bind 10808 失败 FATAL。
+    // 同一时刻只跑一个 _startImpl，后来的调用等同一个结果。
+    final ongoing = _startFuture;
+    if (ongoing != null) {
+      return ongoing;
+    }
+    final future = _startImpl(timeout);
+    _startFuture = future;
+    try {
+      return await future;
+    } finally {
+      _startFuture = null;
+    }
+  }
+
+  static Future<VpnServiceWaitResult> _startAndroidImpl(
+      Duration timeout) async {
       _ensureAndroidStateSubscription();
       try {
         // 原生侧等核心 connected 才返回；失败返回错误字符串。
@@ -523,25 +559,6 @@ class FlutterVpnService {
           VpnServiceResultError('start service failed: $err'),
         );
       }
-    }
-    if (!Platform.isWindows) {
-      return VpnServiceWaitResult(VpnServiceWaitType.done, null);
-    }
-    // karing-v2：防并发重复拉起。两个 start() 同时跑时，await 之间
-    // 的空隙会让第二个也通过“未在跑/控制端口未通”的检查，两个
-    // kav2Service.exe 先后起来、第二个 bind 10808 失败 FATAL。
-    // 同一时刻只跑一个 _startImpl，后来的调用等同一个结果。
-    final ongoing = _startFuture;
-    if (ongoing != null) {
-      return ongoing;
-    }
-    final future = _startImpl(timeout);
-    _startFuture = future;
-    try {
-      return await future;
-    } finally {
-      _startFuture = null;
-    }
   }
 
   static Future<VpnServiceWaitResult> _startImpl(Duration timeout) async {
@@ -734,6 +751,15 @@ class FlutterVpnService {
       try {
         await _androidChannel.invokeMethod('stop');
       } catch (_) {}
+      // Native stop is async (intent + thread): wait until the core
+      // reports disconnected, otherwise an immediate start races the
+      // old core and fails with address already in use.
+      for (int i = 0; i < 50; i++) {
+        if (await currentState == FlutterVpnServiceState.disconnected) {
+          break;
+        }
+        await Future.delayed(const Duration(milliseconds: 100));
+      }
       _androidState = FlutterVpnServiceState.disconnected;
       _prevUploadTotal = 0;
       _prevDownloadTotal = 0;

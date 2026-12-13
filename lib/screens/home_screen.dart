@@ -2155,6 +2155,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     var state = await VPNService.getState();
+    // karing-v2: Android start while the core is already running (e.g.
+    // latency test started it) must restart with the new config, not
+    // fail with wrong state (aa 2026-12-13). stop() waits until the
+    // native core is really down, so ports are free before start.
+    if (Platform.isAndroid &&
+        (state == FlutterVpnServiceState.connecting ||
+            state == FlutterVpnServiceState.connected ||
+            state == FlutterVpnServiceState.disconnecting ||
+            state == FlutterVpnServiceState.reasserting)) {
+      await stop();
+      state = await VPNService.getState();
+    }
     if (state == FlutterVpnServiceState.connecting ||
         state == FlutterVpnServiceState.connected ||
         state == FlutterVpnServiceState.disconnecting ||

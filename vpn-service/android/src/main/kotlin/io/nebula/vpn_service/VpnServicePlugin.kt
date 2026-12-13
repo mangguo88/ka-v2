@@ -156,9 +156,10 @@ class VpnServicePlugin :
             }
             "start" -> {
                 if (VpnServiceImpl.getCurrentState() == VpnState.CONNECTED) {
-                    // 已连接：重载新配置即可。
+                    // 已连接：重载新配置。等重载结果再回 Dart，不能先报
+                    // 成功、重载失败（如端口占用）却没人知道。
+                    pendingStartResult = result
                     startService()
-                    result.success(null)
                     return
                 }
                 pendingStartResult = result
