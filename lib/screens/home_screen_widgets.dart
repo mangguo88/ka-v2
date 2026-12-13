@@ -17,6 +17,7 @@ import 'package:kav2/app/utils/clash_api.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:kav2/app/utils/policy_group_utils.dart';
+import 'package:kav2/app/runtime/return_result.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/region_flag_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
@@ -3505,9 +3506,23 @@ class ServerTableCardState extends State<ServerTableCard> {
     setState(() {
       _setTestingAll(true);
     });
-    final err = await ServerManager.testOutboundLatencyForGroup(
-      widget.currentGroupId,
-    );
+    ReturnResultError? err;
+    if (widget.currentGroupId == ThemeDefine.kAllGroupsId) {
+      // karing-v2: "all" page tests every group (aa 2026-12-13 invalid group).
+      for (final item in ServerManager.getConfig().items) {
+        if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix)) {
+          continue;
+        }
+        err = await ServerManager.testOutboundLatencyForGroup(item.groupid);
+        if (err != null) {
+          break;
+        }
+      }
+    } else {
+      err = await ServerManager.testOutboundLatencyForGroup(
+        widget.currentGroupId,
+      );
+    }
     if (!mounted) {
       return;
     }
@@ -4574,8 +4589,9 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// karing-v2：框选/多选后右键点的是已选中的行，弹批量菜单：复制
   /// 选中节点链接（就是分享链接）/ 删除选中节点 / 移动到分组；
   /// 右键点的是没选中的行，还是单节点菜单。
-  Future<void> _showRowMenu(ProxyConfig server) async {
-    if (_multiSelectedTags.isNotEmpty &&
+  Future<void> _showRowMenu(ProxyConfig server, {bool forceSingle = false}) async {
+    if (!forceSingle &&
+        _multiSelectedTags.isNotEmpty &&
         _multiSelectedTags.contains(server.tag)) {
       await _showBatchMenu();
       return;
@@ -7400,8 +7416,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                 }
               });
             },
+            onTapDown: (details) {
+              _secondaryTapPosition = details.globalPosition;
+            },
             onDoubleTap: () => Platform.isAndroid
-                ? _showRowMenu(server)
+                ? _showRowMenu(server, forceSingle: true)
                 : widget.onSelectServer(server),
             onSecondaryTapDown: (details) {
               _secondaryTapPosition = details.globalPosition;
@@ -7937,8 +7956,11 @@ class ServerTableCardState extends State<ServerTableCard> {
             _multiSelectedTags.clear();
           });
         },
+        onTapDown: (details) {
+          _secondaryTapPosition = details.globalPosition;
+        },
         onDoubleTap: () => Platform.isAndroid
-                ? _showRowMenu(server)
+                ? _showRowMenu(server, forceSingle: true)
                 : widget.onSelectServer(server),
         onSecondaryTapDown: (details) {
           _secondaryTapPosition = details.globalPosition;
