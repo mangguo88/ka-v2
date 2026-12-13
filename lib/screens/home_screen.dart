@@ -3240,11 +3240,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               child: IconButton(
                 tooltip: stateTooltip,
                 focusNode: _focusNodeSwitch,
-                iconSize: 20,
+                // karing-v2: bigger shield on mobile (aa 2026-12-13).
+                iconSize: Platform.isAndroid ? 28 : 20,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 20,
+                constraints: BoxConstraints(
+                  minWidth: Platform.isAndroid ? 36 : 28,
+                  minHeight: Platform.isAndroid ? 28 : 20,
                 ),
                 // karing-v2：盾牌按钮也要 shrinkWrap（aa 2026-12-08：
                 // 底部栏两行间距收不下去）。只写 constraints 不够，
