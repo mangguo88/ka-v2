@@ -2779,16 +2779,57 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // 项（全局代理/绕过大陆）定宽，选“规则”这种短词时箭头离文字
         // 老远；改成 PopupMenuButton，按钮是“文字+箭头”的紧凑 Row，
         // 宽跟着当前选项走，箭头永远贴着文字。
-        PopupMenuButton<Mode>(
+        PopupMenuButton<String>(
           tooltip: "代理模式：$modeLabel",
-          initialValue: mode,
-          onSelected: (value) => _setOutboundMode(value),
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: Mode.global, child: Text("全局代理")),
-            PopupMenuItem(value: Mode.bypass, child: Text("绕过大陆")),
-            PopupMenuItem(value: Mode.rule, child: Text("规则")),
-            PopupMenuItem(value: Mode.direct, child: Text("直连")),
-          ],
+          // karing-v2: menu opens to the right-below so it does not
+          // cover the proxy icon (aa 2026-12-13).
+          offset: const Offset(48, 0),
+          onSelected: (value) {
+            switch (value) {
+              case "global":
+                _setOutboundMode(Mode.global);
+                break;
+              case "bypass":
+                _setOutboundMode(Mode.bypass);
+                break;
+              case "rule":
+                _setOutboundMode(Mode.rule);
+                break;
+              case "direct":
+                _setOutboundMode(Mode.direct);
+                break;
+              case "v2":
+                _setRuleType(true);
+                break;
+              case "ka":
+                _setRuleType(false);
+                break;
+            }
+          },
+          itemBuilder: (context) {
+            final ruleSets = SettingManager.getConfig().ruleSets;
+            return [
+              const PopupMenuItem(value: "global", child: Text("全局代理")),
+              const PopupMenuItem(value: "bypass", child: Text("绕过大陆")),
+              const PopupMenuItem(value: "rule", child: Text("规则")),
+              const PopupMenuItem(value: "direct", child: Text("直连")),
+              const PopupMenuDivider(),
+              // karing-v2: v2/ka rule type selector, synced with the
+              // diversion rules settings (aa 2026-12-13).
+              PopupMenuItem(
+                value: "v2",
+                child: Text(
+                  "v2规则${ruleSets.enableV2rayRouting ? " ✓" : ""}",
+                ),
+              ),
+              PopupMenuItem(
+                value: "ka",
+                child: Text(
+                  "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
+                ),
+              ),
+            ];
+          },
           // karing-v2：竖排时图标在上、全部字竖着排、箭头在下
           // （aa 2026-12-09：选方案二、图标+全部字体显示；横排时
           // 还是“文字+箭头”横着显示，不动）。
@@ -3448,6 +3489,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       onOutboundModeChanged(mode);
     }
     setState(() {});
+  }
+
+  // karing-v2: switch v2/ka rule type from mode menu, synced with
+  // diversion settings; restart service so it takes effect at once.
+  Future<void> _setRuleType(bool v2) async {
+    final ruleSets = SettingManager.getConfig().ruleSets;
+    ruleSets.enableV2rayRouting = v2;
+    ruleSets.enableKaringDiversion = !v2;
+    SettingManager.setDirty(true);
+    SettingManager.save();
+    setState(() {});
+    if (await VPNService.getStarted()) {
+      await stop();
+      await start("switch");
+    }
   }
 
   /// karing-v2：顶栏 TUN 开关，复用 TunCard 的完整逻辑。
