@@ -3141,6 +3141,39 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
+  // karing-v2: before every latency test, clear old results and make
+  // sure the service is really running (aa 2026-12-13: second test
+  // showed "service is not running"). Wait for connected state, and
+  // restart once if it never came up.
+  Future<bool> _ensureServiceForTest() async {
+    for (int i = 0; i < 25; i++) {
+      if (await VPNService.getStarted()) {
+        return true;
+      }
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (!ok) {
+      return false;
+    }
+    for (int i = 0; i < 25; i++) {
+      if (await VPNService.getStarted()) {
+        return true;
+      }
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+    return await VPNService.getStarted();
+  }
+
+  void _clearLatency(Iterable<ProxyConfig> servers) {
+    for (final server in servers) {
+      server.latency = "";
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   /// karing-v2：顶栏/状态栏调测延迟的公开入口（首页经 GlobalKey 调用）。
   Future<void> testAll() => _testAll();
 
@@ -3405,6 +3438,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!wasStarted) {
       await VPNService.setSystemProxy(false);
     }
+    _clearLatency([server]);
+    if (!await _ensureServiceForTest()) {
+      _stopTestOnlyService();
+      return;
+    }
     setState(() {
       _testingTag = server.tag;
     });
@@ -3457,6 +3495,13 @@ class ServerTableCardState extends State<ServerTableCard> {
     // karing-v2：并行排队各分组，收集立即失败的错误；全部失败时没有
     // 测试事件能把转圈翻回来，这里显式复位并提示。至少一组排队成功时，
     // onEventTestLatency 回调会把测试状态翻回来。
+    _clearLatency(
+      ServerManager.getConfig().items.expand((g) => g.servers),
+    );
+    if (!await _ensureServiceForTest()) {
+      _stopTestOnlyService();
+      return;
+    }
     final results = await Future.wait(
       ServerManager.getConfig().items.map(
         (group) => ServerManager.testOutboundLatencyForGroup(group.groupid),
@@ -3506,6 +3551,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     setState(() {
       _setTestingAll(true);
     });
+    _clearLatency(_orderedServers);
+    if (!await _ensureServiceForTest()) {
+      _stopTestOnlyService();
+      return;
+    }
     ReturnResultError? err;
     if (widget.currentGroupId == ThemeDefine.kAllGroupsId) {
       // karing-v2: "all" page tests every group (aa 2026-12-13 invalid group).
