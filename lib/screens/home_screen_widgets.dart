@@ -3509,14 +3509,20 @@ class ServerTableCardState extends State<ServerTableCard> {
     ReturnResultError? err;
     if (widget.currentGroupId == ThemeDefine.kAllGroupsId) {
       // karing-v2: "all" page tests every group (aa 2026-12-13 invalid group).
+      var testedAny = false;
       for (final item in ServerManager.getConfig().items) {
-        if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix)) {
+        if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix) ||
+            item.servers.isEmpty ||
+            !item.enable) {
           continue;
         }
         err = await ServerManager.testOutboundLatencyForGroup(item.groupid);
-        if (err != null) {
-          break;
+        if (err == null) {
+          testedAny = true;
         }
+      }
+      if (testedAny) {
+        err = null;
       }
     } else {
       err = await ServerManager.testOutboundLatencyForGroup(
@@ -4598,15 +4604,26 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
-    final position = RelativeRect.fromRect(
-      Rect.fromLTWH(
-        _secondaryTapPosition.dx,
-        _secondaryTapPosition.dy,
-        1,
-        1,
-      ),
-      Offset.zero & overlay.size,
-    );
+    // karing-v2: Android double-tap menu centered (aa 2026-12-13).
+    final centerMenu = forceSingle && Platform.isAndroid;
+    final position = centerMenu
+        ? RelativeRect.fromRect(
+            Rect.fromCenter(
+              center: Offset(overlay.size.width / 2, overlay.size.height / 2),
+              width: 1,
+              height: 1,
+            ),
+            Offset.zero & overlay.size,
+          )
+        : RelativeRect.fromRect(
+            Rect.fromLTWH(
+              _secondaryTapPosition.dx,
+              _secondaryTapPosition.dy,
+              1,
+              1,
+            ),
+            Offset.zero & overlay.size,
+          );
     final result = await showMenu<String>(
       context: context,
       position: position,
