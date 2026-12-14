@@ -2746,7 +2746,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // （原来两个紧挨着、像一个整体；aa 2026-12-06 要求分开）。
       // 列表放前面、九宫格放后面（aa 2026-12-06 定）。
       // 当前激活的那个用主题色高亮；点哪个切哪个。
-      final accent = ThemeDefine.accentColor(context);
       final inactiveColor = ThemeDefine.bodyTextColor(context);
       // karing-v2：模式地球图标状态（aa 2026-12-09：统一用网格地球
       // 图标；代理未启用蓝色、启用绿色并转动）。只为测延迟启动的
@@ -2777,6 +2776,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           children: [
             _topIconButton(
               icon: vertical ? Icons.horizontal_split : Icons.vertical_split,
+              color: const Color(0xFF7E57C2),
               tooltip: vertical ? "切换到置顶栏" : "切换到左侧栏",
               onPressed: () {
                 SettingManager.getConfig().ui.toolbarPosition =
@@ -2798,6 +2798,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           children: [
             _topIconButton(
               icon: Icons.refresh,
+              color: const Color(0xFF1E88E5),
               tooltip: "重启服务器",
               onPressed: () => _tableKey.currentState?.restartService(),
             ),
@@ -2825,13 +2826,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             _topIconButton(
               icon: Icons.view_list,
               tooltip: "列表视图",
-              color: !_isGridView ? accent : inactiveColor,
+              color: !_isGridView ? const Color(0xFF00897B) : inactiveColor,
               onPressed: !_isGridView ? null : () => _setViewMode(false),
             ),
             _topIconButton(
               icon: Icons.grid_view,
               tooltip: "九宫格视图",
-              color: _isGridView ? accent : inactiveColor,
+              color: _isGridView ? const Color(0xFFFB8C00) : inactiveColor,
               onPressed: _isGridView ? null : () => _setViewMode(true),
             ),
           ],
@@ -2996,6 +2997,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           children: [
             _topIconButton(
               icon: isDark ? Icons.light_mode : Icons.dark_mode,
+              color: const Color(0xFFFFB300),
               tooltip: isDark ? "浅色模式" : "深色模式",
               onPressed: _toggleTheme,
             ),
@@ -3016,6 +3018,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             children: [
               _topIconButton(
                 icon: _showRightPanel ? Icons.info : Icons.info_outline,
+                color: const Color(0xFF039BE5),
                 tooltip: "右侧栏",
                 onPressed: () {
                   setState(() {
@@ -3033,6 +3036,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           children: [
             _topIconButton(
               icon: Icons.qr_code_scanner,
+              color: const Color(0xFFD81B60),
               tooltip: "扫码添加",
               onPressed: onTapScanQrcode,
             ),
@@ -3047,7 +3051,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               message: "设置",
               child: InkWell(
                 onTap: onTapSetting,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 child: Stack(
                   children: [
                     // karing-v2：设置齿轮跟顶栏图标按钮同尺寸；
@@ -3059,6 +3063,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       child: Icon(
                         Icons.settings_outlined,
                         size: vertical ? 20 : 16,
+                        color: const Color(0xFF546E7A),
                       ),
                     ),
                     if (hasSettingBadge)
@@ -3304,7 +3309,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       decoration: BoxDecoration(
         color: ThemeDefine.webPanel(context),
         border: Border.all(color: ThemeDefine.webBorder(context)),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: vertical
           ? Column(mainAxisSize: MainAxisSize.min, children: children)

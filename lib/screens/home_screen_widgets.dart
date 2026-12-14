@@ -2726,14 +2726,14 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             }
           : null,
       onDoubleTap: Platform.isAndroid ? () => _showGroupMenu(groupid) : null,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         constraints: const BoxConstraints(minHeight: 26),
         margin: const EdgeInsets.only(right: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         decoration: BoxDecoration(
           color: selected ? accent : ThemeDefine.webPanel(context),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: selected ? accent : ThemeDefine.webBorder(context),
           ),
@@ -2797,7 +2797,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           message: "新建分组",
           child: InkWell(
             onTap: _createGroup,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(4),
             child: Container(
               // karing-v2：加号定死 32x26（原来只写 minWidth/minHeight
               // 又带 alignment: center，在 Wrap 里会撑满整行宽、
@@ -2809,7 +2809,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
                 // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
                 // “所有”胶囊同色（aa 2026-12-06 定）。
                 color: accent,
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: accent),
               ),
               alignment: Alignment.center,
@@ -7145,14 +7145,14 @@ class ServerTableCardState extends State<ServerTableCard> {
     final testing = ServerManager.isTestLatency(widget.currentGroupId);
     return IconButton(
       tooltip: "点击测试当前组延迟",
-      iconSize: 16,
+      iconSize: 22,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
       onPressed: testing ? null : _testCurrentGroup,
       icon: testing
           ? const SizedBox(
-              width: 16,
-              height: 16,
+              width: 22,
+              height: 22,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.schedule, color: Colors.green),
@@ -7172,9 +7172,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     };
     return IconButton(
       tooltip: tooltip,
-      iconSize: 16,
+      iconSize: 22,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
       onPressed: _cycleLatencySort,
       icon: const Icon(
         Icons.swap_vert,
