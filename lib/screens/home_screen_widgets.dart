@@ -7155,7 +7155,7 @@ class ServerTableCardState extends State<ServerTableCard> {
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.speed, color: Colors.green),
+          : const Icon(Icons.schedule, color: Colors.green),
     );
   }
 
@@ -7859,13 +7859,13 @@ class ServerTableCardState extends State<ServerTableCard> {
           style: TextButton.styleFrom(
           // karing-v2：按钮横向内边距 4 → 2（aa 2026-12-08：九宫格栏
             // 各项间距太宽，缩短）。
-            padding: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            backgroundColor: null,
-foregroundColor: active ? accent : null,
+            backgroundColor: active ? accent : null,
+            foregroundColor: active ? Colors.white : null,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(3),
             ),
           ),
           onPressed: () {
@@ -7876,34 +7876,48 @@ foregroundColor: active ? accent : null,
           },
           child: Text(
             label,
-            style: active ? barActiveTextStyle : barTextStyle,
+            style: active
+                ? barActiveTextStyle.copyWith(color: Colors.white)
+                : barTextStyle,
           ),
         ),
       );
     }
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      // karing-v2：这一行只按内容宽（aa 2026-12-08：真机九宫格栏
-      // 几项间距太大、滑条拉得很长，跟预览差太多）。Row 默认
-      // mainAxisSize max 会撑满整行宽、把几项摊开；改成 min 只按
-      // 内容宽，几项紧贴在左边，跟预览一样。
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // karing-v2：紧凑/宽松靠在一起、加背景框（aa 2026-12-08：
-          // 这两项离得太远）。两个按钮放进一个带底色+边框+圆角的
-          // 盒子里、中间不留空，看着就是一组分段开关；原来两按钮
-          // 之间 2px 的空也去掉了。盒子高 24，跟按钮同高。
-          sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
-          sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
-          // karing-v2：“自定义”字样已取消展示（aa 2026-12-08 点名）。
-          // 自定义状态不再单独占一个按钮，滑条和数字框本身就能看出
-          // 当前宽度；省下的位置给滑条加长。紧凑/宽松都不亮时即
-          // 表示当前是自定义宽度。
-          const SizedBox(width: 2),
-          SizedBox(
-            width: 120,
+    // Redesigned grid bar (aa 2026-12-14): one compact row, no
+    // horizontal scrolling, slider shrinks so the latency test and
+    // sort icons always stay visible on phones.
+    return Row(
+      children: [
+        Container(
+          height: 26,
+          decoration: BoxDecoration(
+            color: ThemeDefine.webPanel(context),
+            border: Border.all(color: ThemeDefine.webBorder(context)),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              sizeButton("紧凑", ThemeDefine.kGridCardWidthCompact),
+              Container(
+                width: 1,
+                height: 16,
+                color: ThemeDefine.webBorder(context),
+              ),
+              sizeButton("宽松", ThemeDefine.kGridCardWidthLoose),
+            ],
+          ),
+        ),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 72,
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 3,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+            ),
             child: Slider(
               value: _gridCardWidth,
               min: ThemeDefine.kGridCardWidthMin,
@@ -7916,82 +7930,76 @@ foregroundColor: active ? accent : null,
               onChangeEnd: (_) => _saveGridCardWidth(),
             ),
           ),
-          // karing-v2：数字框加上下微调箭头（aa 2026-12-08：九宫格这栏
-          // 按预览样式，数字右边要有上下箭头）。点上箭头 +1、下箭头
-          // -1，夹在滑条范围 105–340 里，改完即保存；滑条仍管大幅调。
-          // 框高 24，两个箭头各 12px 刚好放下。
-          Container(
-            height: 24,
-            padding: const EdgeInsets.only(left: 8, right: 2),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: ThemeDefine.webPanel(context),
-              border: Border.all(color: ThemeDefine.webBorder(context)),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  "${_gridCardWidth.round()}",
-                  style: barTextStyle,
-                ),
-                const SizedBox(width: 4),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _gridCardWidth = (_gridCardWidth + 1).clamp(
-                            ThemeDefine.kGridCardWidthMin,
-                            ThemeDefine.kGridCardWidthMax,
-                          );
-                        });
-                        _saveGridCardWidth();
-                      },
-                      child: SizedBox(
-                        width: 16,
-                        height: 12,
-                        child: Icon(
-                          Icons.keyboard_arrow_up,
-                          size: 12,
-                          color: ThemeDefine.bodyTextColor(context),
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _gridCardWidth = (_gridCardWidth - 1).clamp(
-                            ThemeDefine.kGridCardWidthMin,
-                            ThemeDefine.kGridCardWidthMax,
-                          );
-                        });
-                        _saveGridCardWidth();
-                      },
-                      child: SizedBox(
-                        width: 16,
-                        height: 12,
-                        child: Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 12,
-                          color: ThemeDefine.bodyTextColor(context),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        ),
+        Container(
+          height: 26,
+          padding: const EdgeInsets.only(left: 7, right: 1),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: ThemeDefine.webPanel(context),
+            border: Border.all(color: ThemeDefine.webBorder(context)),
+            borderRadius: BorderRadius.circular(4),
           ),
-          // karing-v2：自定义滑条右旁边的排序图标，三档循环（从低到高
-          // → 从高到低 → 恢复原样，-1 垫底）；排过之后图标变主题色。
-          const SizedBox(width: 2),
-          _latencyTestButton(),
-          _latencySortButton(),
-        ],
-      ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                "${_gridCardWidth.round()}",
+                style: barTextStyle,
+              ),
+              const SizedBox(width: 2),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        _gridCardWidth = (_gridCardWidth + 1).clamp(
+                          ThemeDefine.kGridCardWidthMin,
+                          ThemeDefine.kGridCardWidthMax,
+                        );
+                      });
+                      _saveGridCardWidth();
+                    },
+                    child: SizedBox(
+                      width: 14,
+                      height: 11,
+                      child: Icon(
+                        Icons.keyboard_arrow_up,
+                        size: 11,
+                        color: ThemeDefine.bodyTextColor(context),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        _gridCardWidth = (_gridCardWidth - 1).clamp(
+                          ThemeDefine.kGridCardWidthMin,
+                          ThemeDefine.kGridCardWidthMax,
+                        );
+                      });
+                      _saveGridCardWidth();
+                    },
+                    child: SizedBox(
+                      width: 14,
+                      height: 11,
+                      child: Icon(
+                        Icons.keyboard_arrow_down,
+                        size: 11,
+                        color: ThemeDefine.bodyTextColor(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 4),
+        _latencyTestButton(),
+        _latencySortButton(),
+      ],
     );
   }
 
