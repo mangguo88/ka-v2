@@ -1852,7 +1852,11 @@ class SingboxConfigBuilder {
             "outbound": ruleTag,
             "name": name,
             "type": "logical",
-            "mode": rule.or ? "or" : "and",
+            // v2rayN rule fields are AND across fields (values in one
+            // field are OR, already a list). "or" here made the preset
+            // block-udp443 rule block all port 443 and all UDP, so v2
+            // mode could not open any HTTPS site (aa 2026-12-14).
+            "mode": "and",
           });
 
           rules.remove("ip_cidr");
@@ -1884,14 +1888,14 @@ class SingboxConfigBuilder {
                   "rules": ruleDNSList,
                   "name": "$name[dns$fakeip]",
                   "type": "logical",
-                  "mode": rule.or ? "or" : "and",
+                  "mode": "and",
                 }, dnsRule);
               } else if (dnsRule == kDnsTagBlock) {
                 _addDiversionDnsRule(dnsOptions, {
                   "rules": ruleDNSList,
                   "name": "$name[dns]",
                   "type": "logical",
-                  "mode": rule.or ? "or" : "and",
+                  "mode": "and",
                 }, dnsRule);
               }
             }

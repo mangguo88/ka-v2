@@ -2916,9 +2916,32 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   children: [
                     _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
                     const SizedBox(height: 2),
+                    // Rule type, green dot, selected scheme: no blank
+                    // line between them (aa 2026-12-14).
+                    Text(
+                      modeLabel.split(" · ").first,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: ThemeDefine.scaledFontSize(14),
+                        height: 1.0,
+                        fontWeight: ThemeDefine.kFontWeightBody,
+                        color: ThemeDefine.bodyTextColor(context),
+                      ),
+                    ),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      decoration: const BoxDecoration(
+                        color: Colors.green,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                     Text(
                       modeLabel
-                          .replaceAll(" · ", "\n")
+                          .split(" · ")
+                          .skip(1)
+                          .join(" · ")
                           .replaceAllMapped(
                             RegExp(r"([A-Za-z0-9]+)|([^A-Za-z0-9\n])"),
                             (m) => "${m.group(0)}\n",

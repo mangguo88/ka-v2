@@ -467,6 +467,7 @@ class V2rayRoutingSchemes {
     String network = "",
   }) {
     var rule = V2rayRoutingRule();
+    rule.or = false;
     rule.name = name;
     rule.outbound = outbound;
     rule.serverName = serverName;
