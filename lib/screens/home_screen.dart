@@ -1591,6 +1591,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
 
     setState(() {});
+    if (Platform.isAndroid && !Biz.isTestOnlyServiceStart) {
+      // Reload (TUN toggle / mode switch / node switch) must keep the
+      // Android capture: TUN off proxy-only capture on, TUN on only
+      // for global. Sync before setServer generates the config.
+      SettingManager.getConfig().tun.appendHttpProxy =
+          !SettingManager.getConfig().tun.enable ||
+          SettingManager.getConfig().proxyMode ==
+              SettingConfig.proxyModeGlobal;
+    }
     var result = await setServer();
     bool tunMode = await VPNService.getTunMode();
     if (result.item1 == null) {
@@ -2194,6 +2203,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             state == FlutterVpnServiceState.reasserting)) {
       await stop();
       state = await VPNService.getState();
+      // stop() clears appendHttpProxy; re-apply the capture intent or
+      // the generated config has no http_proxy capture and Android
+      // browser traffic goes direct (aa 2026-12-14 v2 mode reset).
+      SettingManager.getConfig().tun.appendHttpProxy =
+          !Biz.isTestOnlyServiceStart &&
+          (!SettingManager.getConfig().tun.enable || isGlobal);
     }
     if (state == FlutterVpnServiceState.connecting ||
         state == FlutterVpnServiceState.connected ||
@@ -2327,7 +2342,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     print("${result.exitCode}, ${result.stderr}, ${result.stdout}");*/
   }
 
-  void onOutboundModeChanged(Mode mode) async {
+  Future<void> onOutboundModeChanged(Mode mode) async {
     await setServerAndReload("outbound_mode");
     // karing-v2：代理模式联动电脑系统代理（aa 2026-12-09：只有设置
     // 全局代理才打开电脑代理开关，设置别的模式（绕过大陆/规则/
@@ -2914,7 +2929,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: ThemeDefine.scaledFontSize(14),
-                        height: 1.35,
+                        height: 1.0,
                         fontWeight: ThemeDefine.kFontWeightBody,
                         color: ThemeDefine.bodyTextColor(context),
                       ),
@@ -3387,7 +3402,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     padding: EdgeInsets.zero,
                     constraints: BoxConstraints(
                       minWidth: shieldSize + 10,
-                      minHeight: shieldSize,
+                      minHeight: shieldSize + 10,
                     ),
                     style: IconButton.styleFrom(
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -3501,7 +3516,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       }
       SettingManager.getConfig().setProxyMode(proxyModeName(mode));
       SettingManager.save();
-      onOutboundModeChanged(mode);
+      await onOutboundModeChanged(mode);
     }
     setState(() {});
   }
@@ -3986,7 +4001,7 @@ class _ShieldIconState extends State<_ShieldIcon>
     }
     return SizedBox(
       width: widget.size + 10,
-      height: widget.size,
+      height: widget.size + 10,
       child: Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
