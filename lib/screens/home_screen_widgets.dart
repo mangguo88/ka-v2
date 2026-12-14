@@ -7869,9 +7869,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         height: 24,
         child: TextButton(
           style: TextButton.styleFrom(
-          // karing-v2：按钮横向内边距 4 → 2（aa 2026-12-08：九宫格栏
-            // 各项间距太宽，缩短）。
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+          // karing-v2：按钮横向内边距 8 → 3（aa 2026-12-14：拖动条
+            // 加长后排序图标被挤出手机屏，九宫格栏各项间距调小）。
+            padding: const EdgeInsets.symmetric(horizontal: 3),
             minimumSize: Size.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             backgroundColor: active ? accent : null,
@@ -7921,10 +7921,13 @@ class ServerTableCardState extends State<ServerTableCard> {
             ],
           ),
         ),
-        const SizedBox(width: 2),
-        SizedBox(
-          width: 112,
-          child: SliderTheme(
+        const SizedBox(width: 1),
+        // karing-v2：拖动条最宽 112（aa 2026-12-14 加长），手机窄屏
+        // 时自动缩短，保证后面时钟与排序图标始终显示出来。
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 112),
+            child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 3,
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
@@ -7941,11 +7944,12 @@ class ServerTableCardState extends State<ServerTableCard> {
               },
               onChangeEnd: (_) => _saveGridCardWidth(),
             ),
+            ),
           ),
         ),
         Container(
           height: 26,
-          padding: const EdgeInsets.only(left: 7, right: 1),
+          padding: const EdgeInsets.only(left: 4, right: 0),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: ThemeDefine.webPanel(context),
@@ -7959,7 +7963,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 "${_gridCardWidth.round()}",
                 style: barTextStyle,
               ),
-              const SizedBox(width: 2),
+              const SizedBox(width: 1),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -7974,7 +7978,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       _saveGridCardWidth();
                     },
                     child: SizedBox(
-                      width: 14,
+                      width: 12,
                       height: 11,
                       child: Icon(
                         Icons.keyboard_arrow_up,
@@ -7994,7 +7998,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       _saveGridCardWidth();
                     },
                     child: SizedBox(
-                      width: 14,
+                      width: 12,
                       height: 11,
                       child: Icon(
                         Icons.keyboard_arrow_down,
@@ -8008,9 +8012,11 @@ class ServerTableCardState extends State<ServerTableCard> {
             ],
           ),
         ),
-        const SizedBox(width: 2),
-        _latencyTestButton(),
-        _latencySortButton(),
+        // karing-v2：时钟与排序图标在九宫格栏里各收窄到 26 宽
+        // （aa 2026-12-14：各项间距调小，排序图标要显示出来）；
+        // 列表表头那两颗不受影响。
+        SizedBox(width: 26, height: 30, child: _latencyTestButton()),
+        SizedBox(width: 26, height: 30, child: _latencySortButton()),
       ],
     );
   }

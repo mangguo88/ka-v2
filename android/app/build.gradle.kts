@@ -37,7 +37,10 @@ android {
     kotlinOptions { jvmTarget = JavaVersion.VERSION_17.toString() }
 
     defaultConfig {
-        applicationId = "com.nebula.karing"
+        // KAV2: own applicationId (aa 2026-12-14) so KAV2 installs
+        // alongside the original Karing instead of clashing with it.
+        // namespace/code package stays com.nebula.karing on purpose.
+        applicationId = "com.mangguo.kav2"
         minSdk = 26 // apk size(android:extractNativeLibs):
         // https://github.com/flutter/website/blob/ada9edc19074cce17e92b129eec0759bad7c3c7c/src/content/platform-integration/android/c-interop.md?plain=1#L180
         targetSdk = 35
@@ -69,9 +72,27 @@ android {
             // shrinkResources = true
             // proguardFiles = getDefaultProguardFile('proguard-android-optimize.txt'),
             // 'proguard-rules.pro'
-            // KAV2: no release keystore yet, sign release with debug key so
-            // the release APK can be built in CI and installed directly.
-            signingConfig = signingConfigs.getByName("debug")
+            // KAV2: fixed release signing (aa 2026-12-14). CI decodes the
+            // keystore from GitHub Secrets and passes its path/passwords
+            // via env vars, so every build has the same signature and new
+            // versions overwrite-install over the previous KAV2. Without
+            // the env vars (local builds) it falls back to the debug key,
+            // whose signature changes per machine -- do not install such
+            // a build over a fixed-signed one.
+            val kav2KeystorePath = System.getenv("KAV2_KEYSTORE_PATH")
+            signingConfig =
+                    if (!kav2KeystorePath.isNullOrBlank()) {
+                        signingConfigs.create("kav2Release") {
+                            storeFile = file(kav2KeystorePath)
+                            storeType = "PKCS12"
+                            storePassword =
+                                    System.getenv("KAV2_KEYSTORE_PASSWORD")
+                            keyAlias = System.getenv("KAV2_KEY_ALIAS")
+                            keyPassword = System.getenv("KAV2_KEY_PASSWORD")
+                        }
+                    } else {
+                        signingConfigs.getByName("debug")
+                    }
             ndk {
                 abiFilters.clear()
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
