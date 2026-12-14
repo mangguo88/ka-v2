@@ -301,6 +301,17 @@ class VPNService {
     if (!started) {
       return null;
     }
+    // System proxy opens only with TUN on AND a global routing rule
+    // (aa 2026-12-14); closing TUN or leaving global closes it. It is
+    // not tied to the proxy switch. On Android it is the
+    // appendHttpProxy flag in the generated config, so sync it before
+    // building the config.
+    if (Platform.isAndroid) {
+      SettingManager.getConfig().tun.appendHttpProxy =
+          SettingManager.getConfig().tun.enable &&
+          SettingManager.getConfig().proxyMode ==
+              SettingConfig.proxyModeGlobal;
+    }
     bool reinstall = await _prepareConfig();
     if (reinstall) {
       await uninstall();
@@ -378,10 +389,14 @@ class VPNService {
     // karing-v2：第 72 点：只有全局模式才自动开电脑系统代理（aa
     // 2026-12-11：不开全局模式时不要自动打开电脑系统代理开关）。
     // 规则/绕过大陆/直连模式下重载也不碰系统代理。
-    if (setting.proxy.autoSetSystemProxy &&
-        SettingManager.getConfig().proxyMode ==
-            SettingConfig.proxyModeGlobal) {
-      await setSystemProxy(true);
+    // aa 2026-12-14: system proxy = TUN on AND global routing rule;
+    // anything else closes ours. Proxy switch does not control it.
+    if (Platform.isWindows) {
+      await setSystemProxy(
+        SettingManager.getConfig().tun.enable &&
+            SettingManager.getConfig().proxyMode ==
+                SettingConfig.proxyModeGlobal,
+      );
     }
 
     return null;
@@ -389,13 +404,18 @@ class VPNService {
 
   static Future<ReturnResultError?> start(Duration timeout) async {
     // Android: stop old core first, else wrong-state / port-in-use.
+    // stop() clears the proxy flag, so preserve the caller's intent
+    // across it or a restart would silently turn the proxy switch off.
     if (Platform.isAndroid && await getStarted()) {
+      final proxyIntent = SettingManager.getConfig().tun.appendHttpProxy;
       await stop();
+      SettingManager.getConfig().tun.appendHttpProxy = proxyIntent;
     }
-    if (Platform.isAndroid && !SettingManager.getConfig().tun.enable) {
-      // karing-v2: starting a node auto-enables system proxy (aa 2026-12-13).
-      SettingManager.getConfig().tun.appendHttpProxy = true;
-    }
+    // appendHttpProxy is the Android system proxy, not the proxy
+    // switch: the caller sets it only for TUN on + global rule
+    // (test-only starts keep it off). Proxy switch/shield = node
+    // networking, TUN = capture, system proxy = TUN + global
+    // (aa 2026-12-14).
     bool reinstall = await _prepareConfig();
     if (reinstall) {
       await uninstall();
@@ -465,17 +485,9 @@ class VPNService {
       }
     }
 
-    var proxy = SettingManager.getConfig().proxy;
-    // karing-v2：第 72 点：只有全局模式才自动开电脑系统代理（aa
-    // 2026-12-11：不开全局模式时不要自动打开电脑系统代理开关）。
-    // 规则/绕过大陆/直连模式下服务启动也不碰系统代理——测延迟启动
-    // 服务、双击节点连接都一样。
-    if (proxy.autoSetSystemProxy &&
-        SettingManager.getConfig().proxyMode ==
-            SettingConfig.proxyModeGlobal) {
-      await setSystemProxy(true);
-    }
-
+    // Windows system proxy is synced by the caller after start: only
+    // TUN on + global rule opens it, anything else closes ours, and a
+    // latency-test start touches nothing (aa 2026-12-14).
     return null;
   }
 

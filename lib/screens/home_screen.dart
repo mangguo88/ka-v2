@@ -1181,7 +1181,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       return await checkAndReload(from, disableShowAlertDialog: true);
     }
     if (_state == FlutterVpnServiceState.disconnected) {
-      return await start(from, disableShowAlertDialog: true);
+      // Background/test starts must not flip the proxy switch.
+      return await start(from,
+          disableShowAlertDialog: true, syncProxy: false);
     }
     return null;
   }
@@ -1945,6 +1947,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // setServerAndReload 在未连接时直接 return，只改内存里的
         // _currentServer，配置文件不重新生成、服务也不启动。
         if (_state == FlutterVpnServiceState.connected) {
+          SettingManager.getConfig().proxy.proxySwitchOn = true;
+          SettingManager.save();
           await setServerAndReload("ServerSelectScreen");
         } else if (_state == FlutterVpnServiceState.disconnected ||
             _state == FlutterVpnServiceState.invalid) {
@@ -1994,6 +1998,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 系统代理”开关（start()/restart() 里按开关决定）或顶栏代理
       // 开关手动控制，双击不绕过开关直接开）。
       if (_state == FlutterVpnServiceState.connected) {
+        SettingManager.getConfig().proxy.proxySwitchOn = true;
+        SettingManager.save();
         await setServerAndReload("ServerTableCard");
       } else if (_state == FlutterVpnServiceState.disconnected ||
           _state == FlutterVpnServiceState.invalid) {
@@ -2049,16 +2055,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     return null;
   }
 
+  // Shield is the only node-networking switch (aa 2026-12-14: the
+  // proxy switch duplicated it, so it is removed). Click starts the
+  // node (shield turns green with a pulse animation once connected),
+  // click again stops it. Restarting the core stays on the refresh
+  // icon in the function bar.
   Future<ReturnResultError?> onTapToggle(String from) async {
     bool started = await VPNService.getStarted();
     if (started) {
-      // karing-v2: Android shield click while connected restarts the
-      // current node (close + reopen, aa 2026-12-13); stopping is via
-      // the proxy switch.
-      if (Platform.isAndroid) {
-        await stop();
-        return await start(from);
-      }
+      SettingManager.getConfig().proxy.proxySwitchOn = false;
+      SettingManager.save();
       await stop();
       return null;
     } else {
@@ -2080,10 +2086,28 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     AccessibilityUtils.announce(context, tcontext.meta.disconnected);
   }
 
+  // Separate functions (aa 2026-12-14), never conflicting: proxy
+  // switch and shield are the same node-networking on/off and sync
+  // together; TUN switch is TUN capture on/off only; system proxy is
+  // unrelated to the proxy switch and opens only with TUN on AND a
+  // global routing rule, closing when TUN closes or global is left.
+  // syncProxy=false (shield restart, background/test start) preserves
+  // the proxy switch as it was.
   Future<ReturnResultError?> start(
     String from, {
     bool disableShowAlertDialog = false,
+    bool syncProxy = true,
   }) async {
+    final wantProxy = syncProxy && !Biz.isTestOnlyServiceStart;
+    final isGlobal =
+        SettingManager.getConfig().proxyMode ==
+        SettingConfig.proxyModeGlobal;
+    if (Platform.isAndroid) {
+      SettingManager.getConfig().tun.appendHttpProxy =
+          isGlobal &&
+          SettingManager.getConfig().tun.enable &&
+          !Biz.isTestOnlyServiceStart;
+    }
       if (SettingManager.getConfig().chainProxy.isNotEmpty) {
         final tcontext = Translations.of(context);
         await DialogUtils.showAlertDialog(
@@ -2255,6 +2279,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       AccessibilityUtils.announce(context, err.message);
       return err;
     }
+    if (wantProxy) {
+      SettingManager.getConfig().proxy.proxySwitchOn = true;
+      SettingManager.save();
+    }
+    if (!Biz.isTestOnlyServiceStart && Platform.isWindows) {
+      await VPNService.setSystemProxy(
+        isGlobal && SettingManager.getConfig().tun.enable,
+      );
+    }
     AccessibilityUtils.announce(context, tcontext.meta.connected);
     if (PlatformUtils.isPC()) {
       var settingConfig = SettingManager.getConfig();
@@ -2300,12 +2333,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // 的本地端口、直接断网。
     final state = await VPNService.getState();
     if (state == FlutterVpnServiceState.connected) {
-      await VPNService.setSystemProxy(mode == Mode.global);
+      await VPNService.setSystemProxy(
+        mode == Mode.global && SettingManager.getConfig().tun.enable,
+      );
     }
   }
 
-  void onTunChanged(bool value) async {
-    await setServerAndReload("tun");
+  // TUN switch only controls TUN capture (aa 2026-12-14): it never
+  // starts or stops node networking and never touches the proxy
+  // switch/shield. While connected it reloads so TUN and the system
+  // proxy (TUN on + global rule only) follow at once; while
+  // disconnected it just saves the setting for the next start.
+  Future<void> onTunChanged(bool value) async {
+    if (await VPNService.getStarted()) {
+      await setServerAndReload("tun");
+    }
   }
 
   void onTunRouteExclusionChanged(bool value) async {
@@ -2703,7 +2745,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       final ruleSetsLabel = SettingManager.getConfig().ruleSets;
       final modeLabel = ruleSetsLabel.enableV2rayRouting
           ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
-          : "ka规则";
+          : (SettingManager.getConfig().proxyMode ==
+                    SettingConfig.proxyModeGlobal
+                ? "ka · 全局代理"
+                : "ka · 预设分组分流");
       return [
         // karing-v2：工具栏位置切换（aa 2026-12-09：默认左侧栏；点这
         // 个图标在置顶栏/左侧栏之间切换，放在重启图标前面。图标按当
@@ -2740,20 +2785,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
         gap(2),
-        _TopBarSwitch(
-          label: "代理",
-          getValue: VPNService.getSystemProxyEnable,
-          onChanged: _onSystemProxyToggle,
-          pollOnWindows: true,
-          onLabelTap: onSystemProxyPressed,
-          // karing-v2：竖排时标签在上、开关在下（aa 2026-12-09）。
-          vertical: vertical,
-        ),
-        gap(4),
+        // No proxy switch here (aa 2026-12-14): node on/off is the
+        // shield in the status bar, this bar keeps only TUN.
         _TopBarSwitch(
           label: "TUN",
           getValue: VPNService.getTunSwitchValue,
           onChanged: _onTunToggle,
+          pollOnWindows: true,
           // karing-v2：竖排时标签在上、开关在下（aa 2026-12-09）。
           vertical: vertical,
         ),
@@ -2801,6 +2839,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               _setRuleType(true);
             } else if (value == "ka") {
               _setRuleType(false);
+            } else if (value == "ka-global") {
+              _setRuleType(false, mode: Mode.global);
             } else if (value.startsWith("scheme:")) {
               _setV2Scheme(value.substring(7));
             }
@@ -2830,11 +2870,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       "${scheme.name}${scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
                     ),
                   )
-              else
-                const PopupMenuItem(
+              else ...[
+                PopupMenuItem(
                   value: "ka",
-                  child: Text("预设分组分流 ✓"),
+                  child: Text(
+                    "预设分组分流${SettingManager.getConfig().proxyMode != SettingConfig.proxyModeGlobal ? " ✓" : ""}",
+                  ),
                 ),
+                PopupMenuItem(
+                  value: "ka-global",
+                  child: Text(
+                    "全局代理${SettingManager.getConfig().proxyMode == SettingConfig.proxyModeGlobal ? " ✓" : ""}",
+                  ),
+                ),
+              ],
             ];
           },
           // karing-v2：竖排时图标在上、全部字竖着排、箭头在下
@@ -3329,11 +3378,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           ),
                         ),
                       )
-                    : Icon(
-                        connected
-                            ? CupertinoIcons.checkmark_shield
-                            : CupertinoIcons.xmark_shield,
-                        color: connected ? Colors.green : Colors.red,
+                    : _ShieldIcon(
+                        connected: connected,
+                        size: Platform.isAndroid ? 28 : 20,
                       ),
               ),
             ),
@@ -3503,17 +3550,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   // karing-v2: switch v2/ka rule type from mode menu, synced with
   // diversion settings; restart service so it takes effect at once.
-  Future<void> _setRuleType(bool v2) async {
+  Future<void> _setRuleType(bool v2, {Mode mode = Mode.rule}) async {
     final ruleSets = SettingManager.getConfig().ruleSets;
     ruleSets.enableV2rayRouting = v2;
     ruleSets.enableKaringDiversion = !v2;
     SettingManager.setDirty(true);
     SettingManager.save();
-    await _setOutboundMode(Mode.rule);
+    await _setOutboundMode(mode);
     setState(() {});
     if (await VPNService.getStarted()) {
       await stop();
-      await start("switch");
+      await start("switch", syncProxy: false);
     }
   }
 
@@ -3521,30 +3568,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final schemes = V2rayRoutingSchemes.loadSync();
     schemes.currentSchemeId = id;
     await V2rayRoutingSchemes.save();
-    await _setRuleType(true);
+    // Global scheme opens the system proxy, others close ours
+    // (aa 2026-12-14); the scheme rules themselves stay as copied.
+    await _setRuleType(
+      true,
+      mode: id == V2rayRoutingSchemes.kPresetGlobalId
+          ? Mode.global
+          : Mode.rule,
+    );
   }
 
   /// karing-v2：顶栏 TUN 开关，复用 TunCard 的完整逻辑。
   Future<void> _onTunToggle(bool value) async {
     await TunCard.setEnabled(context, value, onValueChanged: onTunChanged);
-  }
-
-  /// karing-v2：顶栏系统代理开关（原 SystemProxyCard 的开关逻辑）。
-  Future<void> _onSystemProxyToggle(bool value) async {
-    // karing-v2: Android proxy switch syncs with the shield button:
-    // on = start node, off = stop node (aa 2026-12-13).
-    if (Platform.isAndroid) {
-      bool started = await VPNService.getStarted();
-      if (value && !started) {
-        await start("switch");
-        return;
-      }
-      if (!value && started) {
-        await stop();
-        return;
-      }
-    }
-    await VPNService.setSystemProxy(value);
   }
 
   /// karing-v2：右侧栏。
@@ -3936,6 +3972,99 @@ class _BrandIconState extends State<_BrandIcon>
   }
 }
 
+/// Shield node switch icon (aa 2026-12-14, style A): green check
+/// shield with a pulsing green ring while the node is connected, so
+/// it is clear at a glance that the node is on and usable; red x
+/// shield when off.
+class _ShieldIcon extends StatefulWidget {
+  const _ShieldIcon({required this.connected, required this.size});
+
+  final bool connected;
+  final double size;
+
+  @override
+  State<_ShieldIcon> createState() => _ShieldIconState();
+}
+
+class _ShieldIconState extends State<_ShieldIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    duration: const Duration(milliseconds: 1600),
+    vsync: this,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.connected) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ShieldIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.connected && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!widget.connected && _controller.isAnimating) {
+      _controller.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.connected) {
+      return Icon(
+        CupertinoIcons.xmark_shield,
+        size: widget.size,
+        color: Colors.red,
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = _controller.value;
+        return SizedBox(
+          width: widget.size + 8,
+          height: widget.size,
+          child: Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: [
+              Opacity(
+                opacity: (1 - t) * 0.55,
+                child: Transform.scale(
+                  scale: 0.72 + t * 0.5,
+                  child: Container(
+                    width: widget.size,
+                    height: widget.size,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.green, width: 2),
+                    ),
+                  ),
+                ),
+              ),
+              child!,
+            ],
+          ),
+        );
+      },
+      child: Icon(
+        CupertinoIcons.checkmark_shield,
+        size: widget.size,
+        color: Colors.green,
+      ),
+    );
+  }
+}
+
 /// karing-v2：模式地球图标（aa 2026-12-09：规则模式图标统一用预览图里
 /// 的网格地球图标 Icons.public；代理未启用蓝色、启用绿色并转动）。
 /// 停转时复位到 0 度，避免地球图标停在倾斜角度。
@@ -4033,7 +4162,6 @@ class _TopBarSwitch extends StatefulWidget {
     required this.getValue,
     required this.onChanged,
     this.pollOnWindows = false,
-    this.onLabelTap,
     this.vertical = false,
   });
 
@@ -4041,7 +4169,6 @@ class _TopBarSwitch extends StatefulWidget {
   final Future<bool> Function() getValue;
   final Future<void> Function(bool value) onChanged;
   final bool pollOnWindows;
-  final void Function()? onLabelTap;
   // karing-v2：竖排（aa 2026-12-09：左侧栏里标签和开关各占一行、
   // 不并排）。默认 false（置顶栏横排不变）。
   final bool vertical;
@@ -4086,7 +4213,6 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
   @override
   Widget build(BuildContext context) {
     final labelWidget = InkWell(
-      onTap: widget.onLabelTap,
       borderRadius: BorderRadius.circular(4),
       child: Text(widget.label, style: const TextStyle(fontSize: 13)),
     );

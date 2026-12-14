@@ -1479,6 +1479,9 @@ class SettingConfigItemProxy {
   int controlPort = controlPortDefault;
   int clusterPort = clusterPortDefault;
   bool autoSetSystemProxy = getAutoSetSystemProxyDefault();
+  // Proxy switch intent, separate from TUN and from system proxy:
+  // on = proxy core service wanted. Core runs while proxy or TUN is on.
+  bool proxySwitchOn = false;
   bool bypassSystemProxy = true;
   List<String> systemProxyBypassDomain = proxyBypassDoaminsDefault.toList();
   bool disconnectWhenQuit = getDisconnectWhenQuitDefault();
@@ -1540,6 +1543,7 @@ class SettingConfigItemProxy {
     'control_port': controlPort,
     'cluster_port': clusterPort,
     'auto_set_system_proxy': autoSetSystemProxy,
+    'proxy_switch_on': proxySwitchOn,
     'bypass_system_proxy': bypassSystemProxy,
     'system_proxy_bypass_domain': systemProxyBypassDomain,
     'disconnect_when_quit': disconnectWhenQuit,
@@ -1593,6 +1597,7 @@ class SettingConfigItemProxy {
     }
     autoSetSystemProxy =
         map["auto_set_system_proxy"] ?? getAutoSetSystemProxyDefault();
+    proxySwitchOn = map["proxy_switch_on"] ?? false;
     bypassSystemProxy = map["bypass_system_proxy"] ?? true;
     systemProxyBypassDomain = ConvertUtils.getListStringFromDynamic(
       map["system_proxy_bypass_domain"],
