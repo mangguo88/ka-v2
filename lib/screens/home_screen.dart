@@ -2103,10 +2103,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         SettingManager.getConfig().proxyMode ==
         SettingConfig.proxyModeGlobal;
     if (Platform.isAndroid) {
+      // Android browser traffic only enters the core via TUN capture
+      // or the proxy-only VPN http_proxy capture. Shield start must
+      // network without TUN (aa 2026-12-14), so with TUN off the
+      // proxy capture is on; with TUN on it follows the system-proxy
+      // rule (global only). Windows registry system proxy is separate.
       SettingManager.getConfig().tun.appendHttpProxy =
-          isGlobal &&
-          SettingManager.getConfig().tun.enable &&
-          !Biz.isTestOnlyServiceStart;
+          !Biz.isTestOnlyServiceStart &&
+          (!SettingManager.getConfig().tun.enable || isGlobal);
     }
       if (SettingManager.getConfig().chainProxy.isNotEmpty) {
         final tcontext = Translations.of(context);
@@ -2332,7 +2336,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // 决定。只在服务已连接时改——服务没跑时开系统代理会指向没监听
     // 的本地端口、直接断网。
     final state = await VPNService.getState();
-    if (state == FlutterVpnServiceState.connected) {
+    if (state == FlutterVpnServiceState.connected && Platform.isWindows) {
       await VPNService.setSystemProxy(
         mode == Mode.global && SettingManager.getConfig().tun.enable,
       );
@@ -3315,106 +3319,28 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         ? "未选择节点"
         : "[${_currentServer.getShowType()}] ${_currentServer.tag} "
               "(${_currentServer.server}:${_currentServer.serverport})";
+    // Bottom bar: tight rows, no empty lines (aa 2026-12-14). Row 1
+    // local ports, row 2 node + latency on one line, row 3 big shield
+    // before the proxy traffic, side by side with it.
+    final shieldSize = Platform.isAndroid ? 36.0 : 26.0;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      // karing-v2：底部状态栏不要背景框（aa 2026-12-08 点名）。
-      // 去掉 webToolbar 底色和顶部边框线，状态栏与页面底色融为一体。
-      // 一行时左组靠左、右组靠右（Wrap spaceBetween，两端分布、
-      // 不居中）；窄屏折成两行时，每行只有一个组，spaceBetween 下
-      // 单组靠左，两行都靠左对齐。两行之间行距仍是 0，按钮仍是
-      // shrinkWrap 20px，两行文字之间约 2px。
-      // karing-v2：两栏中间隔开点、加一条分隔线（aa 2026-12-08）。
-      // Wrap 间距 8→16，两栏之间最少隔 16px；分隔线放在右组最前面、
-      // 跟着右组走（窄屏折行时线也在右组行首，不会单独飘到一行）。
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.start,
-        spacing: 16,
-        runSpacing: 0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // 左组：盾牌 + 本地端口。
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-          Tooltip(
-            message: stateTooltip,
-            child: Semantics(
-              label: stateTooltip,
-              button: true,
-              enabled: !working,
-              toggled: connected,
-              child: IconButton(
-                tooltip: stateTooltip,
-                focusNode: _focusNodeSwitch,
-                // karing-v2: bigger shield on mobile (aa 2026-12-13).
-                iconSize: Platform.isAndroid ? 28 : 20,
-                padding: EdgeInsets.zero,
-                constraints: BoxConstraints(
-                  minWidth: Platform.isAndroid ? 36 : 28,
-                  minHeight: Platform.isAndroid ? 28 : 20,
-                ),
-                // karing-v2：盾牌按钮也要 shrinkWrap（aa 2026-12-08：
-                // 底部栏两行间距收不下去）。只写 constraints 不够，
-                // IconButton 默认 tapTargetSize padded 会按 48px
-                // 垫高，行高就被撑回 28+；shrinkWrap 后才真正 20px，
-                // 两行文字之间只剩约 2px。
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: working
-                    ? null
-                    : () async {
-                        _working = true;
-                        await onTapToggle("switch");
-                        _working = false;
-                        setState(() {});
-                      },
-                icon: working
-                    ? RepaintBoundary(
-                        child: Rotation(
-                          child: Icon(
-                            CupertinoIcons.checkmark_shield,
-                            color: Colors.red,
-                          ),
-                        ),
-                      )
-                    : _ShieldIcon(
-                        connected: connected,
-                        size: Platform.isAndroid ? 28 : 20,
-                      ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
           Text(
             "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: ThemeDefine.scaledFontSize(13),
               fontWeight: ThemeDefine.kFontWeightSecondary,
               color: ThemeDefine.webDim(context),
             ),
           ),
-            ],
-          ),
-          // 右组：当前节点/延迟 + 流量 + 闪电（首页显示开关都关时整组不显示）。
-          // karing-v2：右组改 Wrap（aa 2026-12-09：版面缩小时流量
-          // 要作为第三行显示、不是隐藏起来——原来是 Row，右组一宽、
-          // 流量就被挤出可视区；改 Wrap 后流量那一段（分隔线+文字）
-          // 是一个整体子项，窄了就整段换到下一行，不会被截掉）。
           if (ui.showCurrentServer || ui.showLatency)
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.start,
-              children: [
-          // karing-v2：两栏之间的分隔线（aa 2026-12-08）：1px 竖线、
-          // 高 20px、边框色，放在右组最前面，线后留 12px 再接节点文字。
-          Container(
-            width: 1,
-            height: 20,
-            color: ThemeDefine.webBorder(context),
-          ),
-          const SizedBox(width: 12),
-          // karing-v2：首页显示开关——当前节点/延迟（都关时整段不显示）。
-          InkWell(
+            InkWell(
               onTap: () async {
                 await onTapServerSelect();
               },
@@ -3437,71 +3363,103 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       ),
                   ],
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: ThemeDefine.scaledFontSize(13),
                   fontWeight: ThemeDefine.kFontWeightBody,
                 ),
               ),
             ),
-          const SizedBox(width: 8),
-          // karing-v2：底部栏一行流量跑动（aa 2026-12-09：节点正常
-          // 才显示，proxy/direct 速度全在一行；节点不正常（延迟 -1/
-          // —）时不显示流量，延迟 -1 本来就显示在节点信息里）。流量
-          // 文字走 _statusTrafficNotifier，每秒更新只重建这一段。
-          ValueListenableBuilder<String>(
-            valueListenable: _statusTrafficNotifier,
-            builder: (context, traffic, _) {
-              final latencyOk = latencyText != "—" &&
-                  latencyText != "-1" &&
-                  latencyText.isNotEmpty;
-              if (!latencyOk || traffic.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // karing-v2：延迟与流量之间也加一条分隔线（aa 2026-12-09：
-                  // 跟两栏之间的那条一样，1px 竖线、高 20px、边框色，
-                  // 线后留 12px 再接流量文字）。分隔线放在流量这段里，
-                  // 跟着流量一起换行，不会单独飘到一行。
-                  Container(
-                    width: 1,
-                    height: 20,
-                    color: ThemeDefine.webBorder(context),
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    traffic,
-                    style: TextStyle(
-                      fontSize: ThemeDefine.scaledFontSize(13),
-                      fontWeight: ThemeDefine.kFontWeightSecondary,
-                      color: ThemeDefine.webDim(context),
+          Row(
+            children: [
+              Tooltip(
+                message: stateTooltip,
+                child: Semantics(
+                  label: stateTooltip,
+                  button: true,
+                  enabled: !working,
+                  toggled: connected,
+                  child: IconButton(
+                    tooltip: stateTooltip,
+                    focusNode: _focusNodeSwitch,
+                    iconSize: shieldSize,
+                    padding: EdgeInsets.zero,
+                    constraints: BoxConstraints(
+                      minWidth: shieldSize + 10,
+                      minHeight: shieldSize,
                     ),
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: working
+                        ? null
+                        : () async {
+                            _working = true;
+                            await onTapToggle("switch");
+                            _working = false;
+                            setState(() {});
+                          },
+                    icon: working
+                        ? RepaintBoundary(
+                            child: Rotation(
+                              child: Icon(
+                                CupertinoIcons.checkmark_shield,
+                                size: shieldSize,
+                                color: Colors.red,
+                              ),
+                            ),
+                          )
+                        : _ShieldIcon(
+                            connected: connected,
+                            size: shieldSize,
+                          ),
                   ),
-                  const SizedBox(width: 8),
-                ],
-              );
-            },
-          ),
-            Tooltip(
-              message: "测当前节点延迟",
-              child: IconButton(
-                icon: const Icon(Icons.bolt, size: 16),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 28,
-                  minHeight: 20,
                 ),
-                // karing-v2：闪电按钮也要 shrinkWrap，同盾牌按钮
-                // （默认 padded 会按 48px 垫高，行高撑回 28+）。
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () => _tableKey.currentState?.testCurrentServer(),
               ),
-            ),
-              ],
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: ValueListenableBuilder<String>(
+                  valueListenable: _statusTrafficNotifier,
+                  builder: (context, traffic, _) {
+                    final latencyOk =
+                        latencyText != "—" &&
+                        latencyText != "-1" &&
+                        latencyText.isNotEmpty;
+                    if (!latencyOk || traffic.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return Text(
+                      traffic,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: ThemeDefine.scaledFontSize(13),
+                        fontWeight: ThemeDefine.kFontWeightSecondary,
+                        color: ThemeDefine.webDim(context),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              Tooltip(
+                message: "测当前节点延迟",
+                child: IconButton(
+                  icon: const Icon(Icons.bolt, size: 16),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 20,
+                  ),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () =>
+                      _tableKey.currentState?.testCurrentServer(),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -3972,10 +3930,10 @@ class _BrandIconState extends State<_BrandIcon>
   }
 }
 
-/// Shield node switch icon (aa 2026-12-14, style A): green check
-/// shield with a pulsing green ring while the node is connected, so
-/// it is clear at a glance that the node is on and usable; red x
-/// shield when off.
+/// Shield node switch icon (aa 2026-12-14, style B): green check
+/// shield with a dashed green ring rotating around it while the node
+/// is connected, so it is clear at a glance that the node is on and
+/// usable; red x shield when off.
 class _ShieldIcon extends StatefulWidget {
   const _ShieldIcon({required this.connected, required this.size});
 
@@ -3989,7 +3947,7 @@ class _ShieldIcon extends StatefulWidget {
 class _ShieldIconState extends State<_ShieldIcon>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
-    duration: const Duration(milliseconds: 1600),
+    duration: const Duration(milliseconds: 3200),
     vsync: this,
   );
 
@@ -4026,43 +3984,50 @@ class _ShieldIconState extends State<_ShieldIcon>
         color: Colors.red,
       );
     }
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final t = _controller.value;
-        return SizedBox(
-          width: widget.size + 8,
-          height: widget.size,
-          child: Stack(
-            alignment: Alignment.center,
-            clipBehavior: Clip.none,
-            children: [
-              Opacity(
-                opacity: (1 - t) * 0.55,
-                child: Transform.scale(
-                  scale: 0.72 + t * 0.5,
-                  child: Container(
-                    width: widget.size,
-                    height: widget.size,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.green, width: 2),
-                    ),
-                  ),
-                ),
-              ),
-              child!,
-            ],
+    return SizedBox(
+      width: widget.size + 10,
+      height: widget.size,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          RotationTransition(
+            turns: _controller,
+            child: CustomPaint(
+              size: Size(widget.size + 8, widget.size + 8),
+              painter: _DashedRingPainter(),
+            ),
           ),
-        );
-      },
-      child: Icon(
-        CupertinoIcons.checkmark_shield,
-        size: widget.size,
-        color: Colors.green,
+          Icon(
+            CupertinoIcons.checkmark_shield,
+            size: widget.size,
+            color: Colors.green,
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Dashed circle ring rotating around the connected shield.
+class _DashedRingPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.green
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
+    final rect = Offset.zero & size;
+    const dashCount = 10;
+    const sweep = 3.141592653589793 * 2 / dashCount;
+    for (int i = 0; i < dashCount; i++) {
+      canvas.drawArc(rect.deflate(1), i * sweep, sweep * 0.55, false, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// karing-v2：模式地球图标（aa 2026-12-09：规则模式图标统一用预览图里

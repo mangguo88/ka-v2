@@ -307,8 +307,10 @@ class VPNService {
     // appendHttpProxy flag in the generated config, so sync it before
     // building the config.
     if (Platform.isAndroid) {
+      // TUN off: proxy-only capture so shield start networks without
+      // TUN; TUN on: capture flag only for global (system proxy rule).
       SettingManager.getConfig().tun.appendHttpProxy =
-          SettingManager.getConfig().tun.enable &&
+          !SettingManager.getConfig().tun.enable ||
           SettingManager.getConfig().proxyMode ==
               SettingConfig.proxyModeGlobal;
     }
