@@ -1991,15 +1991,13 @@ class SettingConfig {
   ];
   static const List<String> kUrlTestList = [
     "https://www.gstatic.com/generate_204",
+    // karing-v2：补 v2rayN 真连接测试地址（aa 2026-12-14）。
+    "https://www.google.com/generate_204",
     "http://www.msftconnecttest.com/connecttest.txt",
     "http://cp.cloudflare.com/generate_204",
     "https://checkip.amazonaws.com",
     "http://connectivity-check.ubuntu.com",
     "http://detectportal.firefox.com/success.txt",
-    "http://connect.rom.miui.com/generate_204",
-    "http://wifi.vivo.com.cn/generate_204",
-    "http://connectivitycheck.platform.hicloud.com/generate_204",
-    "http://captive.apple.com/hotspot-detect.html",
   ];
 
   static const List<String> kUserAgentList = [
@@ -2335,7 +2333,16 @@ class SettingConfig {
     }
 
     urlTest = map["url_test"] ?? "";
-    if (urlTest.isEmpty) {
+    // karing-v2：小米/vivo/华为/苹果测延迟地址已取消（aa 2026-12-14），
+    // 当前正选着其中一个的，更新后自动切回默认地址。
+    const removedUrlTests = {
+      "http://connect.rom.miui.com/generate_204",
+      "http://wifi.vivo.com.cn/generate_204",
+      "http://connectivitycheck.platform.hicloud.com/generate_204",
+      "http://captive.apple.com/hotspot-detect.html",
+      "https://www.apple.com/library/test/success.html",
+    };
+    if (urlTest.isEmpty || removedUrlTests.contains(urlTest)) {
       urlTest = kUrlTestList[0];
     }
     latencyCheckConcurrency =
