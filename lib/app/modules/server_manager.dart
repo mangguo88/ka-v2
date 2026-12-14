@@ -2066,6 +2066,50 @@ class ServerManager {
     _use.recent.clear();
   }
 
+  // Probe all latency-test addresses through the current node in
+  // parallel and keep the fastest (aa 2026-12-14 auto-pick switch).
+  // Once per node per app session only: re-probing before every
+  // latency test would wait on the slowest address each time and
+  // slow the test down, which aa asked to avoid (2026-12-14).
+  static String? _autoPickedTag;
+  static bool _autoPicking = false;
+  static Future<void> autoPickUrlTest() async {
+    final settings = SettingManager.getConfig();
+    if (!settings.urlTestAutoPick) return;
+    final current = getMostRecent();
+    if (current == null) return;
+    if (_autoPickedTag == current.tag || _autoPicking) return;
+    _autoPicking = true;
+    final urls = <String>{
+      ...settings.urlTestList,
+      ...SettingConfig.kUrlTestList,
+    }.toList();
+    final results = await Future.wait(urls.map(
+      (url) => ClashApi.getDelay(settings.proxy.controlPort, current.tag, 5,
+          url: url),
+    ));
+    String? bestUrl;
+    int? bestDelay;
+    for (var i = 0; i < urls.length; i++) {
+      final delay = int.tryParse(results[i].data ?? "");
+      if (delay != null &&
+          delay > 0 &&
+          (bestDelay == null || delay < bestDelay)) {
+        bestDelay = delay;
+        bestUrl = urls[i];
+      }
+    }
+    _autoPicking = false;
+    if (bestUrl != null) {
+      _autoPickedTag = current.tag;
+      if (bestUrl != settings.urlTest) {
+        settings.urlTest = bestUrl;
+        SettingManager.setDirty(true);
+        SettingManager.save();
+      }
+    }
+  }
+
   static ProxyConfig? getMostRecent() {
     if (_use.recent.isEmpty) {
       return null;

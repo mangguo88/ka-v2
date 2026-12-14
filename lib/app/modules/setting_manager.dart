@@ -1996,6 +1996,10 @@ class SettingConfig {
     "https://checkip.amazonaws.com",
     "http://connectivity-check.ubuntu.com",
     "http://detectportal.firefox.com/success.txt",
+    "http://connect.rom.miui.com/generate_204",
+    "http://wifi.vivo.com.cn/generate_204",
+    "http://connectivitycheck.platform.hicloud.com/generate_204",
+    "http://captive.apple.com/hotspot-detect.html",
   ];
 
   static const List<String> kUserAgentList = [
@@ -2095,6 +2099,7 @@ class SettingConfig {
   List<String> urlTestList = [];
   String urlTest = kUrlTestList[0];
   int urlTestTimeout = 15;
+  bool urlTestAutoPick = false;
   int latencyCheckConcurrency = maxLatencyCheckConcurrency();
   bool latencyCheckResoveIP = false;
 
@@ -2150,6 +2155,7 @@ class SettingConfig {
     'url_test_list': urlTestList,
     'url_test_timeout': urlTestTimeout,
     'url_test': urlTest,
+    'url_test_auto_pick': urlTestAutoPick,
     'latency_check_concurrency': latencyCheckConcurrency,
     'latency_check_resolve_ip': latencyCheckResoveIP,
     'auto_update_channel': autoUpdateChannel,
@@ -2320,6 +2326,7 @@ class SettingConfig {
       [],
     )!;
     urlTestTimeout = map["url_test_timeout"] ?? 15;
+    urlTestAutoPick = map["url_test_auto_pick"] ?? false;
     if (urlTestTimeout < 1) {
       urlTestTimeout = 1;
     }

@@ -4222,7 +4222,7 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
   Widget build(BuildContext context) {
     final labelWidget = InkWell(
       borderRadius: BorderRadius.circular(4),
-      child: Text(widget.label, style: const TextStyle(fontSize: 13)),
+      child: Text(widget.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFFB8C00))),
     );
     // karing-v2：开关改成手绘迷你开关（原来 Switch.adaptive +
     // Transform.scale(0.7) 是错的：M3 原生开关布局约 60×48、轨道

@@ -3232,6 +3232,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       await Future.delayed(const Duration(milliseconds: 200));
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (ok) {
+      await ServerManager.autoPickUrlTest();
+    }
     if (!ok) {
       return false;
     }
@@ -3508,6 +3511,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       Biz.isTestOnlyServiceStart = true;
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (ok) {
+      await ServerManager.autoPickUrlTest();
+    }
     if (!ok || !mounted) {
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
@@ -3559,6 +3565,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       Biz.isTestOnlyServiceStart = true;
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (ok) {
+      await ServerManager.autoPickUrlTest();
+    }
     if (!ok || !mounted) {
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
@@ -3618,6 +3627,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       Biz.isTestOnlyServiceStart = true;
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (ok) {
+      await ServerManager.autoPickUrlTest();
+    }
     if (!ok || !mounted) {
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
@@ -7345,7 +7357,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 选中行里也不变色）。
   Widget _protoTag(String type) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: ThemeDefine.webProtoBg(context),
         borderRadius: BorderRadius.circular(5),
@@ -7355,7 +7367,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: ThemeDefine.scaledFontSize(11),
+          fontSize: ThemeDefine.scaledFontSize(14),
           fontWeight: ThemeDefine.kFontWeightSecondary,
           color: ThemeDefine.webProtoText(context),
         ),
@@ -7909,9 +7921,9 @@ class ServerTableCardState extends State<ServerTableCard> {
             ],
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 2),
         SizedBox(
-          width: 72,
+          width: 112,
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
               trackHeight: 3,
@@ -7996,7 +8008,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             ],
           ),
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 2),
         _latencyTestButton(),
         _latencySortButton(),
       ],
