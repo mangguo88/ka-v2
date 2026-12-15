@@ -7742,6 +7742,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                     Expanded(
                       child: Scrollbar(
                         controller: widget.scrollController,
+                        // karing-v2：列表窄屏时纵向滚动区埋在横向滚动区
+                        // 里面，默认只认 depth 0 的通知会收不到纵向滚动，
+                        // 滑动条固定拖不动（aa 2026-12-15）；改认纵向轴。
+                        notificationPredicate: (notification) =>
+                            notification.metrics.axis == Axis.vertical,
                         thumbVisibility: true,
                         interactive: true,
                         thickness: 8,
@@ -7753,6 +7758,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                     Expanded(
                       child: Scrollbar(
                         controller: widget.scrollController,
+                        // karing-v2：列表窄屏时纵向滚动区埋在横向滚动区
+                        // 里面，默认只认 depth 0 的通知会收不到纵向滚动，
+                        // 滑动条固定拖不动（aa 2026-12-15）；改认纵向轴。
+                        notificationPredicate: (notification) =>
+                            notification.metrics.axis == Axis.vertical,
                         thumbVisibility: true,
                         interactive: true,
                         thickness: 8,
