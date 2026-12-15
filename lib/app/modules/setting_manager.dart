@@ -1302,9 +1302,16 @@ class SettingConfigItemDNS {
   List<String> _updateDns(List<String> dns, bool tunMode) {
     List<String> newDns = dns.toList();
     if (Platform.isAndroid) {
-      bool has = newDns.contains(SettingConfigItemDNS.kDNSLocal);
       newDns.remove(SettingConfigItemDNS.kDNSDHCP);
-      if (!has && newDns.isEmpty) {
+      // karing-v2：安卓跳过本地 DNS（aa 2026-12-15：分流后国内
+      // 网站软件打不开）。安卓核心没接 localDNSTransport，本地 DNS
+      // 解析不通，而它排在直连 DNS 第一位、规则只认第一条，国内
+      // 域名全解析失败；有其它 DNS 时去掉本地那条，直连走
+      // 223.5.5.5、解析走 DoH。
+      if (newDns.any((e) => e != SettingConfigItemDNS.kDNSLocal)) {
+        newDns.remove(SettingConfigItemDNS.kDNSLocal);
+      }
+      if (newDns.isEmpty) {
         newDns.add(SettingConfigItemDNS.kDNSLocal);
       }
     }
