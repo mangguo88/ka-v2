@@ -7282,18 +7282,35 @@ class ServerTableCardState extends State<ServerTableCard> {
           if (key != "index" && !isLast) ...[
             MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                onHorizontalDragUpdate: (details) {
-                  setState(() {
-                    _widths[key] = (_widths[key]! + details.delta.dx).clamp(
-                      44.0,
-                      420.0,
-                    );
-                  });
+              // karing-v2：拖列宽优先于表格横向滑动（aa 2026-12-15：
+              // 安卓手指放边线拖宽有时行有时不行）。窄屏表格在横向
+              // 滚动区里，普通横拖识别器和横向滑动抢手势、常被抢走；
+              // 这里把识别距离压到 2px，按住边线一动就先认领，横向
+              // 滑动抢不走。触摸区 18→24，手指更容易按中边线。
+              child: RawGestureDetector(
+                gestures: <Type, GestureRecognizerFactory>{
+                  HorizontalDragGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                          HorizontalDragGestureRecognizer>(
+                    () => HorizontalDragGestureRecognizer(),
+                    (HorizontalDragGestureRecognizer instance) {
+                      instance.gestureSettings =
+                          const DeviceGestureSettings(touchSlop: 2);
+                      instance.onUpdate = (details) {
+                        setState(() {
+                          _widths[key] =
+                              (_widths[key]! + details.delta.dx).clamp(
+                            44.0,
+                            420.0,
+                          );
+                        });
+                      };
+                      instance.onEnd = (_) => _saveWidths();
+                    },
+                  ),
                 },
-                onHorizontalDragEnd: (_) => _saveWidths(),
                 child: Container(
-                  width: 18,
+                  width: 24,
                   height: 28,
                   color: Colors.transparent,
                   // karing-v2：分隔线贴右边缘（与数据行单元格的右边框同 x），
