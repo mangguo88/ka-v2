@@ -3104,7 +3104,7 @@ class ServerTableCard extends StatefulWidget {
   }
 
   /// karing-v2：延迟文字与颜色（列表/九宫格/首页状态栏共用，网页版阈值与色值）。
-  /// <250ms 绿、250–600ms（含 600）黄、>600ms 与 -1 红；表格/卡片只显示
+  /// <300ms 绿、300–600ms（含 600）黄、>600ms 与 -1 红；表格/卡片只显示
   /// 数字不带单位（状态栏才加 ms）；选中行里延迟也不变色。
   static (String, Color) latencyStyleOf(String latency, BuildContext context) {
     final value = int.tryParse(latency);
@@ -3114,7 +3114,7 @@ class ServerTableCard extends StatefulWidget {
     if (value == null || value < 0) {
       return ("-1", ThemeDefine.webLatBad(context));
     }
-    if (value < 250) {
+    if (value < 300) {
       return (latency, ThemeDefine.webLatGood(context));
     }
     if (value <= 600) {
@@ -3846,6 +3846,20 @@ class ServerTableCardState extends State<ServerTableCard> {
       onPointerDown: (event) {
         if ((event.buttons & kPrimaryButton) == 0) {
           return;
+        }
+        // karing-v2：触屏手指滑动是上下滚动浏览节点，不进框选、不锁
+        // 滚动（aa 2026-12-15）；框选保留给鼠标/触控笔（电脑端）。
+        if (event.kind == PointerDeviceKind.touch) {
+          return;
+        }
+        // karing-v2：右侧滑动条区域不进框选，拖滑动条就是滚动。
+        final areaBox =
+            _marqueeAreaKey.currentContext?.findRenderObject() as RenderBox?;
+        if (areaBox != null && areaBox.hasSize) {
+          final local = areaBox.globalToLocal(event.position);
+          if (local.dx >= areaBox.size.width - 14) {
+            return;
+          }
         }
         final position = event.position;
         // karing-v2：自由框选恢复（aa 2026-12-08：之前框选只能从空白处
@@ -7725,11 +7739,27 @@ class ServerTableCardState extends State<ServerTableCard> {
                     // 栏上面板顶边距 8→4（上边 padding）、栏下与卡片
                     // 之间的空 8→4，两边都收紧。
                     const SizedBox(height: 4),
-                    Expanded(child: _marqueeArea(_buildGrid())),
+                    Expanded(
+                      child: Scrollbar(
+                        controller: widget.scrollController,
+                        thumbVisibility: true,
+                        interactive: true,
+                        thickness: 8,
+                        radius: const Radius.circular(4),
+                        child: _marqueeArea(_buildGrid()),
+                      ),
+                    ),
                   ] else
                     Expanded(
-                      child: _marqueeArea(
-                        _buildTable(narrowTable, tableWidth),
+                      child: Scrollbar(
+                        controller: widget.scrollController,
+                        thumbVisibility: true,
+                        interactive: true,
+                        thickness: 8,
+                        radius: const Radius.circular(4),
+                        child: _marqueeArea(
+                          _buildTable(narrowTable, tableWidth),
+                        ),
                       ),
                     ),
                 ],
