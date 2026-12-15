@@ -1667,7 +1667,12 @@ class SingboxConfigBuilder {
         allInboundTags.add(e["tag"] as String);
       }
     }
-    if (setting.sniff.enable &&
+    // karing-v2：规则/绕过大陆模式自动开嗅探（aa 2026-12-15：安卓
+    // 分流无效、国内网站软件全走节点）。TUN 抓到的是 IP 没有域名，
+    // 不嗅探 TLS/HTTP 里的域名，geosite 与域名规则永远匹配不上，
+    // 全落 final 走节点；电脑系统代理自带域名所以没暴露。全局/直连
+    // 不需要分流，仍按原设置。
+    if ((setting.sniff.enable || (!proxyAll && !directMode)) &&
         allInboundTags.isNotEmpty) {
       route.rules.add({
         "inbound": allInboundTags,
