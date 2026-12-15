@@ -7757,8 +7757,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                     // 之间的空 8→4，两边都收紧。
                     const SizedBox(height: 4),
                     Expanded(
-                      child: Scrollbar(
+                      child: RawScrollbar(
                         controller: widget.scrollController,
+                        thumbColor: ThemeDefine.accentColor(context)
+                            .withValues(alpha: 0.55),
                         // karing-v2：列表窄屏时纵向滚动区埋在横向滚动区
                         // 里面，默认只认 depth 0 的通知会收不到纵向滚动，
                         // 滑动条固定拖不动（aa 2026-12-15）；改认纵向轴。
@@ -7766,6 +7768,9 @@ class ServerTableCardState extends State<ServerTableCard> {
                             notification.metrics.axis == Axis.vertical,
                         thumbVisibility: true,
                         interactive: true,
+                        // karing-v2：右侧滑动条往右挪 5px 进面板边距里，
+                        // 不盖节点信息（aa 2026-12-15）。
+                        crossAxisMargin: -5,
                         thickness: 8,
                         radius: const Radius.circular(4),
                         child: _marqueeArea(_buildGrid()),
@@ -7773,8 +7778,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                     ),
                   ] else
                     Expanded(
-                      child: Scrollbar(
+                      child: RawScrollbar(
                         controller: widget.scrollController,
+                        thumbColor: ThemeDefine.accentColor(context)
+                            .withValues(alpha: 0.55),
                         // karing-v2：列表窄屏时纵向滚动区埋在横向滚动区
                         // 里面，默认只认 depth 0 的通知会收不到纵向滚动，
                         // 滑动条固定拖不动（aa 2026-12-15）；改认纵向轴。
@@ -7782,6 +7789,9 @@ class ServerTableCardState extends State<ServerTableCard> {
                             notification.metrics.axis == Axis.vertical,
                         thumbVisibility: true,
                         interactive: true,
+                        // karing-v2：右侧滑动条往右挪 5px 进面板边距里，
+                        // 不盖节点信息（aa 2026-12-15）。
+                        crossAxisMargin: -5,
                         thickness: 8,
                         radius: const Radius.circular(4),
                         child: _marqueeArea(
@@ -7894,7 +7904,8 @@ class ServerTableCardState extends State<ServerTableCard> {
       thickness: 10,
       radius: const Radius.circular(5),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        // karing-v2：底部横向滑动条再往下挪，留白 12→18，不盖节点信息（aa 2026-12-15）。
+        padding: const EdgeInsets.only(bottom: 18),
         child: SingleChildScrollView(
           controller: _tableHorizontalController,
           scrollDirection: Axis.horizontal,
