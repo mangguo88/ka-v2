@@ -7898,8 +7898,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     // 节点。改成在 SingleChildScrollView 外包一层 12px 底部留白，
     // 滚动条画在 Scrollbar 底边、也就是这 12px 留白里，节点行在
     // 留白上面，任何滚动位置都不被盖住。
-    return Scrollbar(
+    // karing-v2：底部滑动条改绿色，与右侧滑动条同色（aa 2026-12-15）。
+    return RawScrollbar(
       controller: _tableHorizontalController,
+      thumbColor:
+          ThemeDefine.accentColor(context).withValues(alpha: 0.55),
       thumbVisibility: true,
       thickness: 10,
       radius: const Radius.circular(5),
@@ -8083,6 +8086,10 @@ class ServerTableCardState extends State<ServerTableCard> {
         // karing-v2：时钟与排序图标在九宫格栏里各收窄到 26 宽
         // （aa 2026-12-14：各项间距调小，排序图标要显示出来）；
         // 列表表头那两颗不受影响。
+        // karing-v2：测延迟与排序图标整体往右挪 12px，与左边数值框
+        // 拉开距离（aa 2026-12-15：靠太近不美观）；滑块是 Flexible
+        // 会自动缩短，排序图标不会被挤出屏幕。
+        const SizedBox(width: 12),
         SizedBox(width: 26, height: 30, child: _latencyTestButton()),
         SizedBox(width: 26, height: 30, child: _latencySortButton()),
       ],
