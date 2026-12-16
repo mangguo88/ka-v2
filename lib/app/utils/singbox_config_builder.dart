@@ -1144,19 +1144,18 @@ class SingboxConfigBuilder {
         // only platform http_proxy so apps use the local proxy port.
         // karing-v2: TUN capture only in global mode (aa 2026-12-16);
         // split mode stays proxy-only even if an old saved TUN flag is on.
-        final androidProxyOnly = Platform.isAndroid &&
-            (!setting.tun.enable ||
-                setting.proxyMode != SettingConfig.proxyModeGlobal);
-        tun.auto_route =
-            androidProxyOnly ? false : (Platform.isWindows ? setting.tun.autoRoute : true);
+        // karing-v2: split mode captures via TUN internally and
+        // rules send domestic direct / foreign to node; the TUN
+        // switch UI stays global-only (aa approved 2026-12-16 after
+        // proxy-only capture missed domestic apps entirely).
+        tun.auto_route = Platform.isWindows ? setting.tun.autoRoute : true;
         tun.strict_route = setting.tun.strictRoute;
 
       tun.address = ["${SingboxInboundTunOptions.i4Address}/30"];
       // karing-v2: proxy-only split mode carries no IPv6 address;
       // apps trying AAAA first hang on the route-less VPN network
       // while browsers fall back (aa 2026-12-16 domestic apps dead).
-      if (!androidProxyOnly &&
-          setting.ipStrategy.index >= IPStrategy.preferIPv4.index) {
+      if (setting.ipStrategy.index >= IPStrategy.preferIPv4.index) {
         tun.address.add("${SingboxInboundTunOptions.i6Address}/126");
       }
 

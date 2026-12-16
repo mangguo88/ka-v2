@@ -397,9 +397,11 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
             builder.addAddress(address.address(), address.prefix())
         }
         val inet6Address = options.inet6Address
+        var hasInet6Address = false
         while (inet6Address.hasNext()) {
             val address = inet6Address.next()
             builder.addAddress(address.address(), address.prefix())
+            hasInet6Address = true
         }
 
         if (!options.autoRoute) {
@@ -440,7 +442,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
                     builder.addRoute(route.address(), route.prefix())
                     hasInet6Route = true
                 }
-                if (!hasInet6Route && options.inet6Address.hasNext()) {
+                if (!hasInet6Route && hasInet6Address) {
                     builder.addRoute("::", 0)
                 }
                 val inet4Exclude = options.inet4RouteExcludeAddress
