@@ -603,8 +603,19 @@ class VPNService {
   }
 
   static Future<bool> getTunMode() async {
-    // karing-v2: Android proxy-only mode (aa 2026-12-13): TUN off but
-    // system proxy on still needs a VPN interface carrying http_proxy.
+    // karing-v2: TUN only in global mode, all platforms incl. Windows
+    // (aa 2026-12-16). Split mode never captures via TUN; Android
+    // keeps proxy-only VPN carrying http_proxy for split rules.
+    final globalMode = SettingManager.getConfig().proxyMode ==
+        SettingConfig.proxyModeGlobal;
+    if (Platform.isAndroid &&
+        !globalMode &&
+        SettingManager.getConfig().tun.appendHttpProxy) {
+      return true;
+    }
+    if (!globalMode) {
+      return false;
+    }
     if (Platform.isAndroid &&
         !SettingManager.getConfig().tun.enable &&
         SettingManager.getConfig().tun.appendHttpProxy) {
@@ -621,6 +632,10 @@ class VPNService {
 
   // TUN switch shows real tun.enable only, not proxy-only VPN.
   static Future<bool> getTunSwitchValue() async {
+    if (SettingManager.getConfig().proxyMode !=
+        SettingConfig.proxyModeGlobal) {
+      return false;
+    }
     if (!SettingManager.getConfig().tun.enable) return false;
     if (Platform.isWindows) return isRunAsAdmin();
     return true;
