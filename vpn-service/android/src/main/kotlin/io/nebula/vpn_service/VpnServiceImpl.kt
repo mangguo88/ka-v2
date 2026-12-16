@@ -402,6 +402,19 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
             builder.addAddress(address.address(), address.prefix())
         }
 
+        if (!options.autoRoute) {
+            // karing-v2: proxy-only VPN still becomes the default
+            // network; without DNS servers apps that resolve via
+            // system DNS hang while browsers (proxy resolves) work
+            // (aa 2026-12-16: domestic web ok, Toutiao/Doubao dead).
+            try {
+                builder.addDnsServer("223.5.5.5")
+                builder.addDnsServer("119.29.29.29")
+                builder.addDnsServer("223.6.6.6")
+                builder.addDnsServer("119.28.28.28")
+            } catch (_: Exception) {
+            }
+        }
         if (options.autoRoute) {
             if (options.dnsMode.value != Libbox.DNSModeDisabled) {
                 val dnsServerAddress = options.dnsServerAddress
