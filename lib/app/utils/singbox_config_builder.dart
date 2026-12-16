@@ -1174,9 +1174,14 @@ class SingboxConfigBuilder {
       }
 
       if (PlatformUtils.isMobile()) {
-        if (setting.tun.appendHttpProxy || setting.tun.allowBypass) {
+        // karing-v2: Android never appends http_proxy (upstream
+        // default off). Apps honoring it entered via mixed inbound
+        // and direct outbound carried 0 bytes, while TUN-captured
+        // apps (WeChat) worked (aa 2026-12-17 screenshots).
+        final appendHttp = setting.tun.appendHttpProxy && !Platform.isAndroid;
+        if (appendHttp || setting.tun.allowBypass) {
           tun.platform = SingboxInboundTunPlatformOptions();
-          if (setting.tun.appendHttpProxy) {
+          if (appendHttp) {
             tun.platform!.http_proxy =
                 SingboxInboundTunPlatformHttpProxyOptions(
                     enabled: true, server_port: setting.proxy.mixedRulePort);
