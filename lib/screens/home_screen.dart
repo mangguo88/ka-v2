@@ -3543,6 +3543,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         return;
       }
       SettingManager.getConfig().setProxyMode(proxyModeName(mode));
+      // karing-v2: leaving global mode turns TUN off (aa 2026-12-16).
+      if (mode != Mode.global) {
+        SettingManager.getConfig().tun.enable = false;
+      }
       SettingManager.save();
       await onOutboundModeChanged(mode);
     }
@@ -3580,7 +3584,31 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   /// karing-v2：顶栏 TUN 开关，复用 TunCard 的完整逻辑。
+  /// TUN 只在全局模式生效（aa 2026-12-16 定）：非全局不支持开启
+  /// TUN，分流规则按所选规则走、国内直连；开 TUN + 全局才全走节点。
   Future<void> _onTunToggle(bool value) async {
+    if (value &&
+        SettingManager.getConfig().proxyMode !=
+            SettingConfig.proxyModeGlobal) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text("TUN 模式"),
+          content: const Text(
+            "非全局模式不支持开启 TUN。分流规则按所选规则走，"
+            "国内网站和软件直连；要全部走节点，先选全局模式再开 TUN。",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("知道了"),
+            ),
+          ],
+        ),
+      );
+      setState(() {});
+      return;
+    }
     await TunCard.setEnabled(context, value, onValueChanged: onTunChanged);
   }
 

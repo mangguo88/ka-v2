@@ -561,6 +561,14 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun updateDefaultInterface(connectivity: ConnectivityManager, network: Network) {
         val listener = interfaceListener ?: return
+        // karing-v2: never report our own VPN network as the default
+        // interface. activeNetwork is the VPN once it is up; binding
+        // direct outbound to tun blackholes domestic direct traffic
+        // (aa 2026-12-16: domestic apps hang in split mode).
+        val caps = connectivity.getNetworkCapabilities(network)
+        if (caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) {
+            return
+        }
         val linkProperties = connectivity.getLinkProperties(network) ?: return
         val name = linkProperties.interfaceName ?: return
         val index = try {

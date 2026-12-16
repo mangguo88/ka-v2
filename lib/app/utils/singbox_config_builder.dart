@@ -1142,7 +1142,11 @@ class SingboxConfigBuilder {
       }
         // karing-v2: Android proxy-only (TUN off, proxy on): no routes,
         // only platform http_proxy so apps use the local proxy port.
-        final androidProxyOnly = Platform.isAndroid && !setting.tun.enable;
+        // karing-v2: TUN capture only in global mode (aa 2026-12-16);
+        // split mode stays proxy-only even if an old saved TUN flag is on.
+        final androidProxyOnly = Platform.isAndroid &&
+            (!setting.tun.enable ||
+                setting.proxyMode != SettingConfig.proxyModeGlobal);
         tun.auto_route =
             androidProxyOnly ? false : (Platform.isWindows ? setting.tun.autoRoute : true);
         tun.strict_route = setting.tun.strictRoute;
