@@ -386,10 +386,8 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
-        try {
-            builder.allowBypass()
-        } catch (_: Exception) {
-        }
+        // karing-v2: no allowBypass (v2rayNG never calls it, karing
+        // defaults off); apps must not escape the VPN (2026-12-16).
 
         val inet4Address = options.inet4Address
         while (inet4Address.hasNext()) {

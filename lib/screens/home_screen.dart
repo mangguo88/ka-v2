@@ -2304,7 +2304,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
     if (!Biz.isTestOnlyServiceStart && Platform.isWindows) {
       await VPNService.setSystemProxy(
-        isGlobal && SettingManager.getConfig().tun.enable,
+        SettingManager.getConfig().proxyMode !=
+            SettingConfig.proxyModeDirect,
       );
     }
     AccessibilityUtils.announce(context, tcontext.meta.connected);
@@ -2352,9 +2353,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // 的本地端口、直接断网。
     final state = await VPNService.getState();
     if (state == FlutterVpnServiceState.connected && Platform.isWindows) {
-      await VPNService.setSystemProxy(
-        mode == Mode.global && SettingManager.getConfig().tun.enable,
-      );
+      await VPNService.setSystemProxy(mode != Mode.direct);
     }
   }
 

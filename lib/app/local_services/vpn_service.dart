@@ -394,10 +394,12 @@ class VPNService {
     // aa 2026-12-14: system proxy = TUN on AND global routing rule;
     // anything else closes ours. Proxy switch does not control it.
     if (Platform.isWindows) {
+      // karing-v2: like v2rayN auto-config, system proxy captures
+      // traffic whenever running (split rules then decide direct
+      // vs node); only direct mode leaves it off (aa 2026-12-16).
       await setSystemProxy(
-        SettingManager.getConfig().tun.enable &&
-            SettingManager.getConfig().proxyMode ==
-                SettingConfig.proxyModeGlobal,
+        SettingManager.getConfig().proxyMode !=
+            SettingConfig.proxyModeDirect,
       );
     }
 

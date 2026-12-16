@@ -26,6 +26,11 @@ abstract final class AppUtils {
   }
 
   static String getId() {
+    // karing-v2: Android applicationId is com.mangguo.kav2;
+    // per-app lists must match the real package (2026-12-16).
+    if (Platform.isAndroid) {
+      return "com.mangguo.kav2";
+    }
     return "com.nebula.karing";
   }
 
