@@ -1152,7 +1152,11 @@ class SingboxConfigBuilder {
         tun.strict_route = setting.tun.strictRoute;
 
       tun.address = ["${SingboxInboundTunOptions.i4Address}/30"];
-      if (setting.ipStrategy.index >= IPStrategy.preferIPv4.index) {
+      // karing-v2: proxy-only split mode carries no IPv6 address;
+      // apps trying AAAA first hang on the route-less VPN network
+      // while browsers fall back (aa 2026-12-16 domestic apps dead).
+      if (!androidProxyOnly &&
+          setting.ipStrategy.index >= IPStrategy.preferIPv4.index) {
         tun.address.add("${SingboxInboundTunOptions.i6Address}/126");
       }
 

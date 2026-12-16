@@ -1997,9 +1997,9 @@ class SettingConfig {
     proxyModeDirect,
   ];
   static const List<String> kUrlTestList = [
-    "https://www.gstatic.com/generate_204",
-    // karing-v2：补 v2rayN 真连接测试地址（aa 2026-12-14）。
+    // karing-v2：默认测延迟地址改谷歌（aa 2026-12-16）。
     "https://www.google.com/generate_204",
+    "https://www.gstatic.com/generate_204",
     "http://www.msftconnecttest.com/connecttest.txt",
     "http://cp.cloudflare.com/generate_204",
     "https://checkip.amazonaws.com",

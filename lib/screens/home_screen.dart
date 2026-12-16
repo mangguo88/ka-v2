@@ -3472,14 +3472,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     if (!latencyOk || traffic.isEmpty) {
                       return const SizedBox.shrink();
                     }
-                    return Text(
-                      traffic,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: ThemeDefine.scaledFontSize(13),
-                        fontWeight: ThemeDefine.kFontWeightSecondary,
-                        color: ThemeDefine.webDim(context),
+                    // karing-v2: tap proxy traffic opens current
+                    // connections (aa 2026-12-16 needs the entry).
+                    return InkWell(
+                      onTap: onConnectionsInfoPressed,
+                      child: Text(
+                        traffic,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: ThemeDefine.scaledFontSize(13),
+                          fontWeight: ThemeDefine.kFontWeightSecondary,
+                          color: ThemeDefine.webDim(context),
+                        ),
                       ),
                     );
                   },
