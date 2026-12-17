@@ -25,6 +25,7 @@ import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/ruleset_codes_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/windows_system_proxy.dart';
+import 'package:kav2/app/utils/xray_core_manager.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:tuple/tuple.dart';
@@ -512,6 +513,9 @@ class VPNService {
       await setSystemProxy(false);
     }
     await FlutterVpnService.stop();
+    if (Platform.isWindows) {
+      await XrayCoreManager.stop();
+    }
 
     if (Platform.isWindows) {
       await uninstall();
@@ -1170,6 +1174,33 @@ class VPNService {
         (diversionGroupsResult.data ?? [])
             .map((e) => Tuple2(e.item1, e.item2))
             .toList();
+
+    // karing-v2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
+    // 当前节点选 Xray 时先拉起 xray.exe，sing-box 里该节点出站换成
+    // socks 指向 xray 本地入站；分流/TUN/入站端口仍归 sing-box，
+    // 全局+TUN 也走这条串联。没选 Xray 就停掉旧 xray 进程。
+    if (XrayCoreManager.useXray(currentServer)) {
+      final xrayErr = await XrayCoreManager.startForServer(currentServer);
+      if (xrayErr != null) {
+        return ReturnResultError(xrayErr, report: false);
+      }
+      final socksOutbound = {
+        "type": "socks",
+        "tag": currentServer.tag,
+        "server": "127.0.0.1",
+        "server_port": XrayCoreManager.internalPort,
+        "version": "5",
+      };
+      for (var i = 0; i < allOutbounds.item2.length; i++) {
+        final outbound = allOutbounds.item2[i];
+        if (outbound is Map && outbound["tag"] == currentServer.tag) {
+          allOutbounds.item2[i] = socksOutbound;
+        }
+      }
+      selectOutbound = socksOutbound;
+    } else if (Platform.isWindows) {
+      await XrayCoreManager.stop();
+    }
 
     // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：前置/落地代理
     // （链式代理）。当前节点所在分组设了前置代理别名 / 落地代理别名时，

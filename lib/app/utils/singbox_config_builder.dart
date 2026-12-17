@@ -2747,6 +2747,8 @@ class SingboxConfigBuilder {
     // 这里当安全网（旧节点还带着 mux 时也不让它漏进去）。
     values.remove("finalmask");
     values.remove("mux");
+    // karing-v2: core_type 是节点内核选择（sing_box/xray），只存节点数据，sing-box 不认。
+    values.remove("core_type");
     // karing-v2: tls_fragment / tls.tls_tricks are hiddify/karing core
     // extensions; official sing-box (Android) rejects them.
     if (!Platform.isWindows) {

@@ -22,6 +22,8 @@ import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/region_flag_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/v2ray_txt_utils.dart';
+import 'package:kav2/app/utils/xray_config_builder.dart';
+import 'package:kav2/app/utils/xray_core_manager.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/add_profile_by_link_or_content_screen.dart';
 import 'package:kav2/screens/add_profile_by_scan_qrcode_screen.dart';
@@ -3502,6 +3504,24 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Future<void> _testOne(ProxyConfig server) async {
+    // karing-v2: Xray 节点单测走临时 xray 实例本地入口计时，
+    // 不启动主服务、不碰系统代理（aa 2026-12-17 第一期）。
+    if (XrayCoreManager.useXray(server)) {
+      _clearLatency([server]);
+      setState(() {
+        _testingTag = server.tag;
+      });
+      final ms = await XrayCoreManager.testLatency(
+        server,
+        SettingManager.getConfig().urlTest,
+      );
+      if (!mounted) return;
+      server.latency = ms.toString();
+      ServerManager.setDirty(true);
+      _testingTag = "";
+      setState(() {});
+      return;
+    }
     // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
@@ -5507,6 +5527,12 @@ class ServerTableCardState extends State<ServerTableCard> {
       tlsMode = "tls";
     }
     bool tlsInsecure = tls["insecure"] == true;
+    // karing-v2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
+    // Core 类型下拉对照 v2rayN；Xray 不支持的协议锁定 sing_box。
+    final xraySupported = XrayConfigBuilder.supportsType(type);
+    String coreType = xraySupported
+        ? XrayConfigBuilder.coreTypeOf(raw)
+        : XrayConfigBuilder.kCoreSingBox;
     String? error;
 
     // karing-v2：编辑窗按 v2rayN 的样子居中显示（aa 2026-12-08：原
@@ -5750,6 +5776,21 @@ class ServerTableCardState extends State<ServerTableCard> {
                     field("别名(remarks)", remarkCtl),
                     field("地址(address)", addressCtl),
                     numberField("端口(port)", portCtl),
+                    dropdown(
+                      "Core类型",
+                      coreType,
+                      xraySupported
+                          ? const [
+                              XrayConfigBuilder.kCoreSingBox,
+                              XrayConfigBuilder.kCoreXray,
+                            ]
+                          : const [XrayConfigBuilder.kCoreSingBox],
+                      (v) => setDialogState(() => coreType = v),
+                      labels: const {
+                        XrayConfigBuilder.kCoreSingBox: "sing_box",
+                        XrayConfigBuilder.kCoreXray: "Xray",
+                      },
+                    ),
                     // karing-v2：VMess 的用户 ID 带“生成”按钮、字段顺序
                     // 按 v2rayN 来（aa 2026-12-08：一比一复制 v2 的
                     // VMess 面板），所以 VMess 不走这里的通用用户 ID 框，
@@ -6493,6 +6534,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     raw["tag"] = remark;
     raw["server"] = address;
     raw["server_port"] = port;
+    if (coreType == XrayConfigBuilder.kCoreXray && xraySupported) {
+      raw["core_type"] = XrayConfigBuilder.kCoreXray;
+    } else {
+      raw.remove("core_type");
+    }
     if (showUserPass) {
       raw["username"] = username;
       raw["password"] = password;
