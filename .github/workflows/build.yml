@@ -38,6 +38,16 @@ jobs:
           Expand-Archive -Path $zip -DestinationPath "$env:TEMP\karing-official" -Force
           Copy-Item "$env:TEMP\karing-official\karingService.exe" -Destination "build/windows/x64/runner/Release/kav2Service.exe" -Force
           Get-Item "build/windows/x64/runner/Release/kav2Service.exe" | Select-Object Name, Length
+      - name: Add xray.exe from official Xray-core release
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\xray-win.zip"
+          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/download/v26.11.9/Xray-windows-64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:TEMP\xray-core" -Force
+          Copy-Item "$env:TEMP\xray-core\xray.exe" -Destination "build/windows/x64/runner/Release/xray.exe" -Force
+          Copy-Item "$env:TEMP\xray-core\geoip.dat" -Destination "build/windows/x64/runner/Release/geoip.dat" -Force
+          Copy-Item "$env:TEMP\xray-core\geosite.dat" -Destination "build/windows/x64/runner/Release/geosite.dat" -Force
+          Get-Item "build/windows/x64/runner/Release/xray.exe" | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: kav2-windows
