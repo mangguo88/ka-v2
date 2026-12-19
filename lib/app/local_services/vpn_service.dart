@@ -66,6 +66,11 @@ class VPNService {
   // down before restarting; at most one restart per 30s, max 3.
   static void _scheduleWatchdogRestart(Map<String, String> params) {
     final reason = params['reason'] ?? '';
+    if (reason == 'user_stop') {
+      // Android notification/revoke manual stop: user intent off.
+      _wantRunning = false;
+      return;
+    }
     if (reason != 'process_exit' && reason != 'native') {
       return;
     }
@@ -83,7 +88,13 @@ class VPNService {
     final last = _lastWatchdogRestartAt;
     if (last != null &&
         DateTime.now().difference(last) < const Duration(seconds: 30)) {
-      Log.w("VPNService watchdog: restart suppressed (30s debounce)");
+      // karing-v2: do not drop the retry on debounce (that capped
+      // keepalive at 1 try); re-check after the remaining window.
+      final remain =
+          const Duration(seconds: 30) - DateTime.now().difference(last);
+      Log.w("VPNService watchdog: restart deferred "
+          "${remain.inSeconds}s (30s debounce)");
+      _watchdogTimer = Timer(remain, () => _scheduleWatchdogRestart(params));
       return;
     }
     Log.w("VPNService watchdog: core down reason=$reason "
@@ -107,7 +118,8 @@ class VPNService {
         // The disconnected handler cleaned the system proxy; put it
         // back the same way restart() does, else the browser stops
         // being captured after a watchdog restart.
-        if (Platform.isWindows) {
+        if (Platform.isWindows &&
+            SettingManager.getConfig().proxy.autoSetSystemProxy) {
           await setSystemProxy(
             SettingManager.getConfig().proxyMode !=
                 SettingConfig.proxyModeDirect,

@@ -168,7 +168,11 @@ class FlutterVpnService {
       } else if (state == FlutterVpnServiceState.disconnected) {
         _serviceStartTime = null;
       }
-      _fireState(state, const {'reason': 'native'});
+      final userStop = event?.toString() == 'disconnected:user_stop';
+      _fireState(
+        state,
+        userStop ? const {'reason': 'user_stop'} : const {'reason': 'native'},
+      );
     }, onError: (_) {});
   }
 

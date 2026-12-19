@@ -73,6 +73,10 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         var stateValue: VpnState = VpnState.DISCONNECTED
             private set
 
+        // karing-v2: notification ACTION_STOP / onRevoke is a manual
+        // stop; mark it so Dart keepalive does not resurrect the VPN.
+        @Volatile var userStopRequested: Boolean = false
+
         @Volatile
         var lastError: String? = null
             private set
@@ -126,9 +130,11 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                userStopRequested = true
                 Thread { stopCore() }.start()
             }
             else -> {
+                userStopRequested = false
                 startForegroundWithNotification()
                 Thread { startCore() }.start()
             }
@@ -137,6 +143,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     override fun onRevoke() {
+        userStopRequested = true
         Thread { stopCore() }.start()
         super.onRevoke()
     }

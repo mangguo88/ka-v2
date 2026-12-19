@@ -48,7 +48,15 @@ class VpnServicePlugin :
         eventChannel?.setStreamHandler(this)
         VpnServiceImpl.stateListener = { state, error ->
             mainHandler.post {
-                eventSink?.success(stateName(state))
+                val name = if (state == VpnState.DISCONNECTED &&
+                    VpnServiceImpl.userStopRequested
+                ) {
+                    VpnServiceImpl.userStopRequested = false
+                    "disconnected:user_stop"
+                } else {
+                    stateName(state)
+                }
+                eventSink?.success(name)
                 val pending = pendingStartResult
                 if (pending != null) {
                     when (state) {

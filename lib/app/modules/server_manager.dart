@@ -1498,7 +1498,7 @@ class ServerManager {
 
     // karing-v2：记下这次手动测试完成的时间（成功失败都记），供
     // updateLatencyByHistory 跳过 60 秒内刚测过的节点。
-    _manualLatencyAt[tag] = DateTime.now();
+    _manualLatencyAt["$groupid|$tag"] = DateTime.now();
 
     if (result.error != null) {
       updateByDelayResult({"err": result.error!.message}, config);
@@ -2905,7 +2905,7 @@ class ServerManager {
             if (value != null) {
               // karing-v2：60 秒内刚手动测过的节点不参与历史回填，
               // 否则 urltest 的旧历史会把刚测出的新延迟盖回去。
-              final markedAt = _manualLatencyAt[config.tag];
+              final markedAt = _manualLatencyAt["${item.groupid}|${config.tag}"];
               if (markedAt != null &&
                   DateTime.now().difference(markedAt).inSeconds < 60) {
                 continue;

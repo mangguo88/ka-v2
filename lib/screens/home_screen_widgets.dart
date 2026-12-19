@@ -1892,7 +1892,7 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
         return;
       }
 
-      if (_testingTag == tag) {
+      if (_testingTag == "$groupid|$tag") {
         ServerConfigGroupItem? item = ServerManager.getByGroupId(groupid);
         bool isTesting = false;
         bool isWaitTesting = false;
@@ -1972,7 +1972,7 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
       tag = "";
       groupid = "";
     }
-    if (_testingTag.isNotEmpty && _testingTag != tag) {
+    if (_testingTag.isNotEmpty && _testingTag != "$groupid|$tag") {
       _testingTag = "";
     }
 
@@ -2055,7 +2055,7 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
                                         if (!ok) {
                                           return;
                                         }
-                                        _testingTag = tag;
+                                        _testingTag = "$groupid|$tag";
                                         setState(() {});
                                         ServerManager.testOutboundLatencyForServer(
                                           tag,
@@ -3429,7 +3429,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         if (finish && groupid.isEmpty && tag.isEmpty) {
           _testingTags.clear();
         }
-        if (finish && _testingTag == tag) {
+        if (finish && _testingTag == "$groupid|$tag") {
           _testingTag = "";
         }
       });
@@ -3617,7 +3617,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (XrayCoreManager.useXray(server)) {
       _clearLatency([server]);
       setState(() {
-        _testingTag = server.tag;
+        _testingTag = "${server.groupid}|${server.tag}";
       });
       final ms = await XrayCoreManager.testLatency(
         server,
@@ -3658,7 +3658,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       return;
     }
     setState(() {
-      _testingTag = server.tag;
+      _testingTag = "${server.groupid}|${server.tag}";
     });
     final err = await ServerManager.testOutboundLatencyForServer(
       server.tag,
@@ -7569,7 +7569,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       context,
     );
     final isTesting =
-        _testingTag == server.tag || _testingTags.contains("${server.groupid}|${server.tag}");
+        _testingTag == "${server.groupid}|${server.tag}" || _testingTags.contains("${server.groupid}|${server.tag}");
     // karing-v2：延迟数字放在 32px 定宽格里左对齐（aa 2026-12-08：
     // 数字左边缘与表头测延迟图标图形同一起点；⚡ 移到格子后面、与
     // 标题排序图标同 x，刚好留出 4 位数的位置；之前 ⚡ 紧贴数字、
@@ -8305,7 +8305,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final (latencyText, latencyColor) =
         ServerTableCard.latencyStyleOf(server.latency, context);
     final isTesting =
-        _testingTag == server.tag || _testingTags.contains("${server.groupid}|${server.tag}");
+        _testingTag == "${server.groupid}|${server.tag}" || _testingTags.contains("${server.groupid}|${server.tag}");
     final Color textColor = selected
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);
