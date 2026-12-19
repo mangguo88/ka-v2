@@ -85,6 +85,67 @@ class XrayConfigBuilder {
     };
   }
 
+  /// 负载均衡配置（对照 v2rayN/Xray balancer）：多节点出站 lb-<序号>，
+  /// routing.balancers leastLoad 按 observatory 探测的延迟/负载分发，
+  /// 入站规则用 balancerTag 而不是 outboundTag。
+  static Map<String, dynamic> buildLoadBalance({
+    required List<Map<String, dynamic>> nodes,
+    required int internalPort,
+  }) {
+    final outbounds = <Map<String, dynamic>>[];
+    for (var i = 0; i < nodes.length; i++) {
+      final node = nodes[i];
+      final outbound = buildOutbound(
+        type: _s(node, "_type"),
+        raw: node,
+      );
+      outbound["tag"] = "lb-$i";
+      outbounds.add(outbound);
+    }
+    outbounds.add({"tag": "direct", "protocol": "freedom"});
+    outbounds.add({"tag": "block", "protocol": "blackhole"});
+    return {
+      "log": {"loglevel": "warning"},
+      "inbounds": [
+        {
+          "tag": "kav2-xray-in",
+          "listen": "127.0.0.1",
+          "port": internalPort,
+          "protocol": "socks",
+          "settings": {"auth": "noauth", "udp": true},
+          "sniffing": {
+            "enabled": true,
+            "destOverride": ["http", "tls", "quic"],
+          },
+        },
+      ],
+      "outbounds": outbounds,
+      "observatory": {
+        "subjectSelector": ["lb-"],
+        "probeUrl": "https://www.google.com/generate_204",
+        "probeInterval": "10s",
+        "enableConcurrency": true,
+      },
+      "routing": {
+        "domainStrategy": "AsIs",
+        "balancers": [
+          {
+            "tag": "kav2-lb",
+            "selector": ["lb-"],
+            "strategy": {"type": "leastLoad"},
+          },
+        ],
+        "rules": [
+          {
+            "type": "field",
+            "inboundTag": ["kav2-xray-in"],
+            "balancerTag": "kav2-lb",
+          },
+        ],
+      },
+    };
+  }
+
   static Map<String, dynamic> buildOutbound({
     required String type,
     required Map<String, dynamic> raw,

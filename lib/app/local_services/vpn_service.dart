@@ -1179,7 +1179,51 @@ class VPNService {
     // 当前节点选 Xray 时先拉起 xray.exe，sing-box 里该节点出站换成
     // socks 指向 xray 本地入站；分流/TUN/入站端口仍归 sing-box，
     // 全局+TUN 也走这条串联。没选 Xray 就停掉旧 xray 进程。
-    if (XrayCoreManager.useXray(currentServer)) {
+    // karing-v2：负载均衡（aa 2026-12-19 单独设置项）。当前出站是
+    // 负载均衡组时拉起 xray balancer，sing-box 里 policy-<别名> 出站
+    // 换成 socks 指向 xray 本地入站（同单节点 Xray 串联）。
+    PolicyGroup? lbGroup;
+    if (currentServer.groupid == ServerManager.getPolicyGroupId()) {
+      final g = PolicyGroups.loadSync().getByRemark(currentServer.tag);
+      if (g != null && PolicyGroups.isLoadBalance(g)) {
+        lbGroup = g;
+      }
+    }
+    if (lbGroup != null) {
+      final tags =
+          PolicyGroups.effectiveTags(lbGroup, allOutboundsTags);
+      final servers = <ProxyConfig>[];
+      for (final tag in tags) {
+        final pc = ServerManager.getConfig().getByTag(tag);
+        if (pc != null) servers.add(pc);
+      }
+      final xrayErr = await XrayCoreManager.startForLoadBalance(
+          lbGroup.remark, servers);
+      if (xrayErr != null) {
+        return ReturnResultError(xrayErr, report: false);
+      }
+      final lbTag = PolicyGroups.tagFor(lbGroup.remark);
+      final socksOutbound = {
+        "type": "socks",
+        "tag": lbTag,
+        "server": "127.0.0.1",
+        "server_port": XrayCoreManager.internalPort,
+        "version": "5",
+      };
+      var replaced = false;
+      for (var i = 0; i < allOutbounds.item2.length; i++) {
+        final outbound = allOutbounds.item2[i];
+        if (outbound is Map && outbound["tag"] == lbTag) {
+          allOutbounds.item2[i] = socksOutbound;
+          replaced = true;
+        }
+      }
+      if (!replaced) {
+        allOutbounds.item2.add(socksOutbound);
+        allOutboundsTags.add(lbTag);
+      }
+      selectOutbound = socksOutbound;
+    } else if (XrayCoreManager.useXray(currentServer)) {
       final xrayErr = await XrayCoreManager.startForServer(currentServer);
       if (xrayErr != null) {
         return ReturnResultError(xrayErr, report: false);

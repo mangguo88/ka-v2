@@ -75,9 +75,12 @@ class PolicyGroup {
 class PolicyGroups {
   static const String kFileName = "kav2_policy_groups.json";
   static const String kCoreSingBox = "sing_box";
+  // karing-v2：负载均衡走 Xray balancer（aa 2026-12-19 单独设置项）。
+  static const String kCoreXray = "xray";
   static const String kStrategyLowestLatency = "lowestLatency";
   static const String kStrategyFailover = "failover";
   static const String kStrategyMostStable = "mostStable";
+  static const String kStrategyLoadBalance = "loadBalance";
 
   // 策略组出站 tag 前缀（避免跟自定义自动选择 urltest_out- 撞名）。
   static const String kTagPrefix = "policy-";
@@ -103,11 +106,16 @@ class PolicyGroups {
         return "故障转移";
       case kStrategyMostStable:
         return "最稳定";
+      case kStrategyLoadBalance:
+        return "负载均衡";
       case kStrategyLowestLatency:
       default:
         return "最低延迟";
     }
   }
+
+  static bool isLoadBalance(PolicyGroup group) =>
+      group.strategyType == kStrategyLoadBalance;
 
   List<PolicyGroup> groups = [];
 

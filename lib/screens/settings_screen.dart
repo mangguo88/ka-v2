@@ -1059,6 +1059,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               // meta.diversion（那还是“分流”，首页卡片与备份恢复开关
               // 还用它），只改这个入口与它打开的页面标题。
               name: "分流规则配置",
+              tips: "ka规则/v2规则二选一：国内直连、国外走节点。点进去选规则方案、改规则。",
+              tipsAtEnd: true,
               onPush: () async {
                 await onTapDiversion();
               },
@@ -1068,6 +1070,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             pushOptions: GroupItemPushOptions(
               // karing-v2：第 56 点：链式代理单独成项，不放分流页里。
               name: "链式代理配置",
+              tips: "前置代理 → 当前节点 → 落地代理的链式走法。点进去设置链。",
+              tipsAtEnd: true,
               onPush: () async {
                 await onTapChainProxySettings();
               },
@@ -1079,6 +1083,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               // 代理配置页里移出来，放在链式代理配置下面单独成项。
               name: "策略组配置",
               tips: "一组节点 + 一个挑选策略（最低延迟/故障转移/最稳定），流量走到这个组时按策略自动挑节点用。点进去新建或编辑策略组，建好后在节点选择页里能当当前出站。",
+              tipsAtEnd: true,
               onPush: () async {
                 await onTapPolicyGroup();
               },
@@ -1086,7 +1091,21 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ),
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
+              // karing-v2：负载均衡单独设置项（aa 2026-12-19），在策略
+              // 组配置下面。走 Xray balancer 多节点分担流量。
+              name: "负载均衡配置",
+              tips: "多个节点一起分担流量（Xray balancer 按延迟/负载分发），和故障转移不同：不是挂了才切，是同时用。自由勾选单个节点或整个分组一键生成，建好后能当当前节点启动。需要 Xray 内核（Windows）。",
+              tipsAtEnd: true,
+              onPush: () async {
+                await onTapLoadBalance();
+              },
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
               name: tcontext.SettingsScreen.autoSelect,
+              tips: "自动选择测延迟的设置：测速地址、间隔、并发等。",
+              tipsAtEnd: true,
               onPush: () async {
                 await onTapAutoSelect();
               },
@@ -1096,6 +1115,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             GroupItemOptions(
               pushOptions: GroupItemPushOptions(
                 name: tcontext.meta.port,
+                tips: "本地 SOCKS/HTTP 等端口设置。默认 SOCKS 10818、HTTP 10819。",
+                tipsAtEnd: true,
                 onPush: () async {
                   await onTapPort();
                 },
@@ -2606,6 +2627,17 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       MaterialPageRoute(
         settings: PolicyGroupScreen.routeSettings(),
         builder: (context) => const PolicyGroupScreen(),
+      ),
+    );
+  }
+
+  // karing-v2：负载均衡配置入口（aa 2026-12-19）。
+  Future<void> onTapLoadBalance() async {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: PolicyGroupScreen.routeSettings(),
+        builder: (context) => const PolicyGroupScreen(loadBalance: true),
       ),
     );
   }

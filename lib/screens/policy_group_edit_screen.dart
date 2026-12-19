@@ -19,8 +19,12 @@ class PolicyGroupEditScreen extends LasyRenderingStatefulWidget {
   }
 
   final PolicyGroup group;
+  // karing-v2：负载均衡单独设置项（aa 2026-12-19），复用本编辑页：
+  // Core 固定 xray、类型固定负载均衡，选节点/分组方式不变。
+  final bool loadBalance;
 
-  const PolicyGroupEditScreen({super.key, required this.group});
+  const PolicyGroupEditScreen(
+      {super.key, required this.group, this.loadBalance = false});
 
   @override
   State<PolicyGroupEditScreen> createState() => _PolicyGroupEditScreenState();
@@ -45,6 +49,10 @@ class _PolicyGroupEditScreenState
     super.initState();
     _working = PolicyGroup();
     _working.fromJson(widget.group.toJson());
+    if (widget.loadBalance) {
+      _working.coreType = PolicyGroups.kCoreXray;
+      _working.strategyType = PolicyGroups.kStrategyLoadBalance;
+    }
     _remarkController.text = _working.remark;
     _regexController.text = _working.aliasRegex;
   }
@@ -124,6 +132,11 @@ class _PolicyGroupEditScreenState
         await DialogUtils.showAlertDialog(context, "别名已存在");
         return;
       }
+    }
+    if (widget.loadBalance && _effectiveTags.length < 2) {
+      await DialogUtils.showAlertDialog(
+          context, "负载均衡至少选 2 个节点（可勾单个节点或整个分组）");
+      return;
     }
     if (_working.nodeTags.isEmpty &&
         !(_working.autoAdd && _working.subscriptionGroupIds.isNotEmpty)) {
@@ -570,8 +583,8 @@ class _PolicyGroupEditScreenState
                   ),
                   SizedBox(
                     width: windowSize.width - 50 * 2,
-                    child: const Text(
-                      "策略组",
+                    child: Text(
+                      widget.loadBalance ? "负载均衡" : "策略组",
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -603,27 +616,44 @@ class _PolicyGroupEditScreenState
                         children: [
                           _field("别名 (remarks)", "如 美国优选",
                               _remarkController),
-                          _dropdownRow(
-                            "Core 类型",
-                            PolicyGroups.kCoreSingBox,
-                            [PolicyGroups.kCoreSingBox],
-                            ["sing_box"],
-                            (v) {},
-                          ),
-                          _dropdownRow(
-                            "策略组类型",
-                            _working.strategyType,
-                            PolicyGroups.kStrategyTypes,
-                            PolicyGroups.kStrategyTypes
-                                .map((e) =>
-                                    PolicyGroups.strategyLabel(e))
-                                .toList(),
-                            (v) {
-                              setState(() {
-                                _working.strategyType = v;
-                              });
-                            },
-                          ),
+                          if (widget.loadBalance) ...[
+                            _dropdownRow(
+                              "Core 类型",
+                              PolicyGroups.kCoreXray,
+                              [PolicyGroups.kCoreXray],
+                              ["xray"],
+                              (v) {},
+                            ),
+                            _dropdownRow(
+                              "类型",
+                              PolicyGroups.kStrategyLoadBalance,
+                              [PolicyGroups.kStrategyLoadBalance],
+                              ["负载均衡"],
+                              (v) {},
+                            ),
+                          ] else ...[
+                            _dropdownRow(
+                              "Core 类型",
+                              PolicyGroups.kCoreSingBox,
+                              [PolicyGroups.kCoreSingBox],
+                              ["sing_box"],
+                              (v) {},
+                            ),
+                            _dropdownRow(
+                              "策略组类型",
+                              _working.strategyType,
+                              PolicyGroups.kStrategyTypes,
+                              PolicyGroups.kStrategyTypes
+                                  .map((e) =>
+                                      PolicyGroups.strategyLabel(e))
+                                  .toList(),
+                              (v) {
+                                setState(() {
+                                  _working.strategyType = v;
+                                });
+                              },
+                            ),
+                          ],
                           _buildSubConfig1(),
                           _buildSubConfig2(),
                           _buildPreview(),

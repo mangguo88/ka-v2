@@ -129,6 +129,48 @@ class XrayCoreManager {
     return "xray.exe 启动超时：${_stderrTail.trim()}";
   }
 
+  /// 拉起 xray 跑负载均衡组（多节点 balancer）。
+  /// 不支持的协议（hy2/TUIC 等）跳过；可用节点少于 2 个报错。
+  static Future<String?> startForLoadBalance(
+      String remark, List<ProxyConfig> servers) async {
+    if (!Platform.isWindows) return "负载均衡走 Xray 内核，第一期只支持 Windows";
+    await stop();
+    final exe = xrayExePath();
+    if (!await File(exe).exists()) {
+      return "找不到 xray.exe（应在程序目录下），请确认用的是带 Xray 的新构建包";
+    }
+    final nodes = <Map<String, dynamic>>[];
+    for (final server in servers) {
+      if (!XrayConfigBuilder.supportsType(server.type)) continue;
+      final raw = server.raw is Map
+          ? (server.raw as Map).map((k, v) => MapEntry(k.toString(), v))
+          : <String, dynamic>{};
+      raw["_type"] = server.type;
+      nodes.add(raw);
+    }
+    if (nodes.length < 2) {
+      return "负载均衡至少需要 2 个 Xray 支持的节点（VMess/VLESS/Trojan/SS/SOCKS/HTTP），hy2/TUIC 等不支持";
+    }
+    if (_internalPort == 0) {
+      _internalPort = await _freePort();
+    }
+    final config = XrayConfigBuilder.buildLoadBalance(
+      nodes: nodes,
+      internalPort: _internalPort,
+    );
+    final profileDir = await PathUtils.profileDir();
+    final configPath = path.join(profileDir, "xray_config.json");
+    try {
+      await File(configPath).writeAsString(
+        const JsonEncoder.withIndent('  ').convert(config),
+        flush: true,
+      );
+    } catch (err) {
+      return "写 Xray 配置失败：$err";
+    }
+    return _launch(exe, configPath, "lb:$remark");
+  }
+
   static Future<void> stop() async {
     final process = _process;
     _process = null;

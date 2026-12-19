@@ -14,7 +14,11 @@ class PolicyGroupScreen extends LasyRenderingStatefulWidget {
     return const RouteSettings(name: "PolicyGroupScreen");
   }
 
-  const PolicyGroupScreen({super.key});
+  // karing-v2：负载均衡单独设置项（aa 2026-12-19），复用本列表页，
+  // 只显示负载均衡组；策略组页只显示非负载均衡组。
+  final bool loadBalance;
+
+  const PolicyGroupScreen({super.key, this.loadBalance = false});
 
   @override
   State<PolicyGroupScreen> createState() => _PolicyGroupScreenState();
@@ -32,7 +36,10 @@ class _PolicyGroupScreenState
 
   Future<void> _load() async {
     PolicyGroups data = await PolicyGroups.load();
-    _groups = data.groups.map((e) => e.clone()).toList();
+    _groups = data.groups
+        .where((e) => PolicyGroups.isLoadBalance(e) == widget.loadBalance)
+        .map((e) => e.clone())
+        .toList();
     if (mounted) {
       setState(() {});
     }
@@ -40,7 +47,12 @@ class _PolicyGroupScreenState
 
   Future<void> _save() async {
     PolicyGroups data = await PolicyGroups.load();
-    data.groups = _groups.map((e) => e.clone()).toList();
+    // 只替换本类（策略组/负载均衡），另一类原样保留。
+    data.groups = [
+      ...data.groups
+          .where((e) => PolicyGroups.isLoadBalance(e) != widget.loadBalance),
+      ..._groups.map((e) => e.clone()),
+    ];
     PolicyGroups.setCache(data);
     await PolicyGroups.save();
     // karing-v2：第 60 点：策略组同步到节点面板（建/改/删都同步）。
@@ -70,8 +82,8 @@ class _PolicyGroupScreenState
                   ),
                   SizedBox(
                     width: windowSize.width - 50 * 2,
-                    child: const Text(
-                      "策略组",
+                    child: Text(
+                      widget.loadBalance ? "负载均衡" : "策略组",
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -147,7 +159,7 @@ class _PolicyGroupScreenState
                   const SizedBox(height: 4),
                   Text(
                     "${PolicyGroups.strategyLabel(group.strategyType)}"
-                    " · sing_box"
+                    " · ${group.coreType}"
                     " · $nodeCount 个节点",
                     style: TextStyle(
                       fontSize: ThemeConfig.kFontSizeGroupItem,
@@ -170,7 +182,8 @@ class _PolicyGroupScreenState
       context,
       MaterialPageRoute(
         settings: PolicyGroupEditScreen.routeSettings(),
-        builder: (context) => PolicyGroupEditScreen(group: group),
+        builder: (context) => PolicyGroupEditScreen(
+            group: group, loadBalance: widget.loadBalance),
       ),
     );
     if (result is PolicyGroup) {
@@ -185,7 +198,8 @@ class _PolicyGroupScreenState
       context,
       MaterialPageRoute(
         settings: PolicyGroupEditScreen.routeSettings(),
-        builder: (context) => PolicyGroupEditScreen(group: group.clone()),
+        builder: (context) => PolicyGroupEditScreen(
+            group: group.clone(), loadBalance: widget.loadBalance),
       ),
     );
     if (result is PolicyGroup) {
@@ -201,7 +215,9 @@ class _PolicyGroupScreenState
   Future<void> _onTapDelete(PolicyGroup group) async {
     bool? ok = await DialogUtils.showConfirmDialog(
       context,
-      "确定删除策略组「${group.remark}」吗？",
+      widget.loadBalance
+          ? "确定删除负载均衡「${group.remark}」吗？"
+          : "确定删除策略组「${group.remark}」吗？",
     );
     if (ok != true) {
       return;

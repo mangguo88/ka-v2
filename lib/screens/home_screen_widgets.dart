@@ -2631,6 +2631,32 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           }
         },
       ),
+      ListTile(
+        title: const Text("创建负载均衡"),
+        onTap: () async {
+          Navigator.pop(context);
+          var result = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              settings: PolicyGroupEditScreen.routeSettings(),
+              builder: (context) =>
+                  PolicyGroupEditScreen(group: PolicyGroup(), loadBalance: true),
+            ),
+          );
+          if (result is PolicyGroup) {
+            PolicyGroups data = await PolicyGroups.load();
+            data.groups.add(result);
+            PolicyGroups.setCache(data);
+            await PolicyGroups.save();
+            // 第 60 点：策略组同步到节点面板。
+            await PolicyGroups.syncToServerGroups();
+          }
+          widget.onGroupsChanged();
+          if (mounted) {
+            setState(() {});
+          }
+        },
+      ),
     ];
     showSheetWidgets(context: context, widgets: widgets);
   }

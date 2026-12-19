@@ -121,6 +121,7 @@ class GroupItemPushOptions {
     this.textStyle,
     this.textColor,
     this.textWidthPercent = 0.3,
+    this.tipsAtEnd = false,
     this.onPush,
     this.onLongPress,
   });
@@ -134,6 +135,8 @@ class GroupItemPushOptions {
   final TextStyle? textStyle;
   final Color? textColor;
   final double textWidthPercent;
+  // karing-v2：说明提示按钮放行末尾（aa 2026-12-19 点名的几行）。
+  final bool tipsAtEnd;
   Future<void> Function()? onPush;
   Future<void> Function()? onLongPress;
 }
