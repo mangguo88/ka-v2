@@ -1067,6 +1067,18 @@ class TunCard extends FutureSwitchCard {
     bool value, {
     Function(bool value)? onValueChanged,
   }) async {
+    // karing-v2: same TUN semantics everywhere (aa 2026-12-16):
+    // non-global modes cannot turn TUN on, from any switch.
+    if (value &&
+        SettingManager.getConfig().proxyMode !=
+            SettingConfig.proxyModeGlobal) {
+      await DialogUtils.showAlertDialog(
+        context,
+        "非全局模式不支持开启 TUN。分流规则按所选规则走，"
+        "国内网站和软件直连；要全部走节点，先选全局模式再开 TUN。",
+      );
+      return;
+    }
     if (value) {
       if (Platform.isWindows) {
         bool admin = VPNService.isRunAsAdmin();
@@ -1116,7 +1128,10 @@ class TunCard extends FutureSwitchCard {
   State<TunCard> createState() => _TunSwitchCardState();
 
   static Future<bool> getEnabled() async {
-    return VPNService.getTunMode();
+    // karing-v2: show the user-facing TUN switch value (global mode
+    // only), not the internal capture state; Android split mode
+    // captures internally while this switch stays off.
+    return VPNService.getTunSwitchValue();
   }
 
   static bool supportedCurrentPlatfrom() {

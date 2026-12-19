@@ -1548,7 +1548,13 @@ class VPNService {
         outbounds,
         selectOutbound,
         allOutboundsTags,
-        setting.frontProxy,
+        // karing-v2: the chain-proxy UI writes chainProxy; generation
+        // used to read frontProxy, which nothing writes, so the chain
+        // never took effect. Feed chainProxy (legacy frontProxy only
+        // as fallback for old saved configs).
+        setting.chainProxy.isNotEmpty
+            ? setting.chainProxy
+            : setting.frontProxy,
         exportType);
 
     // karing-v2：my-tailscale 以 Endpoint 形态发进 config.endpoints

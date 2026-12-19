@@ -2435,6 +2435,10 @@ class SettingManager {
   static Future<void> init({bool fromBackupRestore = false}) async {
     _fileSaver.setSavePath(await PathUtils.settingFilePath());
     await load();
+    // karing-v2: sync the automation whitelist to where the Android
+    // broadcast receiver reads it, so an already-saved whitelist
+    // takes effect without waiting for the next settings save.
+    await _syncAutomationWhitelist();
     // karing-v2: 恢复备份后也不强制开 TUN（默认关闭，aa 2026-12-12）。
 
     bool needSave = await parseConfig();
@@ -2527,7 +2531,35 @@ class SettingManager {
   }
 
   static Future<void> save() async {
+    // karing-v2: TUN only takes effect with global mode (aa
+    // 2026-12-16); never persist a tun.enable residual in non-global
+    // modes, whichever screen or import wrote it.
+    if (_config.proxyMode != SettingConfig.proxyModeGlobal) {
+      _config.tun.enable = false;
+    }
     await _fileSaver.saveAsJson(_config);
+    await _syncAutomationWhitelist();
+  }
+
+  // karing-v2: AutomationCommandReceiver (Android) cannot read the
+  // Flutter profile dir reliably, so mirror allowed_sender_packages
+  // into vpn_service.json in the setting file's directory and its
+  // parent (filesDir on Android, where the receiver looks).
+  static Future<void> _syncAutomationWhitelist() async {
+    if (!Platform.isAndroid) {
+      return;
+    }
+    try {
+      String settingPath = await PathUtils.settingFilePath();
+      Directory dir = File(settingPath).parent;
+      String content = jsonEncode({
+        'allowed_sender_packages': _config.allowedSenderPackages,
+      });
+      await File('${dir.path}/vpn_service.json')
+          .writeAsString(content, flush: true);
+      await File('${dir.parent.path}/vpn_service.json')
+          .writeAsString(content, flush: true);
+    } catch (err) {}
   }
 
   static SettingConfig getConfig() {

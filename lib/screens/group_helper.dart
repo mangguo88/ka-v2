@@ -141,14 +141,29 @@ class GroupHelper {
       SetStateCallback? setstate,
     ) async {
       var settingConfig = SettingManager.getConfig();
+      // karing-v2: sub-options follow the internal capture (Android
+      // split mode captures via TUN internally), but the TUN switch
+      // itself shows the same value as the top/function bars: on
+      // only in global mode with tun.enable set (aa 2026-12-16).
       bool tunMode = await VPNService.getTunMode();
+      bool tunSwitch = await VPNService.getTunSwitchValue();
       List<GroupItemOptions> options = [
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: tcontext.SettingsScreen.tunMode,
             tips: tcontext.SettingsScreen.tunModeTips,
-            switchValue: tunMode,
+            switchValue: tunSwitch,
             onSwitch: (bool value) async {
+              if (value &&
+                  settingConfig.proxyMode !=
+                      SettingConfig.proxyModeGlobal) {
+                await DialogUtils.showAlertDialog(
+                  context,
+                  "非全局模式不支持开启 TUN。分流规则按所选规则走，"
+                  "国内网站和软件直连；要全部走节点，先选全局模式再开 TUN。",
+                );
+                return;
+              }
               if (value && Platform.isWindows) {
                 bool admin = VPNService.isRunAsAdmin();
                 if (!admin) {
@@ -1699,7 +1714,7 @@ class GroupHelper {
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
             name: "单条设置链式代理",
-            tips: "全局一条链：所有流量先经过你选的前置代理节点，再走当前节点出去。只设一条链时用这个。给某个自定义组设了前置代理后，这里就失效了。",
+            tips: "全局一条链：所有流量先经过你选的前置代理节点，再走当前节点出去。只设一条链时用这个。",
             onPush: () async {
               await showDeversionChainProxy(context);
             },
@@ -1708,7 +1723,7 @@ class GroupHelper {
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
             name: "链式代理组设置",
-            tips: "按组设置：每个自动选择组可以单独设前置代理，组里节点自动挑最快的。给组设了前置代理后，全局那条链就失效了；链式代理以后会废弃，都用组里这个。",
+            tips: "按组设置：每个自动选择组可以单独设前置代理组，组里节点先经过前置组、再自动挑最快的出去。",
             onPush: () async {
               Navigator.push(
                 context,

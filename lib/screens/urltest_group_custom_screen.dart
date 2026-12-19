@@ -97,16 +97,6 @@ class _UrlTestGroupCustomScreenState
                 ),
               ),
               const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                child: Text(
-                  tcontext.meta.urlTestCustomGroupPreProxyWarn,
-                  style: TextStyle(
-                    fontSize: ThemeConfig.kFontSizeGroupItem,
-                    color: Colors.red,
-                  ),
-                ),
-              ),
 
               Expanded(child: _loadListView()),
             ],

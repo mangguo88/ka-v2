@@ -519,6 +519,9 @@ class SingboxInboundMixedOptions extends SingboxInboundListenOptions {
   String type = "mixed";
   String tag = "";
   bool set_system_proxy = false;
+  // karing-v2: inbound auth users; empty means no auth (sing-box
+  // mixed/socks/http "users" field).
+  List<Map<String, String>> users = [];
 
   SingboxInboundMixedOptions({this.tag = "", this.set_system_proxy = false});
 
@@ -526,6 +529,7 @@ class SingboxInboundMixedOptions extends SingboxInboundListenOptions {
   Map<String, dynamic> toJson() => {
         'type': type,
         'tag': tag,
+        if (users.isNotEmpty) 'users': users,
         // karing-v2: set_system_proxy is a karing Windows core extension;
         // official sing-box (Android libbox) rejects unknown fields.
         if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
@@ -537,6 +541,9 @@ class SingboxInboundSocksOptions extends SingboxInboundListenOptions {
   String type = "socks";
   String tag = "";
   bool set_system_proxy = false;
+  // karing-v2: inbound auth users; empty means no auth (sing-box
+  // mixed/socks/http "users" field).
+  List<Map<String, String>> users = [];
 
   SingboxInboundSocksOptions({this.tag = "", this.set_system_proxy = false});
 
@@ -544,6 +551,7 @@ class SingboxInboundSocksOptions extends SingboxInboundListenOptions {
   Map<String, dynamic> toJson() => {
         'type': type,
         'tag': tag,
+        if (users.isNotEmpty) 'users': users,
         // karing-v2: set_system_proxy is a karing Windows core extension;
         // official sing-box (Android libbox) rejects unknown fields.
         if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
@@ -555,6 +563,9 @@ class SingboxInboundHttpOptions extends SingboxInboundListenOptions {
   String type = "http";
   String tag = "";
   bool set_system_proxy = false;
+  // karing-v2: inbound auth users; empty means no auth (sing-box
+  // mixed/socks/http "users" field).
+  List<Map<String, String>> users = [];
 
   SingboxInboundHttpOptions({this.tag = "", this.set_system_proxy = false});
 
@@ -562,6 +573,7 @@ class SingboxInboundHttpOptions extends SingboxInboundListenOptions {
   Map<String, dynamic> toJson() => {
         'type': type,
         'tag': tag,
+        if (users.isNotEmpty) 'users': users,
         // karing-v2: set_system_proxy is a karing Windows core extension;
         // official sing-box (Android libbox) rejects unknown fields.
         if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
@@ -1219,8 +1231,27 @@ class SingboxConfigBuilder {
 
       inbounds.add(tun.toJson());
     }
+    // karing-v2: accounts set in the UI must really authenticate.
+    // Local Mixed account always applies; the network-share account
+    // applies while other hosts may connect. Both are valid on the
+    // shared inbounds (same ports serve local and LAN clients).
+    List<Map<String, String>> inboundUsers = [];
+    void addInboundUser(String username, String password) {
+      if (username.isNotEmpty &&
+          password.isNotEmpty &&
+          !inboundUsers.any((u) => u['username'] == username)) {
+        inboundUsers.add({'username': username, 'password': password});
+      }
+    }
+
+    addInboundUser(
+        setting.proxy.socksLocalUsername, setting.proxy.socksLocalPassword);
+    if (setting.proxy.getAllowAllInbounds()) {
+      addInboundUser(setting.proxy.socksUsername, setting.proxy.socksPassword);
+    }
     {
       SingboxInboundMixedOptions mixed = SingboxInboundMixedOptions();
+      mixed.users = inboundUsers;
       mixed.tag = kInboundTagMixedDirect;
       mixed.listen = setting.proxy.host;
       mixed.listen_port = setting.proxy.mixedDirectPort;
@@ -1229,6 +1260,7 @@ class SingboxConfigBuilder {
     }
     {
       SingboxInboundMixedOptions mixed = SingboxInboundMixedOptions();
+      mixed.users = inboundUsers;
       mixed.tag = kInboundTagMixedProxy;
       mixed.listen = setting.proxy.host;
       mixed.listen_port = setting.proxy.mixedForwordPort;
@@ -1237,6 +1269,7 @@ class SingboxConfigBuilder {
     }
     {
       SingboxInboundMixedOptions mixed = SingboxInboundMixedOptions();
+      mixed.users = inboundUsers;
       mixed.tag = kInboundTagMixedRule;
       mixed.listen = setting.proxy.host;
       mixed.listen_port = setting.proxy.mixedRulePort;
@@ -1253,6 +1286,7 @@ class SingboxConfigBuilder {
         : setting.proxy.socksPort;
     if (socksPort > 0) {
       SingboxInboundSocksOptions socks = SingboxInboundSocksOptions();
+      socks.users = inboundUsers;
       socks.tag = kInboundTagSocks;
       socks.listen = setting.proxy.host;
       socks.listen_port = socksPort;
@@ -1262,6 +1296,7 @@ class SingboxConfigBuilder {
     //独立 HTTP 入站：端口为 0 表示不启用；路由走向与 SOCKS 入站一致。
     if (setting.proxy.httpPort > 0) {
       SingboxInboundHttpOptions http = SingboxInboundHttpOptions();
+      http.users = inboundUsers;
       http.tag = kInboundTagHttp;
       http.listen = setting.proxy.host;
       http.listen_port = setting.proxy.httpPort;
@@ -1352,6 +1387,66 @@ class SingboxConfigBuilder {
       urltest.outbounds.addAll(value);
       newoutbounds.add(urltest.toJson());
     });*/
+      // karing-v2: per-group front (chain) proxy. sing-box urltest
+      // itself rejects a detour field (1.14 check), so each member
+      // outbound dials through the front group tag instead. Guards:
+      // front group must exist in this config, no preProxy cycles,
+      // members already in the front group are skipped (self-loop),
+      // and an existing detour is never overwritten.
+      {
+        var customUrltests = ServerManager.getCustomGroup().urltests;
+        var byRemark = {for (var u in customUrltests) u.remark: u};
+        Set<String> presentTags = {};
+        for (var outbound in outbounds) {
+          if (outbound["tag"] is String) presentTags.add(outbound["tag"]);
+        }
+        Set<String> memberTagsOf(dynamic ul) {
+          Set<String> tags = {};
+          for (var tag in ul.tags) {
+            if (presentTags.contains(tag)) tags.add(tag);
+          }
+          for (var reg in ul.regexs) {
+            tags.addAll(ServerManager.searchTagsIn(presentTags, reg));
+          }
+          return tags;
+        }
+
+        for (var ul in customUrltests) {
+          if (ul.preProxy.isEmpty || ul.preProxy == ul.remark) continue;
+          var pre = byRemark[ul.preProxy];
+          if (pre == null) continue;
+          String preTag = ServerManager.getUrltestTagForCustom(ul.preProxy);
+          if (!presentTags.contains(preTag)) continue;
+          var seen = <String>{ul.remark};
+          var cur = ul.preProxy;
+          bool cycle = false;
+          while (cur.isNotEmpty) {
+            if (!seen.add(cur)) {
+              cycle = true;
+              break;
+            }
+            cur = byRemark[cur]?.preProxy ?? "";
+          }
+          if (cycle) continue;
+          Set<String> preMembers = memberTagsOf(pre);
+          Set<String> members = memberTagsOf(ul);
+          for (var outbound in outbounds) {
+            String? tag = outbound["tag"];
+            String? type = outbound["type"];
+            if (tag == null || !members.contains(tag)) continue;
+            if (preMembers.contains(tag)) continue;
+            if (type == kOutboundTypeUrltest ||
+                type == kOutboundTypeSelector ||
+                type == kOutboundTypeBlock ||
+                type == kOutboundTypeDirect) {
+              continue;
+            }
+            if (outbound["detour"] == null || outbound["detour"] == "") {
+              outbound["detour"] = preTag;
+            }
+          }
+        }
+      }
       if (frontProxy.isNotEmpty) {
         Set<String> outboundDetours = {};
         Set<String> chainTags = {};
@@ -1380,7 +1475,14 @@ class SingboxConfigBuilder {
           for (var outbound in outbounds) {
             String? tag = outbound["tag"];
             String? type = outbound["type"];
+            // karing-v2: sing-box rejects detour on urltest/selector/
+            // block (unknown field) and on direct (unsupported), all
+            // verified with sing-box 1.14 check; only real proxy
+            // outbounds dial through the chain. Direct stays direct.
             if (type != kOutboundTypeUrltest &&
+                type != kOutboundTypeSelector &&
+                type != kOutboundTypeBlock &&
+                type != kOutboundTypeDirect &&
                 tag != null &&
                 tag != "127.0.0.1" &&
                 tag != "" &&

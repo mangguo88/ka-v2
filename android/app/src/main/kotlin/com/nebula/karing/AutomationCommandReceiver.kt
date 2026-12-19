@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONObject
 
 class AutomationCommandReceiver : BroadcastReceiver() {
@@ -14,8 +13,42 @@ class AutomationCommandReceiver : BroadcastReceiver() {
         const val ACTION_DISCONNECT = "com.nebula.karing.action.DISCONNECT"
         const val ACTION_RECONNECT = "com.nebula.karing.action.RECONNECT"
     }
-    private fun serviceFile(context: Context): File {
-        return File(context.filesDir, io.nebula.vpn_service.VpnServiceImpl.service_file_name)
+    // karing-v2: the whitelist lives in the Flutter setting file
+    // (filesDir/app_flutter/karing_setting.json); SettingManager also
+    // sync-writes vpn_service.json next to it and in filesDir on every
+    // save. Read the setting file first (authoritative, so revoking a
+    // package takes effect), fall back to the synced copies.
+    private fun whitelistFiles(context: Context): List<File> {
+        return listOf(
+                File(File(context.filesDir, "app_flutter"), "karing_setting.json"),
+                File(context.filesDir, io.nebula.vpn_service.VpnServiceImpl.service_file_name),
+                File(
+                        File(context.filesDir, "app_flutter"),
+                        io.nebula.vpn_service.VpnServiceImpl.service_file_name
+                )
+        )
+    }
+
+    private fun readAllowedSenderPackages(context: Context): Set<String> {
+        for (file in whitelistFiles(context)) {
+            try {
+                if (!file.exists()) continue
+                val content = file.readText()
+                if (content.isBlank()) continue
+                val allowed = JSONObject(content).optJSONArray("allowed_sender_packages")
+                        ?: continue
+                val result = mutableSetOf<String>()
+                for (i in 0 until allowed.length()) {
+                    val item = allowed.optString(i)
+                    if (item.isNotBlank()) result.add(item)
+                }
+                // First readable file wins, even when empty: an empty
+                // whitelist in the setting file means the user cleared
+                // it, stale synced copies must not resurrect entries.
+                return result
+            } catch (e: Exception) {}
+        }
+        return emptySet()
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
@@ -26,22 +59,7 @@ class AutomationCommandReceiver : BroadcastReceiver() {
                     null
                 }
         if (senderPackage != null) {
-            var allowedSenderPackagesSet: MutableSet<String> = ConcurrentHashMap.newKeySet()
-            try {
-                val content = serviceFile(context).readText()
-                if (content.isNotBlank()) {
-                    val jsonObj = JSONObject(content)
-                    val allowedSenderPackages = jsonObj.optJSONArray("allowed_sender_packages")
-                    if (allowedSenderPackages != null) {
-                        for (i in 0 until allowedSenderPackages.length()) {
-                            val item = allowedSenderPackages.optString(i)
-                            if (item.isNotBlank()) {
-                                allowedSenderPackagesSet.add(item)
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {}
+            val allowedSenderPackagesSet = readAllowedSenderPackages(context)
             if (allowedSenderPackagesSet.isNotEmpty() &&
                             !allowedSenderPackagesSet.contains(senderPackage)
             ) {

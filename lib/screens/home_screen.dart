@@ -1579,16 +1579,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     bool disableShowAlertDialog = false,
     String reason = "",
   }) async {
-      if (SettingManager.getConfig().chainProxy.isNotEmpty) {
-        final tcontext = Translations.of(context);
-        await DialogUtils.showAlertDialog(
-          context,
-          tcontext.meta.urlTestCustomGroupChainProxyDeprecated,
-          showCopy: true,
-          showFAQ: true,
-          withVersion: true,
-        );
-      }
     if (_state != FlutterVpnServiceState.connected) {
       return null;
     }
@@ -2104,16 +2094,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           !Biz.isTestOnlyServiceStart &&
           (!SettingManager.getConfig().tun.enable || isGlobal);
     }
-      if (SettingManager.getConfig().chainProxy.isNotEmpty) {
-        final tcontext = Translations.of(context);
-        await DialogUtils.showAlertDialog(
-          context,
-          tcontext.meta.urlTestCustomGroupChainProxyDeprecated,
-          showCopy: true,
-          showFAQ: true,
-          withVersion: true,
-        );
-      }
     _currentServerForUrltest.clear();
     VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
     await ProxyCluster.stop();
