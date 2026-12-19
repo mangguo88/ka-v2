@@ -1,5 +1,6 @@
 // ignore_for_file: empty_catches
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -2570,8 +2571,20 @@ class SettingManager {
     _config.reset();
   }
 
+  static Timer? _saveTimer;
   static void setDirty(bool dirty) {
     _dirty = dirty;
+    if (dirty) {
+      // karing-v2: persist promptly instead of only on dispose, so a
+      // force-quit does not lose the change. Debounced 300ms.
+      _saveTimer?.cancel();
+      _saveTimer = Timer(const Duration(milliseconds: 300), () {
+        if (_dirty) {
+          _dirty = false;
+          save();
+        }
+      });
+    }
   }
 
   static bool getDirty() {

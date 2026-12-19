@@ -57,6 +57,8 @@ class VPNService {
   static bool _operationInProgress = false;
   static Timer? _watchdogTimer;
   static DateTime? _lastWatchdogRestartAt;
+  static Timer? _healthTimer;
+  static int _healthFailures = 0;
 
   // karing-v2 (aa 2026-12-19): only a real core process exit (or an
   // Android native disconnect) may trigger the watchdog. Explicit
@@ -71,7 +73,7 @@ class VPNService {
       _wantRunning = false;
       return;
     }
-    if (reason != 'process_exit' && reason != 'native') {
+    if (reason != 'process_exit' && reason != 'native' && reason != 'fake_death') {
       return;
     }
     if (!_wantRunning || _operationInProgress) {
@@ -103,7 +105,7 @@ class VPNService {
       if (!_wantRunning || _operationInProgress) {
         return;
       }
-      if (await getStarted()) {
+      if (reason != 'fake_death' && await getStarted()) {
         Log.w("VPNService watchdog: core is back, no restart");
         _watchdogTries = 0;
         return;
@@ -112,6 +114,11 @@ class VPNService {
       _lastWatchdogRestartAt = DateTime.now();
       Log.w("VPNService watchdog: restarting core "
           "($_watchdogTries/3)");
+      if (reason == 'fake_death') {
+        // Hung core: process alive but Clash API dead. Kill it first
+        // (without clearing user intent), then start fresh.
+        await FlutterVpnService.stop();
+      }
       final err = await start(const Duration(seconds: 30));
       if (err == null) {
         _watchdogTries = 0;
@@ -181,6 +188,35 @@ class VPNService {
     });
 
     await _prepareConfig();
+
+    if (Platform.isWindows) {
+      // karing-v2: fake-death probe. Process/port state alone kept
+      // the shield green while the core was hung; verify the Clash
+      // API answers, 3 consecutive failures = hung core, watchdog
+      // restarts it (direct traffic only breaks at that moment).
+      _healthTimer?.cancel();
+      _healthTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+        if (!_wantRunning || _operationInProgress) {
+          _healthFailures = 0;
+          return;
+        }
+        if (!await getStarted()) {
+          _healthFailures = 0;
+          return;
+        }
+        final body = await FlutterVpnService.clashiApiConnections(false);
+        if (body.isNotEmpty) {
+          _healthFailures = 0;
+          return;
+        }
+        _healthFailures++;
+        Log.w("VPNService health probe failed $_healthFailures/3");
+        if (_healthFailures >= 3) {
+          _healthFailures = 0;
+          _scheduleWatchdogRestart(const {'reason': 'fake_death'});
+        }
+      });
+    }
 
     //await setDefaultOutbound();
 
@@ -1298,66 +1334,78 @@ class VPNService {
     // karing-v2：负载均衡（aa 2026-12-19 单独设置项）。当前出站是
     // 负载均衡组时拉起 xray balancer，sing-box 里 policy-<别名> 出站
     // 换成 socks 指向 xray 本地入站（同单节点 Xray 串联）。
-    PolicyGroup? lbGroup;
-    if (currentServer.groupid == ServerManager.getPolicyGroupId()) {
-      final g = PolicyGroups.loadSync().getByRemark(currentServer.tag);
-      if (g != null && PolicyGroups.isLoadBalance(g)) {
-        lbGroup = g;
+    // karing-v2: every load-balance group in the config (current or
+    // referenced by diversion rules) runs on a real Xray balancer,
+    // not silently as urltest. One xray process, one socks inbound
+    // per group, combined with a single Xray current node if any.
+    final lbGroups = PolicyGroups.loadSync()
+        .groups
+        .where(PolicyGroups.isLoadBalance)
+        .where((g) =>
+            allOutboundsTags.contains(PolicyGroups.tagFor(g.remark)))
+        .toList();
+    final singleXray =
+        XrayCoreManager.useXray(currentServer) ? currentServer : null;
+    if (lbGroups.isNotEmpty || singleXray != null) {
+      if (!Platform.isWindows) {
+        return ReturnResultError(
+            "负载均衡/Xray 内核第一期只支持 Windows，安卓请改用 sing_box 节点",
+            report: false);
       }
-    }
-    if (lbGroup != null) {
-      final tags =
-          PolicyGroups.effectiveTags(lbGroup, allOutboundsTags);
-      final servers = <ProxyConfig>[];
-      for (final tag in tags) {
-        final pc = ServerManager.getConfig().getByTag(tag);
-        if (pc != null) servers.add(pc);
+      final loadBalances = <String, List<ProxyConfig>>{};
+      for (final g in lbGroups) {
+        final servers = <ProxyConfig>[];
+        for (final tag in PolicyGroups.effectiveTags(g, allOutboundsTags)) {
+          final pc = ServerManager.getConfig().getByTag(tag);
+          if (pc != null) servers.add(pc);
+        }
+        loadBalances[g.remark] = servers;
       }
-      final xrayErr = await XrayCoreManager.startForLoadBalance(
-          lbGroup.remark, servers);
+      final (xrayErr, lbPorts, singlePort) =
+          await XrayCoreManager.startCombined(
+        single: singleXray,
+        loadBalances: loadBalances,
+      );
       if (xrayErr != null) {
         return ReturnResultError(xrayErr, report: false);
       }
-      final lbTag = PolicyGroups.tagFor(lbGroup.remark);
-      final socksOutbound = {
-        "type": "socks",
-        "tag": lbTag,
-        "server": "127.0.0.1",
-        "server_port": XrayCoreManager.internalPort,
-        "version": "5",
-      };
-      var replaced = false;
-      for (var i = 0; i < allOutbounds.item2.length; i++) {
-        final outbound = allOutbounds.item2[i];
-        if (outbound is Map && outbound["tag"] == lbTag) {
-          allOutbounds.item2[i] = socksOutbound;
-          replaced = true;
+      Map<String, dynamic> socksOut(String tag, int port) => {
+            "type": "socks",
+            "tag": tag,
+            "server": "127.0.0.1",
+            "server_port": port,
+            "version": "5",
+          };
+      for (final entry in lbPorts.entries) {
+        final lbTag = PolicyGroups.tagFor(entry.key);
+        final outbound = socksOut(lbTag, entry.value);
+        var replaced = false;
+        for (var i = 0; i < allOutbounds.item2.length; i++) {
+          final o = allOutbounds.item2[i];
+          if (o is Map && o["tag"] == lbTag) {
+            allOutbounds.item2[i] = outbound;
+            replaced = true;
+          }
+        }
+        if (!replaced) {
+          allOutbounds.item2.add(outbound);
+          allOutboundsTags.add(lbTag);
+        }
+        if (currentServer.groupid == ServerManager.getPolicyGroupId() &&
+            currentServer.tag == entry.key) {
+          selectOutbound = outbound;
         }
       }
-      if (!replaced) {
-        allOutbounds.item2.add(socksOutbound);
-        allOutboundsTags.add(lbTag);
-      }
-      selectOutbound = socksOutbound;
-    } else if (XrayCoreManager.useXray(currentServer)) {
-      final xrayErr = await XrayCoreManager.startForServer(currentServer);
-      if (xrayErr != null) {
-        return ReturnResultError(xrayErr, report: false);
-      }
-      final socksOutbound = {
-        "type": "socks",
-        "tag": currentServer.tag,
-        "server": "127.0.0.1",
-        "server_port": XrayCoreManager.internalPort,
-        "version": "5",
-      };
-      for (var i = 0; i < allOutbounds.item2.length; i++) {
-        final outbound = allOutbounds.item2[i];
-        if (outbound is Map && outbound["tag"] == currentServer.tag) {
-          allOutbounds.item2[i] = socksOutbound;
+      if (singleXray != null) {
+        final outbound = socksOut(currentServer.tag, singlePort);
+        for (var i = 0; i < allOutbounds.item2.length; i++) {
+          final o = allOutbounds.item2[i];
+          if (o is Map && o["tag"] == currentServer.tag) {
+            allOutbounds.item2[i] = outbound;
+          }
         }
+        selectOutbound = outbound;
       }
-      selectOutbound = socksOutbound;
     } else if (Platform.isWindows) {
       await XrayCoreManager.stop();
     }

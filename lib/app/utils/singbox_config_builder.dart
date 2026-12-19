@@ -1849,11 +1849,13 @@ class SingboxConfigBuilder {
       // 只在数据可用时加（codes 校验与自定义规则里 geosite/geoip 的写法一致，
       // 避免引用不存在的规则集导致核心加载失败）；不依赖
       // setting.ruleSets.enableGeoSite/enableGeoIp——模式本身就是用户的明确选择。
-      if (bypassMode) {
+      {
         // karing-v2 第三批：expectIPs 兜底。先 resolve 把域名解析成 IP，
         // 后面 geoip:cn 直连规则才能接住 geosite:cn 漏网的国内域名
         //（如 B站 CDN 域名不在 cn 分类里、解析到国内 IP 却走节点缓冲）。
         // 解析走 DNS 规则（cn 域名直连 DNS、其余代理 DNS），不泄漏。
+        // karing-v2: also in rule mode (not only bypass), so Bilibili
+        // CDN does not buffer when the user picks v2/ka rules.
         if (allInboundTags.isNotEmpty) {
           route.rules.add({
             "inbound": allInboundTags,
@@ -1878,7 +1880,7 @@ class SingboxConfigBuilder {
             });
           }
         }
-        if (sitecodesHashCode.contains("cn".hashCode)) {
+        if (bypassMode && sitecodesHashCode.contains("cn".hashCode)) {
           geoSiteRuleSets.add("cn");
           route.rules.add({
             'rule_set': [getGeoSiteTag("cn")],
@@ -1892,7 +1894,7 @@ class SingboxConfigBuilder {
             "name": "cn[geosite][dns]",
           });
         }
-        if (ipcodesHashCode.contains("cn".hashCode)) {
+        if (bypassMode && ipcodesHashCode.contains("cn".hashCode)) {
           geoIpRuleSets.add("cn");
           route.rules.add({
             'rule_set': [getGeoIpTag("cn")],
@@ -2541,6 +2543,18 @@ class SingboxConfigBuilder {
         }
       }
 
+      // karing-v2: expectIPs fallback in rule mode too, after the
+      // user's v2/ka rules so it never preempts them: a domestic
+      // domain missed by geosite resolves to a CN IP and goes direct
+      // instead of buffering through the node (Bilibili CDN).
+      if (!bypassMode && ipcodesHashCode.contains("cn".hashCode)) {
+        geoIpRuleSets.add("cn");
+        route.rules.add({
+          'rule_set': [getGeoIpTag("cn")],
+          'outbound': kOutboundTagDirect,
+          "name": "cn[geoip][expect-ips]",
+        });
+      }
       if (regionCode.isNotEmpty) {
         if (!geositeSetted) {
           geositeSetted = true;

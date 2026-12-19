@@ -58,13 +58,14 @@ class AutomationCommandReceiver : BroadcastReceiver() {
                 } else {
                     null
                 }
-        if (senderPackage != null) {
-            val allowedSenderPackagesSet = readAllowedSenderPackages(context)
-            if (allowedSenderPackagesSet.isNotEmpty() &&
-                            !allowedSenderPackagesSet.contains(senderPackage)
-            ) {
-                return
-            }
+        // karing-v2: default deny. An empty whitelist (or an unknown
+        // sender on old Android) must not let any app control the
+        // connection; the user has to whitelist a package first.
+        val allowedSenderPackagesSet = readAllowedSenderPackages(context)
+        if (senderPackage == null ||
+                        !allowedSenderPackagesSet.contains(senderPackage)
+        ) {
+            return
         }
 
         val action = intent?.action ?: return

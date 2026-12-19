@@ -315,6 +315,18 @@ class FileSaver {
     String content = jsonEncode(data);
     File file = File(_savePath);
     await file.parent.create(recursive: true);
-    await file.writeAsString(content);
+    // karing-v2: atomic write (tmp + rename) so a kill/crash mid-save
+    // cannot leave half-written JSON that resets settings to default.
+    File tmp = File('$_savePath.tmp');
+    await tmp.writeAsString(content, flush: true);
+    try {
+      await tmp.rename(_savePath);
+    } catch (_) {
+      // Windows rename cannot replace an existing file.
+      try {
+        await file.delete();
+      } catch (_) {}
+      await tmp.rename(_savePath);
+    }
   }
 }

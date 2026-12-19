@@ -5640,7 +5640,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     bool tlsInsecure = tls["insecure"] == true;
     // karing-v2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
     // Core 类型下拉对照 v2rayN；Xray 不支持的协议锁定 sing_box。
-    final xraySupported = XrayConfigBuilder.supportsType(type);
+    // karing-v2: Xray core is Windows-only for now; on Android lock
+    // to sing_box with a visible note instead of silently running
+    // sing-box while the dropdown says Xray.
+    final xraySupported =
+        XrayConfigBuilder.supportsType(type) && Platform.isWindows;
     String coreType = xraySupported
         ? XrayConfigBuilder.coreTypeOf(raw)
         : XrayConfigBuilder.kCoreSingBox;
@@ -5902,6 +5906,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                         XrayConfigBuilder.kCoreXray: "Xray",
                       },
                     ),
+                    if (!Platform.isWindows &&
+                        XrayConfigBuilder.supportsType(type))
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          "Xray 内核第一期只支持 Windows，安卓已锁定 sing_box",
+                          style: TextStyle(color: Colors.orange),
+                        ),
+                      ),
                     // karing-v2：VMess 的用户 ID 带“生成”按钮、字段顺序
                     // 按 v2rayN 来（aa 2026-12-08：一比一复制 v2 的
                     // VMess 面板），所以 VMess 不走这里的通用用户 ID 框，

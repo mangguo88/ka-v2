@@ -77,8 +77,9 @@ class XrayCoreManager {
   static Future<String?> _launch(
     String exe,
     String configPath,
-    String tag,
-  ) async {
+    String tag, {
+    List<int>? waitPorts,
+  }) async {
     _stderrTail = "";
     Process process;
     try {
@@ -113,12 +114,14 @@ class XrayCoreManager {
         return "xray.exe 启动后退出：${_stderrTail.trim()}";
       }
       try {
-        final socket = await Socket.connect(
-          InternetAddress.loopbackIPv4,
-          _internalPort,
-          timeout: const Duration(milliseconds: 200),
-        );
-        await socket.close();
+        for (final port in waitPorts ?? [_internalPort]) {
+          final socket = await Socket.connect(
+            InternetAddress.loopbackIPv4,
+            port,
+            timeout: const Duration(milliseconds: 200),
+          );
+          await socket.close();
+        }
         Log.d("xray started tag=$tag port=$_internalPort");
         return null;
       } catch (_) {
@@ -169,6 +172,89 @@ class XrayCoreManager {
       return "写 Xray 配置失败：$err";
     }
     return _launch(exe, configPath, "lb:$remark");
+  }
+
+
+  /// Combined start: optional single Xray node + all load-balance
+  /// groups referenced by diversion rules (or current), one xray
+  /// process, one socks inbound per group.
+  /// Returns (error, groupRemark -> port, singlePort).
+  static Future<(String?, Map<String, int>, int)> startCombined({
+    ProxyConfig? single,
+    required Map<String, List<ProxyConfig>> loadBalances,
+  }) async {
+    if (!Platform.isWindows) {
+      return ("Xray 内核第一期只支持 Windows", <String, int>{}, 0);
+    }
+    await stop();
+    final exe = xrayExePath();
+    if (!await File(exe).exists()) {
+      return (
+        "找不到 xray.exe（应在程序目录下），请确认用的是带 Xray 的新构建包",
+        <String, int>{},
+        0
+      );
+    }
+    Map<String, dynamic> rawOf(ProxyConfig s) {
+      final raw = s.raw is Map
+          ? (s.raw as Map).map((k, v) => MapEntry(k.toString(), v))
+          : <String, dynamic>{};
+      raw["_type"] = s.type;
+      return raw;
+    }
+
+    final ports = <String, int>{};
+    final groups = <Map<String, dynamic>>[];
+    for (final entry in loadBalances.entries) {
+      final nodes = entry.value
+          .where((s) => XrayConfigBuilder.supportsType(s.type))
+          .map(rawOf)
+          .toList();
+      if (nodes.length < 2) {
+        return (
+          "负载均衡「${entry.key}」至少需要 2 个 Xray 支持的节点（VMess/VLESS/Trojan/SS/SOCKS/HTTP），hy2/TUIC 等不支持",
+          <String, int>{},
+          0
+        );
+      }
+      final port = await _freePort();
+      ports[entry.key] = port;
+      groups.add({"port": port, "nodes": nodes});
+    }
+    var singlePort = 0;
+    if (single != null) {
+      if (_internalPort == 0) {
+        _internalPort = await _freePort();
+      }
+      singlePort = _internalPort;
+    } else if (ports.isNotEmpty) {
+      _internalPort = ports.values.first;
+    }
+    final config = XrayConfigBuilder.buildCombined(
+      single: single == null ? null : rawOf(single),
+      singlePort: singlePort,
+      groups: groups,
+    );
+    final profileDir = await PathUtils.profileDir();
+    final configPath = path.join(profileDir, "xray_config.json");
+    try {
+      await File(configPath).writeAsString(
+        const JsonEncoder.withIndent('  ').convert(config),
+        flush: true,
+      );
+    } catch (err) {
+      return ("写 Xray 配置失败：$err", <String, int>{}, 0);
+    }
+    final err = await _launch(
+      exe,
+      configPath,
+      single?.tag ?? "lb:${ports.keys.join(",")}",
+      waitPorts: [
+        if (singlePort > 0) singlePort,
+        ...ports.values,
+      ],
+    );
+    return (err, ports, singlePort);
   }
 
   static Future<void> stop() async {

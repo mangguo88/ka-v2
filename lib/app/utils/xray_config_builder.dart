@@ -146,6 +146,81 @@ class XrayConfigBuilder {
     };
   }
 
+  /// Combined config: optional single proxy node plus any number of
+  /// load-balance groups, each with its own socks inbound port.
+  /// groups: list of {port:int, nodes:List<Map>} ; single may be null.
+  static Map<String, dynamic> buildCombined({
+    Map<String, dynamic>? single,
+    int singlePort = 0,
+    required List<Map<String, dynamic>> groups,
+  }) {
+    final inbounds = <Map<String, dynamic>>[];
+    final outbounds = <Map<String, dynamic>>[];
+    final balancers = <Map<String, dynamic>>[];
+    final rules = <Map<String, dynamic>>[];
+    Map<String, dynamic> socksIn(String tag, int port) => {
+          "tag": tag,
+          "listen": "127.0.0.1",
+          "port": port,
+          "protocol": "socks",
+          "settings": {"auth": "noauth", "udp": true},
+          "sniffing": {
+            "enabled": true,
+            "destOverride": ["http", "tls", "quic"],
+          },
+        };
+    if (single != null) {
+      inbounds.add(socksIn("kav2-xray-in", singlePort));
+      outbounds.add(buildOutbound(type: _s(single, "_type"), raw: single));
+      rules.add({
+        "type": "field",
+        "inboundTag": ["kav2-xray-in"],
+        "outboundTag": "proxy",
+      });
+    }
+    for (var g = 0; g < groups.length; g++) {
+      final nodes = (groups[g]["nodes"] as List).cast<Map<String, dynamic>>();
+      final port = groups[g]["port"] as int;
+      final inTag = "kav2-lb-in-$g";
+      inbounds.add(socksIn(inTag, port));
+      for (var i = 0; i < nodes.length; i++) {
+        final outbound =
+            buildOutbound(type: _s(nodes[i], "_type"), raw: nodes[i]);
+        outbound["tag"] = "lb$g-$i";
+        outbounds.add(outbound);
+      }
+      balancers.add({
+        "tag": "kav2-lb-$g",
+        "selector": ["lb$g-"],
+        "strategy": {"type": "leastLoad"},
+      });
+      rules.add({
+        "type": "field",
+        "inboundTag": [inTag],
+        "balancerTag": "kav2-lb-$g",
+      });
+    }
+    outbounds.add({"tag": "direct", "protocol": "freedom"});
+    outbounds.add({"tag": "block", "protocol": "blackhole"});
+    return {
+      "log": {"loglevel": "warning"},
+      "inbounds": inbounds,
+      "outbounds": outbounds,
+      if (groups.isNotEmpty)
+        "observatory": {
+          "subjectSelector": ["lb"],
+          "probeUrl": "https://www.google.com/generate_204",
+          "probeInterval": "10s",
+          "enableConcurrency": true,
+        },
+      "routing": {
+        "domainStrategy": "AsIs",
+        if (balancers.isNotEmpty) "balancers": balancers,
+        "rules": rules,
+      },
+    };
+  }
+
   static Map<String, dynamic> buildOutbound({
     required String type,
     required Map<String, dynamic> raw,
