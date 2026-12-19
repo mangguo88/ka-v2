@@ -68,7 +68,6 @@ import 'package:kav2/screens/perapp_android_screen.dart';
 import 'package:kav2/screens/region_settings_screen.dart';
 import 'package:kav2/screens/richtext_viewer.screen.dart';
 import 'package:kav2/screens/scheme_handler.dart';
-import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/settings_screen.dart';
 import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/themes.dart';
@@ -714,7 +713,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   Future<void> _updateConnections() async {
-    String connections = await FlutterVpnService.clashiApiConnections(false);
+    String connections = await FlutterVpnService.clashiApiConnections(true);
     Connections con = Connections();
     try {
       var obj = jsonDecode(connections);
@@ -1924,66 +1923,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  Future<void> onTapServerSelect() async {
-    ProxyConfig? result = await Navigator.push(
-      context,
-      MaterialPageRoute(
-        settings: ServerSelectScreen.routeSettings(),
-        builder: (context) => ServerSelectScreen(
-          singleSelect: ServerSelectScreenSingleSelectedOption(
-            selectedServer: _currentServer,
-            showAutoSelect: true,
-            showDirect: true,
-            showBlock: true,
-            showUrltestGroup: true,
-          ),
-          multiSelect: null,
-          autoUpdateLatencyHistory:
-              _currentServer.groupid == ServerManager.getUrltestGroupId(),
-        ),
-      ),
-    );
-    if (result != null) {
-      // karing-v2：换了当前节点后表格跟随新节点所在分组。
-      _tableGroupId = "";
-      if (!_currentServer.isSame(result) || ServerManager.getDirty()) {
-        _currentServer = result;
-        _currentServerForUrltest.clear();
-        VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
-        ServerManager.addRecent(result);
-        var use = ServerManager.getUse();
-        if (use.selectDefault != result.tag &&
-            result.latency.isNotEmpty &&
-            int.tryParse(result.latency) != null &&
-            result.type != kOutboundTypeUrltest) {
-          use.selectDefault = result.tag;
-        }
-        // karing-v2：状态栏换节点，未连接时也要启动代理（与双击同逻辑）。
-        // setServerAndReload 在未连接时直接 return，只改内存里的
-        // _currentServer，配置文件不重新生成、服务也不启动。
-        if (_state == FlutterVpnServiceState.connected) {
-          SettingManager.getConfig().proxy.proxySwitchOn = true;
-          SettingManager.save();
-          await setServerAndReload("ServerSelectScreen");
-        } else if (_state == FlutterVpnServiceState.disconnected ||
-            _state == FlutterVpnServiceState.invalid) {
-          await start("ServerSelectScreen");
-        } else {
-          // 连接/断开进行中：节点已换，先提示用户稍候，不静默丢单。
-          await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
-        }
-      } else {
-        _currentServer = result;
-      }
-      VPNService.setCurrent(_currentServer);
-    }
-    ServerManager.setDirty(false);
-    ServerManager.setUpdateDirty(false);
-    setState(() {});
-  }
-
   /// karing-v2：节点表格双击行设为当前节点。
-  /// 复用 onTapServerSelect 拿到结果后的同一段逻辑，不新增选节点逻辑。
   Future<void> _onTableSelectServer(ProxyConfig server) async {
     // karing-v2：用户双击节点就是真的要连接（aa 2026-12-09：只有双击
     // 节点才连接）。测延迟中途双击，清掉 test-only 标记，测完不再
@@ -3385,11 +3325,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
           ),
           if (ui.showCurrentServer || ui.showLatency)
-            InkWell(
-              onTap: () async {
-                await onTapServerSelect();
-              },
-              child: Text.rich(
+            Text.rich(
                 TextSpan(
                   children: [
                     if (ui.showCurrentServer)
@@ -3415,7 +3351,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   fontWeight: ThemeDefine.kFontWeightBody,
                 ),
               ),
-            ),
           Row(
             children: [
               Tooltip(
@@ -3765,14 +3700,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           Text(
             "延迟：${_currentServer.latency.isEmpty ? "—" : "${_currentServer.latency} ms"}",
           ),
-        const SizedBox(height: 8),
-        ServerSelectCard(
-          server: _currentServer,
-          serverUrltest: _currentServerForUrltest,
-          onTap: () async {
-            await onTapServerSelect();
-          },
-        ),
         _labeledNotifier("出口 IP", _widgetOptions.outletIpByCurrentSelectedInfo),
       ]),
       _panelSection("当前连接", [

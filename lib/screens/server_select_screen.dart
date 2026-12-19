@@ -1739,19 +1739,6 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
                                   ),
                                 ),
                               ),
-                        Tooltip(
-                          message: tcontext.meta.setting,
-                          child: InkWell(
-                            onTap: () async {
-                              onTapSetting();
-                            },
-                            child: const SizedBox(
-                              width: 50,
-                              height: 30,
-                              child: Icon(Icons.settings_outlined, size: 30),
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ],

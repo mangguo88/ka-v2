@@ -2626,7 +2626,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       context,
       MaterialPageRoute(
         settings: PolicyGroupScreen.routeSettings(),
-        builder: (context) => const PolicyGroupScreen(),
+        builder: (context) => const PolicyGroupScreen(directCreate: true),
       ),
     );
   }
@@ -2637,7 +2637,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       context,
       MaterialPageRoute(
         settings: PolicyGroupScreen.routeSettings(),
-        builder: (context) => const PolicyGroupScreen(loadBalance: true),
+        builder: (context) =>
+            const PolicyGroupScreen(loadBalance: true, directCreate: true),
       ),
     );
   }

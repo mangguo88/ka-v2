@@ -2586,6 +2586,23 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     // 本地空分组）；2 创建策略组：进策略组编辑页，建好后同步到节点面板。
     List<Widget> widgets = [
       ListTile(
+        title: const Text("创建节点"),
+        onTap: () async {
+          Navigator.pop(context);
+          final groupid = widget.currentGroupId == ThemeDefine.kAllGroupsId
+              ? ServerManager.getCustomGroupId()
+              : widget.currentGroupId;
+          await _showCreateServerMenu(groupid);
+        },
+      ),
+      ListTile(
+        title: const Text("添加订阅链接"),
+        onTap: () async {
+          Navigator.pop(context);
+          await _addSubscribeLink();
+        },
+      ),
+      ListTile(
         title: const Text("创建新分组"),
         onTap: () async {
           Navigator.pop(context);
@@ -2655,6 +2672,37 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           if (mounted) {
             setState(() {});
           }
+        },
+      ),
+      // karing-v2：创建快捷入口（aa 2026-12-19）：分流规则/链式代理
+      // 也放进 + 菜单，点哪个直接进哪个创建/设置页。
+      ListTile(
+        title: const Text("创建分流规则"),
+        onTap: () async {
+          Navigator.pop(context);
+          await GroupHelper.showDeversion(context);
+          widget.onGroupsChanged();
+          if (mounted) {
+            setState(() {});
+          }
+        },
+      ),
+      ListTile(
+        title: const Text("创建链式代理"),
+        onTap: () async {
+          Navigator.pop(context);
+          await GroupHelper.showChainProxySettings(context);
+          widget.onGroupsChanged();
+          if (mounted) {
+            setState(() {});
+          }
+        },
+      ),
+      ListTile(
+        title: const Text("测试延迟"),
+        onTap: () async {
+          Navigator.pop(context);
+          await _testGroupLatency(widget.currentGroupId);
         },
       ),
     ];

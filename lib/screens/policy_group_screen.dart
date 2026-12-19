@@ -18,7 +18,13 @@ class PolicyGroupScreen extends LasyRenderingStatefulWidget {
   // 只显示负载均衡组；策略组页只显示非负载均衡组。
   final bool loadBalance;
 
-  const PolicyGroupScreen({super.key, this.loadBalance = false});
+  // karing-v2：aa 2026-12-19 点名，设置页点「策略组配置/负载均衡
+  // 配置」直接进创建页面，不用再点右上角 +；创建页返回后落到本
+  // 列表页，已有项照样能看/编辑/删除，不丢功能。
+  final bool directCreate;
+
+  const PolicyGroupScreen(
+      {super.key, this.loadBalance = false, this.directCreate = false});
 
   @override
   State<PolicyGroupScreen> createState() => _PolicyGroupScreenState();
@@ -31,7 +37,11 @@ class _PolicyGroupScreenState
   @override
   void initState() {
     super.initState();
-    _load();
+    _load().then((_) {
+      if (widget.directCreate && mounted) {
+        _onTapAdd();
+      }
+    });
   }
 
   Future<void> _load() async {
