@@ -1,5 +1,6 @@
 // ignore_for_file: unused_catch_stack, empty_catches
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -46,6 +47,48 @@ class VPNService {
   static ProxyConfig _current = ProxyConfig();
   static bool _runAsAdmin = false;
   static List<String> _abis = [];
+  // karing-v2 (aa 2026-12-19): core keepalive watchdog. _wantRunning
+  // is the user's intent: set on successful start/restart, cleared
+  // by stop() (manual stop never auto-restarts). Unexpected
+  // disconnect while intent is on restarts the core, max 3 tries
+  // with backoff, then gives up instead of looping forever.
+  static bool _wantRunning = false;
+  static int _watchdogTries = 0;
+  static bool _operationInProgress = false;
+  static Timer? _watchdogTimer;
+
+  static void _scheduleWatchdogRestart() {
+    if (!_wantRunning || _operationInProgress) {
+      return;
+    }
+    if (_watchdogTries >= 3) {
+      Log.w("VPNService watchdog: giving up after 3 restarts");
+      _wantRunning = false;
+      return;
+    }
+    _watchdogTries++;
+    final delay = Duration(seconds: 2 * _watchdogTries);
+    Log.w("VPNService watchdog: core exited unexpectedly, "
+        "restart $_watchdogTries/3 in ${delay.inSeconds}s");
+    _watchdogTimer?.cancel();
+    _watchdogTimer = Timer(delay, () async {
+      if (!_wantRunning || _operationInProgress) {
+        return;
+      }
+      if (await getStarted()) {
+        _watchdogTries = 0;
+        return;
+      }
+      final err = await start(const Duration(seconds: 30));
+      if (err == null) {
+        _watchdogTries = 0;
+        Log.w("VPNService watchdog: core restarted ok");
+      } else {
+        Log.w("VPNService watchdog: restart failed ${err.message}");
+        _scheduleWatchdogRestart();
+      }
+    });
+  }
 
   static final List<
           void Function(
@@ -86,6 +129,9 @@ class VPNService {
         }
       }
 
+      if (state == FlutterVpnServiceState.disconnected) {
+        _scheduleWatchdogRestart();
+      }
       for (var callback in onEventStateChanged) {
         callback(state, params);
       }
@@ -298,6 +344,15 @@ class VPNService {
   }
 
   static Future<ReturnResultError?> restart(Duration timeout) async {
+    _operationInProgress = true;
+    try {
+      return await _restartInner(timeout);
+    } finally {
+      _operationInProgress = false;
+    }
+  }
+
+  static Future<ReturnResultError?> _restartInner(Duration timeout) async {
     var started = await getStarted();
     if (!started) {
       return null;
@@ -403,11 +458,26 @@ class VPNService {
             SettingConfig.proxyModeDirect,
       );
     }
-
+    _wantRunning = true;
+    _watchdogTries = 0;
     return null;
   }
 
   static Future<ReturnResultError?> start(Duration timeout) async {
+    _operationInProgress = true;
+    try {
+      final err = await _startInner(timeout);
+      if (err == null) {
+        _wantRunning = true;
+        _watchdogTries = 0;
+      }
+      return err;
+    } finally {
+      _operationInProgress = false;
+    }
+  }
+
+  static Future<ReturnResultError?> _startInner(Duration timeout) async {
     // Android: stop old core first, else wrong-state / port-in-use.
     // stop() clears the proxy flag, so preserve the caller's intent
     // across it or a restart would silently turn the proxy switch off.
@@ -504,6 +574,9 @@ class VPNService {
   // 代理也认成自己的、顺手清掉，系统代理一关 v2ray 就断了。
   // 启动时 KAV2 本来就没连过，没资格动代理；只杀进程、不清代理。
   static Future<void> stop({bool clearSystemProxy = true}) async {
+    _wantRunning = false;
+    _watchdogTimer?.cancel();
+    _watchdogTries = 0;
     if (Platform.isIOS || Platform.isMacOS) {
       await FlutterVpnService.setAlwaysOn(false);
     }

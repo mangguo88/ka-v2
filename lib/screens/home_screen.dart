@@ -1605,6 +1605,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           SettingManager.getConfig().proxyMode ==
               SettingConfig.proxyModeGlobal;
     }
+    // karing-v2 (aa 2026-12-19): switch without dropping the
+    // network. Single core + fixed ports/TUN cannot pre-start a
+    // second core in parallel, so back up the running config
+    // before generating the new one; if the switch fails, restore
+    // the old config and restart the old node automatically
+    // instead of leaving the user disconnected.
+    String? backupConfig;
+    try {
+      final coreConfigPath = await PathUtils.serviceCoreConfigFilePath();
+      final coreConfigFile = File(coreConfigPath);
+      if (await coreConfigFile.exists()) {
+        backupConfig = await coreConfigFile.readAsString();
+      }
+    } catch (_) {}
     var result = await setServer();
     bool tunMode = await VPNService.getTunMode();
     if (result.item1 == null) {
@@ -1615,11 +1629,26 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       );
 
       if (err != null) {
-        AccessibilityUtils.announce(context, err.message);
-        if (!disableShowAlertDialog) {
-          CommonDialog.handleStartError(context, err);
+        var switchErr = err;
+        if (backupConfig != null && backupConfig.isNotEmpty) {
+          try {
+            final coreConfigPath =
+                await PathUtils.serviceCoreConfigFilePath();
+            await File(coreConfigPath).writeAsString(backupConfig);
+            final rollbackErr = await VPNService.start(
+              VPNService.getTimeoutByOutboundCount(result.item2!, tunMode),
+            );
+            if (rollbackErr == null) {
+              switchErr = ReturnResultError(
+                  "${switchErr.message}\n已自动回退到上一个节点，网络未中断");
+            }
+          } catch (_) {}
         }
-        return err;
+        AccessibilityUtils.announce(context, switchErr.message);
+        if (!disableShowAlertDialog) {
+          CommonDialog.handleStartError(context, switchErr);
+        }
+        return switchErr;
       }
       AccessibilityUtils.announce(context, tcontext.meta.connected);
       if (PlatformUtils.isPC()) {
