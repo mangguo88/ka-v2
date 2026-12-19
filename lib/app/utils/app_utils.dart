@@ -6,6 +6,11 @@ abstract final class AppUtils {
   static Future<String> getPackgetVersion() async {
     try {
       PackageInfo packageInfo = await PackageInfo.fromPlatform();
+      // karing-v2: CI builds already carry the build number as the
+      // last version component (1.2.27.<build>); don't duplicate it.
+      if (packageInfo.version.endsWith(".${packageInfo.buildNumber}")) {
+        return packageInfo.version;
+      }
       return "${packageInfo.version}.${packageInfo.buildNumber}";
     } catch (e) {
       return getBuildinVersion();

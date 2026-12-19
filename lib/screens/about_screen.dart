@@ -186,7 +186,9 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
         GroupItemOptions(
           textOptions: GroupItemTextOptions(
             name: tcontext.meta.version,
-            text: AppUtils.getBuildinVersion(),
+            // karing-v2: show the real package version so each CI
+            // workflow run's incremented build number is visible.
+            text: await AppUtils.getPackgetVersion(),
           ),
         ),
         GroupItemOptions(

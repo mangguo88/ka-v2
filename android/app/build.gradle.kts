@@ -44,8 +44,25 @@ android {
         minSdk = 26 // apk size(android:extractNativeLibs):
         // https://github.com/flutter/website/blob/ada9edc19074cce17e92b129eec0759bad7c3c7c/src/content/platform-integration/android/c-interop.md?plain=1#L180
         targetSdk = 35
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        // karing-v2: every CI workflow run gets a higher build number
+        // without editing build.yml: GitHub Actions provides
+        // GITHUB_RUN_NUMBER (increments per run) and
+        // GITHUB_RUN_ATTEMPT (increments per re-run) as env vars.
+        // build = pubspec build (3004) + run * 10 + (attempt - 1),
+        // e.g. run 154 attempt 1 -> 1.2.27.4544. Local builds without
+        // the env vars keep the pubspec version. Windows uses the
+        // same formula in windows/runner/CMakeLists.txt.
+        val kav2RunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        val kav2RunAttempt =
+                System.getenv("GITHUB_RUN_ATTEMPT")?.toIntOrNull() ?: 1
+        val kav2BuildNumber =
+                if (kav2RunNumber != null) {
+                    flutter.versionCode + kav2RunNumber * 10 + (kav2RunAttempt - 1)
+                } else {
+                    flutter.versionCode
+                }
+        versionCode = kav2BuildNumber
+        versionName = "${flutter.versionName}.$kav2BuildNumber"
     }
 
     buildTypes {

@@ -20,6 +20,24 @@ add_executable(${BINARY_NAME} WIN32
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# karing-v2: every CI workflow run gets a higher build number
+# without editing build.yml, same formula as Android
+# (android/app/build.gradle.kts): pubspec build + run * 10 +
+# (attempt - 1), from GitHub Actions env vars. Local builds without
+# the env vars keep the pubspec version.
+if(DEFINED ENV{GITHUB_RUN_NUMBER})
+  if(DEFINED ENV{GITHUB_RUN_ATTEMPT})
+    set(KAV2_RUN_ATTEMPT $ENV{GITHUB_RUN_ATTEMPT})
+  else()
+    set(KAV2_RUN_ATTEMPT 1)
+  endif()
+  math(EXPR KAV2_BUILD_NUMBER
+    "${FLUTTER_VERSION_BUILD} + $ENV{GITHUB_RUN_NUMBER} * 10 + ${KAV2_RUN_ATTEMPT} - 1")
+  set(FLUTTER_VERSION_BUILD ${KAV2_BUILD_NUMBER})
+  set(FLUTTER_VERSION
+    "${FLUTTER_VERSION_MAJOR}.${FLUTTER_VERSION_MINOR}.${FLUTTER_VERSION_PATCH}.${KAV2_BUILD_NUMBER}")
+endif()
+
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")
