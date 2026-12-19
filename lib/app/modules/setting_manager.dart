@@ -1316,8 +1316,9 @@ class SettingConfigItemDNS {
       if (newDns.any((e) => e != SettingConfigItemDNS.kDNSLocal)) {
         newDns.remove(SettingConfigItemDNS.kDNSLocal);
       }
-      if (newDns.isEmpty) {
-        newDns.add(SettingConfigItemDNS.kDNSLocal);
+      if (newDns.isEmpty ||
+          newDns.every((e) => e == SettingConfigItemDNS.kDNSLocal)) {
+        newDns = ["udp://223.5.5.5"];
       }
     }
     return newDns;
@@ -2078,6 +2079,9 @@ class SettingConfig {
   void setProxyMode(String mode) {
     proxyMode = proxyModes.contains(mode) ? mode : proxyModeRule;
     proxyAll = proxyMode == proxyModeGlobal;
+    if (!proxyAll) {
+      tun.enable = false;
+    }
   }
   List<String> chainProxy = [];
   List<String> frontProxy = [];
@@ -2263,6 +2267,9 @@ class SettingConfig {
           : proxyModeRule;
     }
     proxyAll = proxyMode == proxyModeGlobal;
+    if (!proxyAll) {
+      tun.enable = false;
+    }
     var chainProxy_ = map["chain_proxy"] ?? map["front_proxy"];
     if (chainProxy_ is String) {
       if (chainProxy_.isNotEmpty) {

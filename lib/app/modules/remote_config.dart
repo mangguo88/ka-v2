@@ -95,7 +95,7 @@ class RemoteConfig {
   static const String kDefaultTutorial = "https://$kDefaultHost/quickstart/";
   static const String kDefaultStatistic =
       "https://$kDefaultHost/app-manual/statistics/";
-  static const String kDefaultFaq = "https://$kDefaultHost/faq/";
+  static const String kDefaultFaq = "https://github.com/mangguo88/kav2";
   static const String kDefaultRulesets =
       "https://github.com/KaringX/karing-ruleset";
   // karing-v2：更新下载指向自己的仓库，不跳上游 karing.app（aa 2026-12-19）。
@@ -283,6 +283,9 @@ class RemoteConfig {
     tutorial = map["tutorial"] ?? kDefaultTutorial;
     statistics = map["statistics"] ?? kDefaultStatistic;
     faq = map["faq"] ?? kDefaultFaq;
+    if (faq.contains("karing.app")) {
+      faq = kDefaultFaq;
+    }
     rulesets = map["rulesets"] ?? kDefaultRulesets;
     download = map["download"] ?? kDefaultDownload;
     telegram = map["telegram"] ?? kDefaultTelegram;

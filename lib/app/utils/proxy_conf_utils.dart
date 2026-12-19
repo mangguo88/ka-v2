@@ -19,6 +19,7 @@ class ProxyConfig extends SingboxOutboundOptions {
   String groupid = "";
   String attach = "";
   String latency = "";
+  int latencyTime = 0;
   String outletip = "";
   String outletregion = "";
 
@@ -30,6 +31,7 @@ class ProxyConfig extends SingboxOutboundOptions {
         'groupid': groupid,
         'attach': attach,
         'latency': latency,
+        'latency_time': latencyTime,
         'outlet_ip': outletip,
         'outlet_region': outletregion,
         ...raw
@@ -39,6 +41,7 @@ class ProxyConfig extends SingboxOutboundOptions {
       'groupid': groupid,
       'attach': attach,
       'latency': latency,
+      'latency_time': latencyTime,
       'outlet_ip': outletip,
       'outlet_region': outletregion,
       'type': type,
@@ -59,6 +62,7 @@ class ProxyConfig extends SingboxOutboundOptions {
     groupid = map["groupid"] ?? "";
     attach = map["attach"] ?? "";
     latency = map["latency"] ?? "";
+    latencyTime = map["latency_time"] ?? 0;
     outletip = map["outlet_ip"] ?? "";
     outletregion = map["outlet_region"] ?? "";
   }

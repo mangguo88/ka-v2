@@ -3338,7 +3338,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   void _clearLatency(Iterable<ProxyConfig> servers) {
     for (final server in servers) {
       server.latency = "";
-      _testingTags.add(server.tag);
+      _testingTags.add("${server.groupid}|${server.tag}");
     }
     if (mounted) {
       setState(() {});
@@ -3409,7 +3409,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
       setState(() {
         if (finish && tag.isNotEmpty) {
-          _testingTags.remove(tag);
+          _testingTags.remove("$groupid|$tag");
         }
         if (finish && groupid.isEmpty && tag.isEmpty) {
           _testingTags.clear();
@@ -3611,7 +3611,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       if (!mounted) return;
       server.latency = ms.toString();
       ServerManager.setDirty(true);
-      _testingTags.remove(server.tag);
+      _testingTags.remove("${server.groupid}|${server.tag}");
       _testingTag = "";
       setState(() {});
       return;
@@ -7554,7 +7554,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       context,
     );
     final isTesting =
-        _testingTag == server.tag || _testingTags.contains(server.tag);
+        _testingTag == server.tag || _testingTags.contains("${server.groupid}|${server.tag}");
     // karing-v2：延迟数字放在 32px 定宽格里左对齐（aa 2026-12-08：
     // 数字左边缘与表头测延迟图标图形同一起点；⚡ 移到格子后面、与
     // 标题排序图标同 x，刚好留出 4 位数的位置；之前 ⚡ 紧贴数字、
@@ -8290,7 +8290,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final (latencyText, latencyColor) =
         ServerTableCard.latencyStyleOf(server.latency, context);
     final isTesting =
-        _testingTag == server.tag || _testingTags.contains(server.tag);
+        _testingTag == server.tag || _testingTags.contains("${server.groupid}|${server.tag}");
     final Color textColor = selected
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);

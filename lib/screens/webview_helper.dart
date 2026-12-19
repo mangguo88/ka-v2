@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +5,7 @@ import 'package:kav2/app/runtime/return_result.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:kav2/app/utils/url_launcher_utils.dart';
 import 'package:kav2/screens/inapp_webview_screen.dart';
+import 'package:kav2/screens/richtext_viewer.screen.dart';
 
 class WebviewHelper {
   /// karing-v2：读本地 HTML 资源文件（如隐私政策），base64 后以 data: URI
@@ -26,15 +26,28 @@ class WebviewHelper {
     if (!context.mounted) {
       return false;
     }
-    final dataUri =
-        'data:text/html;charset=utf-8;base64,${base64Encode(utf8.encode(html))}';
-    return loadUrl(
+    // WebView 加载 data: URI 在部分平台显示空白，改走原生文本页。
+    var text = html
+        .replaceAll(RegExp(r"<style[\s\S]*?</style>"), "")
+        .replaceAll(RegExp(r"<head[\s\S]*?</head>"), "")
+        .replaceAll(RegExp(r"<h1[^>]*>"), "# ")
+        .replaceAll(RegExp(r"<h2[^>]*>"), "## ")
+        .replaceAll(RegExp(r"</(h1|h2|p|li|div)>"), "\n\n")
+        .replaceAll(RegExp(r"<br[^>]*>"), "\n")
+        .replaceAll(RegExp(r"<[^>]+>"), "")
+        .replaceAll("&amp;", "&")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .trim();
+    await Navigator.push(
       context,
-      dataUri,
-      viewTag,
-      title: title,
-      useInappWebViewForPC: true,
+      MaterialPageRoute(
+        settings: RichtextViewScreen.routeSettings(),
+        builder: (context) =>
+            RichtextViewScreen(title: title ?? "", file: "", content: text),
+      ),
     );
+    return true;
   }
 
   static Future<bool> loadUrl(

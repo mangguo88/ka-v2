@@ -672,15 +672,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       } else {
         _currentServerForUrltest = result.data!;
         VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
-        _currentServer.latency = _currentServerForUrltest.history.delay > 0
-            ? _currentServerForUrltest.history.delay.toString()
-            : _currentServerForUrltest.history.error;
-
         ProxyConfig? proxy = ServerManager.getConfig().getByTag(
           _currentServerForUrltest.now,
         );
-        if (proxy != null) {
-          proxy.latency = _currentServer.latency;
+        // 只认比手动测更新的历史，旧历史不回填覆盖手动结果。
+        if (proxy == null ||
+            _currentServerForUrltest.history.time >= proxy.latencyTime) {
+          _currentServer.latency = _currentServerForUrltest.history.delay > 0
+              ? _currentServerForUrltest.history.delay.toString()
+              : _currentServerForUrltest.history.error;
+          if (proxy != null) {
+            proxy.latency = _currentServer.latency;
+            proxy.latencyTime = _currentServerForUrltest.history.time;
+          }
         }
         if (_currentServer.groupid == ServerManager.getUrltestGroupId() &&
             _currentServer.tag == kOutboundTagUrltest) {
@@ -1427,15 +1431,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           } else {
             _currentServerForUrltest = result.data!;
             VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
-            _currentServer.latency = _currentServerForUrltest.history.delay > 0
-                ? _currentServerForUrltest.history.delay.toString()
-                : _currentServerForUrltest.history.error;
-
             ProxyConfig? proxy = ServerManager.getConfig().getByTag(
               _currentServerForUrltest.now,
             );
-            if (proxy != null) {
-              proxy.latency = _currentServer.latency;
+            if (proxy == null ||
+                _currentServerForUrltest.history.time >= proxy.latencyTime) {
+              _currentServer.latency =
+                  _currentServerForUrltest.history.delay > 0
+                  ? _currentServerForUrltest.history.delay.toString()
+                  : _currentServerForUrltest.history.error;
+              if (proxy != null) {
+                proxy.latency = _currentServer.latency;
+                proxy.latencyTime = _currentServerForUrltest.history.time;
+              }
             }
             if (_currentServer.groupid == ServerManager.getUrltestGroupId() &&
                 _currentServer.tag == kOutboundTagUrltest) {

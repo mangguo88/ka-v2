@@ -1304,7 +1304,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               name: "项目地址",
               onPush: () async {
                 await UrlLauncherUtils.loadUrl(
-                  "https://github.com/mangguo88/ka-v2",
+                  "https://github.com/mangguo88/kav2",
                   mode: LaunchMode.externalApplication,
                 );
               },

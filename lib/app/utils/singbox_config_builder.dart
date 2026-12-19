@@ -1031,7 +1031,7 @@ class SingboxConfigBuilder {
       String? domainResolver,
     }) {
       final ret = <SingboxDNSServerOptions>[];
-      for (var i = 0; i < addresses.length; i++) {
+      for (var i = 0; i < addresses.length && ret.isEmpty; i++) {
         final entryTag = i == 0 ? tag : "$tag-${i + 1}";
         final entry = SingboxDNSServerOptions.parseAddress(
           addresses[i],
@@ -1725,6 +1725,13 @@ class SingboxConfigBuilder {
       "protocol": kOutboundTypeDns,
       "action": "hijack-dns",
     });
+    if (setting.privateDirect) {
+      route.rules.add({
+        "ip_is_private": true,
+        "outbound": kOutboundTagDirect,
+        "name": "ip_is_private",
+      });
+    }
     bool enableFakeIp = setting.dns.proxyResolveMode ==
         SettingConfigItemDNSProxyResolveMode.fakeip;
 
@@ -2529,14 +2536,6 @@ class SingboxConfigBuilder {
         "rewrite_ttl": 1,
         "disable_cache": true,
         "name": "[dns-fakeip]",
-      });
-    }
-
-    if (setting.privateDirect) {
-      route.rules.add({
-        "ip_is_private": true,
-        "outbound": kOutboundTagDirect,
-        "name": "ip_is_private",
       });
     }
 

@@ -399,6 +399,7 @@ class ServerUse {
 
 class TestOutboundPair {
   String groupid = "";
+  String tag = "";
   bool running = false;
 }
 
@@ -1030,7 +1031,7 @@ class ServerManager {
       _remoteReloading.removeWhere((element) => element == groupid);
       _remoteTrafficReloading.removeWhere((element) => element == groupid);
       _testingOutboundServerLatency.removeWhere(
-        (key, value) => removeGroupIds.contains(key),
+        (key, value) => removeGroupIds.contains(value.groupid),
       );
       for (var i = 0; i < _use.fav.length; ++i) {
         if (_use.fav[i].groupid == groupid) {
@@ -1335,8 +1336,9 @@ class ServerManager {
         for (int i = 0; i < item.testLatency.length; ++i) {
           TestOutboundPair pair = TestOutboundPair();
           pair.groupid = item.groupid;
+          pair.tag = item.testLatency[i];
           pair.running = false;
-          _testingOutboundServerLatency[item.testLatency[i]] = pair;
+          _testingOutboundServerLatency["${item.groupid}|${pair.tag}"] = pair;
           item.testLatency.removeAt(i);
           --i;
           if (_testingOutboundServerLatency.length >= maxTestLatency) {
@@ -1351,8 +1353,9 @@ class ServerManager {
           }
           TestOutboundPair pair = TestOutboundPair();
           pair.groupid = item.groupid;
+          pair.tag = item.testLatencyIndepends[i];
           pair.running = false;
-          _testingOutboundServerLatency[item.testLatencyIndepends[i]] = pair;
+          _testingOutboundServerLatency["${item.groupid}|${pair.tag}"] = pair;
           item.testLatencyIndepends.removeAt(i);
           --i;
           if (_testingOutboundServerLatency.length >= maxTestLatency) {
@@ -1403,12 +1406,12 @@ class ServerManager {
     var testOutboundServerLatencying = {};
     testOutboundServerLatencying.addAll(_testingOutboundServerLatency);
 
-    testOutboundServerLatencying.forEach((tag, value) {
+    testOutboundServerLatencying.forEach((key, value) {
       if (value.running) {
         return;
       }
       value.running = true;
-      _testOutboundLatencyForServer(tag, value.groupid);
+      _testOutboundLatencyForServer(value.tag, value.groupid);
     });
   }
 
@@ -1417,7 +1420,7 @@ class ServerManager {
   }
 
   static bool isTestOutboundServerLatencying(String groupid, String tag) {
-    final pair = _testingOutboundServerLatency[tag];
+    final pair = _testingOutboundServerLatency["$groupid|$tag"];
     if (pair == null) {
       return false;
     }
@@ -1440,7 +1443,7 @@ class ServerManager {
   ) async {
     ServerConfigGroupItem? item = getByGroupId(groupid);
     if (item == null) {
-      _testingOutboundServerLatency.remove(tag);
+      _testingOutboundServerLatency.remove("$groupid|$tag");
       _onEventTestOutboundLatency.forEach((key, valueCallback) {
         valueCallback(groupid, tag, false, false);
       });
@@ -1449,7 +1452,7 @@ class ServerManager {
     }
     ProxyConfig? config = item.getByTag(tag);
     if (config == null) {
-      _testingOutboundServerLatency.remove(tag);
+      _testingOutboundServerLatency.remove("$groupid|$tag");
       _onEventTestOutboundLatency.forEach((key, valueCallback) {
         valueCallback(groupid, tag, false, false);
       });
@@ -1459,7 +1462,7 @@ class ServerManager {
 
     String disableKey = ServerUse.getDisableKey(config);
     if (_use.disable.contains(disableKey)) {
-      _testingOutboundServerLatency.remove(tag);
+      _testingOutboundServerLatency.remove("$groupid|$tag");
       _onEventTestOutboundLatency.forEach((key, valueCallback) {
         valueCallback(groupid, tag, false, false);
       });
@@ -1499,7 +1502,7 @@ class ServerManager {
 
     if (result.error != null) {
       updateByDelayResult({"err": result.error!.message}, config);
-      _testingOutboundServerLatency.remove(tag);
+      _testingOutboundServerLatency.remove("$groupid|$tag");
       _onEventTestOutboundLatency.forEach((key, valueCallback) {
         valueCallback(groupid, tag, false, false);
       });
@@ -1517,7 +1520,7 @@ class ServerManager {
         "_testOutboundLatencyForServer exception $groupid $tag ${config.server} ${err.toString()} ",
       );
     }
-    _testingOutboundServerLatency.remove(tag);
+    _testingOutboundServerLatency.remove("$groupid|$tag");
     _onEventTestOutboundLatency.forEach((key, valueCallback) {
       valueCallback(groupid, tag, false, false);
     });
@@ -1528,9 +1531,11 @@ class ServerManager {
 
   static void updateByDelay(String delay, ProxyConfig config) {
     config.latency = delay;
+    config.latencyTime = DateTime.now().millisecondsSinceEpoch;
     if (config.raw != null) {
       config.raw["groupid"] = config.groupid;
       config.raw["latency"] = config.latency;
+      config.raw["latency_time"] = config.latencyTime;
       config.raw["attach"] = config.attach;
       config.raw["outlet_ip"] = config.outletip;
       config.raw["outlet_region"] = config.outletregion;
@@ -1548,10 +1553,12 @@ class ServerManager {
       // 就把节点从分组里永久删除。现在失败只存 -1，错误文本只进日志。
       config.latency = "-1";
     }
+    config.latencyTime = DateTime.now().millisecondsSinceEpoch;
 
     if (config.raw != null) {
       config.raw["groupid"] = config.groupid;
       config.raw["latency"] = config.latency;
+      config.raw["latency_time"] = config.latencyTime;
       config.raw["attach"] = config.attach;
       config.raw["outlet_ip"] = config.outletip;
       config.raw["outlet_region"] = config.outletregion;

@@ -10,9 +10,11 @@ import 'package:tuple/tuple.dart';
 class CurrentServerForSelectorHistory {
   int delay = 0;
   String error = "";
+  int time = 0;
   void clear() {
     delay = 0;
     error = "";
+    time = 0;
   }
 
   void fromJson(Map<String, dynamic>? map) {
@@ -21,6 +23,7 @@ class CurrentServerForSelectorHistory {
     }
     delay = map["delay"] ?? 0;
     error = map["err"] ?? "";
+    time = DateTime.tryParse(map["time"] ?? "")?.millisecondsSinceEpoch ?? 0;
   }
 }
 

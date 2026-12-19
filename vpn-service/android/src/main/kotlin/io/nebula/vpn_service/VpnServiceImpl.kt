@@ -269,12 +269,15 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun extractAssetsIfNeeded(baseDir: File) {
         val marker = File(baseDir, "flutter_assets/assets/datas/.extracted")
-        if (marker.exists()) {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val version = "${info.longVersionCode}-${info.lastUpdateTime}"
+        if (marker.exists() && marker.readText() == version) {
             return
         }
+        File(baseDir, "flutter_assets/assets/datas").deleteRecursively()
         copyAssetDir("flutter_assets/assets/datas", File(baseDir, "flutter_assets/assets/datas"))
         marker.parentFile?.mkdirs()
-        marker.writeText("ok")
+        marker.writeText(version)
     }
 
     private fun copyAssetDir(assetPath: String, target: File) {
