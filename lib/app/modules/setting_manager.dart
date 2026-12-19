@@ -219,6 +219,9 @@ class SettingConfigItemUI {
   // 放左边）。改完立即生效，不用重启。
   String toolbarPosition = "left";
 
+  // karing-v2：右侧信息栏宽度（aa 2026-12-19：默认缩小、拖边线调宽记住）。
+  int rightPanelWidth = 240;
+
   Map<String, dynamic> toJson() => {
     'theme': theme,
     'theme_accent': themeAccent,
@@ -231,6 +234,7 @@ class SettingConfigItemUI {
     'show_diversion_group': showDiversionGroup,
     'font_scale': fontScale,
     'toolbar_position': toolbarPosition,
+    'right_panel_width': rightPanelWidth,
     'auto_orientation': autoOrientation,
     'hide_dock_icon': hideDockIcon,
     'exclude_from_recent': excludeFromRecent,
@@ -266,6 +270,7 @@ class SettingConfigItemUI {
     }
     // karing-v2：工具栏位置只认 top/left，非法值回落到 left。
     toolbarPosition = map["toolbar_position"] ?? "left";
+    rightPanelWidth = (map["right_panel_width"] as num?)?.toInt() ?? 240;
     if (toolbarPosition != "top" && toolbarPosition != "left") {
       toolbarPosition = "left";
     }
@@ -2110,7 +2115,7 @@ class SettingConfig {
 
   String autoUpdateChannel = "stable"; //stable, beta
   bool checkByProxy = false;
-  bool autoDownloadUpdatePkg = true;
+  bool autoDownloadUpdatePkg = false;
   String originSBProfile = "";
   int htmlBoardPort = htmlBoardPortDefault;
 
@@ -2370,7 +2375,7 @@ class SettingConfig {
     }
     checkByProxy =
         map["check_by_proxy"] ?? map["update_when_connected"] ?? false;
-    autoDownloadUpdatePkg = map["auto_download_udpate_pkg"] ?? true;
+    autoDownloadUpdatePkg = map["auto_download_udpate_pkg"] ?? false;
     originSBProfile = map["origin_sb_profile"] ?? "";
     htmlBoardPort = map["html_board_port"] ?? htmlBoardPortDefault;
   }

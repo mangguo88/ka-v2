@@ -116,7 +116,15 @@ class AutoUpdateManager {
   }
 
   static Future<void> init() async {
+    // karing-v2：断开上游更新检查（aa 2026-12-19 按 A 改）：不再拉
+    // dot.karing.app/autoupdate.json，上游发新版不弹红点、不自动下
+    // 上游安装包；清掉已存的上游版本记录，更新只跳自己的 Releases。
     _fileSaver.setSavePath(await PathUtils.autoUpdateFilePath());
+    await load();
+    _versionCheck.clear();
+    save();
+    return;
+    // ignore: dead_code
     await load();
     String version = AppUtils.getBuildinVersion();
 
@@ -169,8 +177,8 @@ class AutoUpdateManager {
   }
 
   static void updateChannelChanged() {
+    // karing-v2：上游更新检查已断开，切换渠道不再触发检查。
     _versionCheck.clear();
-    _check();
   }
 
   static AutoUpdateCheckVersion getVersionCheck() {
@@ -198,6 +206,9 @@ class AutoUpdateManager {
   }
 
   static Future<String?> checkReplace() async {
+    // karing-v2：不再提供已下载的上游安装包，点更新走自己的 Releases。
+    return null;
+    // ignore: dead_code
     if (!isSupport()) {
       return null;
     }
@@ -223,6 +234,9 @@ class AutoUpdateManager {
   }
 
   static Future<void> download() async {
+    // karing-v2：自动下载上游安装包已关闭（aa 2026-12-19 按 A 改）。
+    return;
+    // ignore: dead_code
     if (!SettingManager.getConfig().autoDownloadUpdatePkg) {
       return;
     }

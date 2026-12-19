@@ -105,7 +105,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   // karing-v2：右侧栏显示开关（宽屏默认打开），关闭后顶栏按钮可重新打开。
   bool _showRightPanel = true;
-  int _rightTabIndex = 0;
+  // karing-v2：右侧栏折叠开关与宽度（aa 2026-12-19：默认缩小、
+  // 拖边线调宽记住、折叠按钮收起/展开）。
+  bool _rightPanelFolded = false;
+  double? _rightPanelWidth;
+  final ValueNotifier<List<ConnectionIn>> _connectionsNotifier =
+      ValueNotifier<List<ConnectionIn>>([]);
 
   // karing-v2：顶栏中间控件横向滚动的控制器（aa 2026-12-08：窗口窄时
   // 后面的图标要能滑动查看）。给 Scrollbar 和 SingleChildScrollView
@@ -713,8 +718,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     Connections con = Connections();
     try {
       var obj = jsonDecode(connections);
-      con.fromJson(obj, false);
+      con.fromJson(obj, true);
     } catch (err) {}
+    _connectionsNotifier.value = con.connectionsIn;
     if (con.startTime != null) {
       final startDurationNotify = DateTime.now()
           .difference(con.startTime!)
@@ -2653,10 +2659,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                   // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
                                   if (_showRightPanel &&
                                       windowSize.width >= 900)
-                                    SizedBox(
-                                      width: 320,
-                                      child: _buildRightPanel(),
-                                    ),
+                                    _buildRightPanelArea(),
                                 ],
                               ),
                             ),
@@ -2705,7 +2708,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                             ),
                             // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
                             if (_showRightPanel && windowSize.width >= 900)
-                              SizedBox(width: 320, child: _buildRightPanel()),
+                              _buildRightPanelArea(),
                           ],
                         ),
                       ),
@@ -3616,52 +3619,94 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     await TunCard.setEnabled(context, value, onValueChanged: onTunChanged);
   }
 
-  /// karing-v2：右侧栏。
-  /// 三个标签必须一行显示不换行（Expanded + 单行省略 + 12 号字），
-  /// 右上角 × 关闭，内容只读现有通知器和当前节点数据，不新增逻辑。
+  /// karing-v2：右侧栏区域（aa 2026-12-19）：默认宽度缩小（240）、
+  /// 拖左边线随意调宽并记住、折叠按钮收起成窄条再展开。
+  Widget _buildRightPanelArea() {
+    final theme = Theme.of(context);
+    if (_rightPanelFolded) {
+      return Container(
+        width: 36,
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerLow,
+          border: Border(left: BorderSide(color: theme.dividerColor)),
+        ),
+        child: Column(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.chevron_left, size: 20),
+              tooltip: "展开",
+              onPressed: () {
+                setState(() {
+                  _rightPanelFolded = false;
+                });
+              },
+            ),
+          ],
+        ),
+      );
+    }
+    _rightPanelWidth ??=
+        SettingManager.getConfig().ui.rightPanelWidth.toDouble();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MouseRegion(
+          cursor: SystemMouseCursors.resizeLeftRight,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragUpdate: (details) {
+              setState(() {
+                _rightPanelWidth =
+                    (_rightPanelWidth! - details.delta.dx).clamp(180, 560);
+              });
+            },
+            onHorizontalDragEnd: (_) {
+              SettingManager.getConfig().ui.rightPanelWidth =
+                  _rightPanelWidth!.round();
+              SettingManager.setDirty(true);
+              SettingManager.save();
+            },
+            child: Container(
+              width: 8,
+              color: ThemeDefine.kColorGreenBright.withValues(alpha: 0.35),
+            ),
+          ),
+        ),
+        SizedBox(width: _rightPanelWidth, child: _buildRightPanel()),
+      ],
+    );
+  }
+
+  /// karing-v2：右侧栏一栏显示全部内容（aa 2026-12-19：三栏改一栏、
+  /// 每条信息横线分隔；连接信息也在这里显示）。
   Widget _buildRightPanel() {
     final theme = Theme.of(context);
-    const tabs = ["信息", "当前代理", "当前连接"];
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        border: Border(left: BorderSide(color: theme.dividerColor)),
       ),
       child: Column(
         children: [
           Row(
             children: [
-              for (int i = 0; i < tabs.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () {
-                      setState(() {
-                        _rightTabIndex = i;
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: _rightTabIndex == i
-                                ? ThemeDefine.kColorGreenBright
-                                : Colors.transparent,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                      child: Text(
-                        tabs[i],
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
+              const Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Text(
+                    "信息",
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                   ),
                 ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.chevron_right, size: 20),
+                tooltip: "折叠",
+                onPressed: () {
+                  setState(() {
+                    _rightPanelFolded = true;
+                  });
+                },
+              ),
               IconButton(
                 icon: const Icon(Icons.close, size: 20),
                 tooltip: "关闭",
@@ -3676,7 +3721,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           const Divider(height: 1),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               children: _buildRightPanelBody(),
             ),
           ),
@@ -3685,18 +3730,42 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
+  Widget _panelSection(String title, List<Widget> children) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 6),
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: ThemeDefine.kColorGreenBright,
+            ),
+          ),
+        ),
+        ...children,
+        const Divider(height: 16),
+      ],
+    );
+  }
+
   List<Widget> _buildRightPanelBody() {
-    if (_rightTabIndex == 1) {
-      // karing-v2：首页显示开关——当前节点/延迟。
-      final ui = SettingManager.getConfig().ui;
-      return [
+    final ui = SettingManager.getConfig().ui;
+    return [
+      _panelSection("信息", [
+        _labeledNotifier("运行时间", _widgetOptions.runtimeInfo),
+        _labeledNotifier("内存", _widgetOptions.memoryInfo),
+        _labeledNotifier("连接数", _widgetOptions.connectionsInfo),
+      ]),
+      _panelSection("当前代理", [
         if (ui.showCurrentServer) Text("当前节点：${_currentServer.tag}"),
-        if (ui.showCurrentServer) const SizedBox(height: 8),
         if (ui.showLatency)
           Text(
             "延迟：${_currentServer.latency.isEmpty ? "—" : "${_currentServer.latency} ms"}",
           ),
-        if (ui.showLatency) const SizedBox(height: 12),
+        const SizedBox(height: 8),
         ServerSelectCard(
           server: _currentServer,
           serverUrltest: _currentServerForUrltest,
@@ -3704,22 +3773,51 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             await onTapServerSelect();
           },
         ),
-      ];
-    }
-    if (_rightTabIndex == 2) {
-      return [
-        _notifierText(_widgetOptions.connectionsInfo),
-        _notifierText(_widgetOptions.outletIpByCurrentSelectedInfo),
-      ];
-    }
-    return [
-      _notifierText(_widgetOptions.runtimeInfo),
-      _notifierText(_widgetOptions.memoryInfo),
-      _notifierText(_widgetOptions.connectionsInfo),
+        _labeledNotifier("出口 IP", _widgetOptions.outletIpByCurrentSelectedInfo),
+      ]),
+      _panelSection("当前连接", [
+        ValueListenableBuilder<List<ConnectionIn>>(
+          valueListenable: _connectionsNotifier,
+          builder: (context, connections, _) {
+            if (connections.isEmpty) {
+              return const Text("暂无连接");
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final con in connections) ...[
+                  _connectionItem(con),
+                  const Divider(height: 16),
+                ],
+              ],
+            );
+          },
+        ),
+      ]),
     ];
   }
 
-  Widget _notifierText(HomeWidgetCard1Options? options) {
+  Widget _connectionItem(ConnectionIn con) {
+    final meta = con.metadata;
+    final host = meta.host.isNotEmpty ? meta.host : meta.destinationIP;
+    final process = meta.processPath.isNotEmpty
+        ? meta.processPath.split(RegExp(r"[\\/]")).last
+        : meta.packageName;
+    final lines = <String>[
+      if (host.isNotEmpty) "$host:${meta.destinationPort}",
+      if (meta.sourceIP.isNotEmpty)
+        "${meta.sourceIP}:${meta.sourcePort} ${meta.protocol}".trim(),
+      if (process.isNotEmpty) process,
+      "↑ ${ProxyConfUtils.convertTrafficToStringDouble(con.upload)} "
+          "↓ ${ProxyConfUtils.convertTrafficToStringDouble(con.download)}",
+      if (con.rule.isNotEmpty)
+        con.rulePayload.isEmpty ? con.rule : "${con.rule}=${con.rulePayload}",
+      if (con.chains.isNotEmpty) con.chains.join(" → "),
+    ];
+    return Text(lines.join("\n"), style: const TextStyle(fontSize: 12));
+  }
+
+  Widget _labeledNotifier(String label, HomeWidgetCard1Options? options) {
     if (options == null) {
       return const SizedBox.shrink();
     }
@@ -3730,8 +3828,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           return const SizedBox.shrink();
         }
         return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(value),
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text("$label：$value"),
         );
       },
     );

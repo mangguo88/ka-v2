@@ -44,7 +44,6 @@ import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/themes.dart';
 import 'package:kav2/screens/urltest_settings_screen.dart';
 import 'package:kav2/screens/useragent_settings_screen.dart';
-import 'package:kav2/screens/version_update_screen.dart';
 import 'package:kav2/screens/webview_helper.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/text_field.dart';
@@ -254,8 +253,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
   Future<List<GroupItem>> getGroupOptions() async {
     final tcontext = Translations.of(context);
 
-    AutoUpdateCheckVersion versionCheck = AutoUpdateManager.getVersionCheck();
-    String? installer = await AutoUpdateManager.checkReplace();
     var settingConfig = SettingManager.getConfig();
 
     List<Notice> notices = NoticeManager.getNotices();
@@ -1196,22 +1193,16 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          if (versionCheck.newVersion) ...[
-            GroupItemOptions(
-              pushOptions: GroupItemPushOptions(
-                name: tcontext.SettingsScreen.hasNewVersion(
-                  p: versionCheck.version,
-                ),
-                reddot: versionCheck.newVersion,
-                reddotColor: installer != null
-                    ? Colors.red
-                    : Colors.red.withValues(alpha: 0.5),
-                onPush: () async {
-                  await onTapNewVersion();
-                },
-              ),
+          // karing-v2：上游更新检查已断开，不再弹新版本红点；
+          // 更新入口常显，点开跳自己的 kav2 Releases（aa 2026-12-19）。
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "更新版本",
+              onPush: () async {
+                await onTapNewVersion();
+              },
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -1435,35 +1426,12 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
   }
 
   Future<void> onTapNewVersion() async {
-    AutoUpdateCheckVersion versionCheck = AutoUpdateManager.getVersionCheck();
-    if (!versionCheck.newVersion) {
-      setState(() {});
-      return;
-    }
-
-    //item-beta://testflight.apple.com/join/RLU59OsJ or https://testflight.apple.com/join/RLU59OsJ
-    // karing-v2：更新只跳自己的仓库，忽略上游远程配置的 download
-    // 地址（aa 2026-12-19：不要跳转到别的项目地址）。
-    String url = RemoteConfig.kDefaultDownload;
-    if (AutoUpdateManager.isSupport()) {
-      String? installerNew = await AutoUpdateManager.checkReplace();
-      if (installerNew != null) {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            settings: VersionUpdateScreen.routeSettings(),
-            builder: (context) => const VersionUpdateScreen(),
-          ),
-        );
-      } else {
-        await UrlLauncherUtils.loadUrl(
-          url,
-          mode: LaunchMode.externalApplication,
-        );
-      }
-    } else {
-      await UrlLauncherUtils.loadUrl(url, mode: LaunchMode.externalApplication);
-    }
+    // karing-v2：更新只跳自己的仓库 Releases，不装上游安装包
+    // （aa 2026-12-19 按 A 改：断开上游更新检查和自动下载）。
+    await UrlLauncherUtils.loadUrl(
+      RemoteConfig.kDefaultDownload,
+      mode: LaunchMode.externalApplication,
+    );
   }
 
   Future<void> onTapAddProfile() async {
