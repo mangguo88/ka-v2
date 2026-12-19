@@ -56,9 +56,23 @@ class VPNService {
   static int _watchdogTries = 0;
   static bool _operationInProgress = false;
   static Timer? _watchdogTimer;
+  static DateTime? _lastWatchdogRestartAt;
 
-  static void _scheduleWatchdogRestart() {
+  // karing-v2 (aa 2026-12-19): only a real core process exit (or an
+  // Android native disconnect) may trigger the watchdog. Explicit
+  // stop()/restart() disconnects carry reason=stop and are ignored,
+  // so direct traffic is never interrupted by keepalive while the
+  // core is alive. Debounce: wait, then re-check the core is really
+  // down before restarting; at most one restart per 30s, max 3.
+  static void _scheduleWatchdogRestart(Map<String, String> params) {
+    final reason = params['reason'] ?? '';
+    if (reason != 'process_exit' && reason != 'native') {
+      return;
+    }
     if (!_wantRunning || _operationInProgress) {
+      return;
+    }
+    if (_watchdogTimer?.isActive ?? false) {
       return;
     }
     if (_watchdogTries >= 3) {
@@ -66,26 +80,43 @@ class VPNService {
       _wantRunning = false;
       return;
     }
-    _watchdogTries++;
-    final delay = Duration(seconds: 2 * _watchdogTries);
-    Log.w("VPNService watchdog: core exited unexpectedly, "
-        "restart $_watchdogTries/3 in ${delay.inSeconds}s");
-    _watchdogTimer?.cancel();
-    _watchdogTimer = Timer(delay, () async {
+    final last = _lastWatchdogRestartAt;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(seconds: 30)) {
+      Log.w("VPNService watchdog: restart suppressed (30s debounce)");
+      return;
+    }
+    Log.w("VPNService watchdog: core down reason=$reason "
+        "exit_code=${params['exit_code'] ?? '-'}; verifying in 3s");
+    _watchdogTimer = Timer(const Duration(seconds: 3), () async {
       if (!_wantRunning || _operationInProgress) {
         return;
       }
       if (await getStarted()) {
+        Log.w("VPNService watchdog: core is back, no restart");
         _watchdogTries = 0;
         return;
       }
+      _watchdogTries++;
+      _lastWatchdogRestartAt = DateTime.now();
+      Log.w("VPNService watchdog: restarting core "
+          "($_watchdogTries/3)");
       final err = await start(const Duration(seconds: 30));
       if (err == null) {
         _watchdogTries = 0;
+        // The disconnected handler cleaned the system proxy; put it
+        // back the same way restart() does, else the browser stops
+        // being captured after a watchdog restart.
+        if (Platform.isWindows) {
+          await setSystemProxy(
+            SettingManager.getConfig().proxyMode !=
+                SettingConfig.proxyModeDirect,
+          );
+        }
         Log.w("VPNService watchdog: core restarted ok");
       } else {
         Log.w("VPNService watchdog: restart failed ${err.message}");
-        _scheduleWatchdogRestart();
+        _scheduleWatchdogRestart(params);
       }
     });
   }
@@ -130,7 +161,7 @@ class VPNService {
       }
 
       if (state == FlutterVpnServiceState.disconnected) {
-        _scheduleWatchdogRestart();
+        _scheduleWatchdogRestart(params);
       }
       for (var callback in onEventStateChanged) {
         callback(state, params);

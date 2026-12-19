@@ -30,7 +30,7 @@ class SSJsonData {
     server = map["server"] ?? "";
     var portRaw = map["server_port"];
     if (portRaw is String) {
-      server_port = int.parse(portRaw);
+      server_port = int.tryParse(portRaw) ?? 0;
     } else if (portRaw is int) {
       server_port = portRaw;
     }

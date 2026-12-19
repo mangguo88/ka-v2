@@ -2712,7 +2712,10 @@ class GroupHelper {
     int? proxyPort = started ? setting.proxy.mixedDirectPort : null;
 
     List<String> hosts = ips.split(",");
-    int targetPort = int.parse(port);
+    int? targetPort = int.tryParse(port);
+    if (targetPort == null || targetPort <= 0 || targetPort > 65535) {
+      return;
+    }
     String? targetHost;
     ReturnResult<String>? result;
 

@@ -20,14 +20,10 @@ abstract final class HttpUtils {
     List<String> list = [];
     list.addAll(SettingConfig.kUserAgentList);
     list.addAll(SettingManager.getConfig().userAgents);
-    // test https://sub.biabama.xyz/tXIgVSV83AQd/34ceb17d-0d99-4bbd-a7a4-933736de9314/#subyou%20nafas HiddifyNext
-    //test https://dy.smjc.top/api/v1/client/subscribe?token=688249cc353504b0db5c185416bc0eaf   NekoBox/Android/1.3.1 (Prefer ClashMeta Format)  这个必须放最前面,否则无效
     return list;
   }
 
   static String getUserAgentsString() {
-    // test https://sub.biabama.xyz/tXIgVSV83AQd/34ceb17d-0d99-4bbd-a7a4-933736de9314/#subyou%20nafas HiddifyNext
-    //test https://dy.smjc.top/api/v1/client/subscribe?token=688249cc353504b0db5c185416bc0eaf   NekoBox/Android/1.3.1 (Prefer ClashMeta Format)  这个必须放最前面,否则无效
     return getUserAgents().join(";");
   }
 

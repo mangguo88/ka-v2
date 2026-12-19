@@ -152,7 +152,7 @@ abstract final class Kav2Utils {
     RemoteISPConfig rc = RemoteISPConfig();
     String url = await UrlLauncherUtils.reorganizationUrlWithAnchor(
         RemoteConfigManager.getConfig().ispPrepare(ispId),
-        bodyLen: int.parse(ispId));
+        bodyLen: int.tryParse(ispId) ?? 0);
     late ReturnResult<String> response;
     List<int?> ports = await VPNService.getPortsByPrefer(false);
     for (var port in ports) {

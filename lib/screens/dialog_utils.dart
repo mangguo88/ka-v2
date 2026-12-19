@@ -416,21 +416,12 @@ class DialogUtils {
                     if (!context.mounted) {
                       return;
                     }
-                    if (textControllerL.text.isNotEmpty &&
-                        textControllerR.text.isNotEmpty &&
-                        callback(
-                          Tuple2(
-                            int.parse(textControllerL.text),
-                            int.parse(textControllerR.text),
-                          ),
-                        )) {
-                      Navigator.pop(
-                        context,
-                        Tuple2(
-                          int.parse(textControllerL.text),
-                          int.parse(textControllerR.text),
-                        ),
-                      );
+                    int? valueL = int.tryParse(textControllerL.text);
+                    int? valueR = int.tryParse(textControllerR.text);
+                    if (valueL != null &&
+                        valueR != null &&
+                        callback(Tuple2(valueL, valueR))) {
+                      Navigator.pop(context, Tuple2(valueL, valueR));
                     }
                   },
                 ),

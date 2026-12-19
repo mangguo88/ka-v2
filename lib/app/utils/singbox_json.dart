@@ -5278,7 +5278,6 @@ class SingboxJsonDialerOptions {
     }
     if (tcp_fast_open != null) {
       //ret['tcp_fast_open'] =  tcp_fast_open; //singbox tcp_fast_open 有bug会崩溃或者报错set read deadline,暂时全部屏蔽
-      //测试:https://sub.sanfen017.xyz/api/v1/client/subscribe?token=528b2849170944806676657b916996ee&flag=shadowrocket
     }
     if (tcp_multi_path != null) {
       ret['tcp_multi_path'] = tcp_multi_path;

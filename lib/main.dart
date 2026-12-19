@@ -43,6 +43,24 @@ void main(List<String> args) async {
   return;*/
 
   WidgetsFlutterBinding.ensureInitialized();
+  // KAV2 第一批全修（aa 2026-12-19 批准）：全局异常兜底。
+  // 框架异常与未捕获异步异常只记日志、不让应用直接崩掉；
+  // 不上报（统计/Sentry 通道已断开或为空实现）。
+  FlutterError.onError = (FlutterErrorDetails details) {
+    try {
+      Log.w(
+        'FlutterError: ${details.exceptionAsString()}\n${details.stack}',
+      );
+    } catch (err) {}
+    FlutterError.presentError(details);
+  };
+  WidgetsBinding.instance.platformDispatcher.onError =
+      (Object error, StackTrace stack) {
+    try {
+      Log.w('Uncaught error: $error\n$stack');
+    } catch (err) {}
+    return true;
+  };
   HttpOverridesUtils.install();
   await LocaleSettings.useDeviceLocale();
   await VPNService.initABI();

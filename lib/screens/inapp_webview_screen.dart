@@ -826,16 +826,6 @@ class _InAppWebViewScreenState extends State<InAppWebViewScreen> {
           self.onerror(event);
         }
     });
-    window.karing.callHandler('openUrl', 'kav2://install-config?url=dHJvamFuOi8vNDFiZWM0OTItY2Q3OS00YjU3LTlhMTUtN2QyYmIwMGZjZmNhQDE2My4xMjMuMTkyLjU3OjQ0Mz9hbGxvd0luc2VjdXJlPTEjJUYwJTlGJTg3JUJBJUYwJTlGJTg3JUI4JTIwX1VTXyVFNyVCRSU4RSVFNSU5QiVCRHx0cm9qYW46Ly9hOGY1NGY0ZS0xZDlkLTQ0ZTQtOWVmNy01MGVlN2JhODk1NjFAamsuamtrLmtpc3NraXNzLnBybzoxODg3P2FsbG93SW5zZWN1cmU9MSMlRjAlOUYlODclQjAlRjAlOUYlODclQjclMjBfS1JfJUU5JTlGJUE5JUU1JTlCJUJE#testname').then(function(result) {
-        console.log(result);
-        return result;
-    }).catch(function() {
-        var event = new Event('error');
-        self.dispatchEvent(event);
-        if (self.onerror != null) {
-          self.onerror(event);
-        }
-    });
      window.karing.callHandler('openUrl', 'kav2://disconnect').then(function(result) {
         console.log(result);
         return result;

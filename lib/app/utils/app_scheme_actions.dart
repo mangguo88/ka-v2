@@ -1,6 +1,6 @@
 abstract final class AppSchemeActions {
   static String scheme() {
-    return "karing";
+    return "kav2";
   }
 
   static String installConfigAction() {

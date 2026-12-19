@@ -127,8 +127,9 @@ class FlutterVpnService {
   static void Function(FlutterVpnServiceState state, Map<String, String> params)?
       _stateCallback;
 
-  static void _fireState(FlutterVpnServiceState state) {
-    _stateCallback?.call(state, {});
+  static void _fireState(FlutterVpnServiceState state,
+      [Map<String, String> params = const {}]) {
+    _stateCallback?.call(state, params);
   }
 
   // karing-v2：安卓真核心 channel。原生侧 VpnServicePlugin/VpnServiceImpl
@@ -167,7 +168,7 @@ class FlutterVpnService {
       } else if (state == FlutterVpnServiceState.disconnected) {
         _serviceStartTime = null;
       }
-      _fireState(state);
+      _fireState(state, const {'reason': 'native'});
     }, onError: (_) {});
   }
 
@@ -695,7 +696,11 @@ class FlutterVpnService {
       if (identical(_serviceProcess, process)) {
         _serviceProcess = null;
         _serviceProcessExited = true;
-        _fireState(FlutterVpnServiceState.disconnected);
+        // karing-v2: tag the origin so the keepalive watchdog only
+        // reacts to a real core process exit, never to an explicit
+        // stop()/restart() disconnect (aa 2026-12-19).
+        _fireState(FlutterVpnServiceState.disconnected,
+            {'reason': 'process_exit', 'exit_code': '$code'});
       }
       logSink?.close().catchError((_) {});
       errSink?.close().catchError((_) {});
@@ -765,7 +770,7 @@ class FlutterVpnService {
       _prevDownloadTotal = 0;
       _prevTrafficAt = null;
       _serviceStartTime = null;
-      _fireState(FlutterVpnServiceState.disconnected);
+      _fireState(FlutterVpnServiceState.disconnected, const {'reason': 'stop'});
       return;
     }
     final process = _serviceProcess;
@@ -794,7 +799,7 @@ class FlutterVpnService {
     _prevDownloadTotal = 0;
     _prevTrafficAt = null;
     _serviceStartTime = null;
-    _fireState(FlutterVpnServiceState.disconnected);
+    _fireState(FlutterVpnServiceState.disconnected, const {'reason': 'stop'});
   }
 
   static Future<void> setSystemProxy(ProxyOption options) async {}

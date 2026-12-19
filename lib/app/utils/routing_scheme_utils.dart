@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:kav2/app/modules/server_manager.dart';
+import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/utils/convert_utils.dart';
 import 'package:kav2/app/utils/file_utils.dart';
 import 'package:kav2/app/utils/path_utils.dart';
@@ -1044,6 +1045,9 @@ class V2rayRoutingSchemes {
   // ---- 持久化：单独 JSON 文件放配置目录，跟分流规则组
   //（karing_routing_group.json）同一套存取方式：FileSaver + 内存缓存。
   static V2rayRoutingSchemes? _cache;
+  // KAV2 第一批全修：上次保存的内容快照，save() 时比对，
+  // 内容变了才标 dirty（dispose 无改动保存不触发重载）。
+  static String? _lastSavedJson;
   static String _savePath = "";
   static final FileSaver _fileSaver = FileSaver();
 
@@ -1080,6 +1084,7 @@ class V2rayRoutingSchemes {
     if (fixedBlackChicken) {
       await save();
     }
+    _lastSavedJson = jsonEncode(ret.toJson());
     return ret;
   }
 
@@ -1112,6 +1117,7 @@ class V2rayRoutingSchemes {
     // 第 48 点：内存里同样去掉“黑五鸡”（写回文件由 load() 负责）。
     ret.removePresetBlackChicken();
     _cache = ret;
+    _lastSavedJson = jsonEncode(ret.toJson());
     return ret;
   }
 
@@ -1122,6 +1128,13 @@ class V2rayRoutingSchemes {
     try {
       await _filePath();
       await _fileSaver.saveAsJson(_cache);
+      // KAV2 第一批全修（aa 2026-12-19 批准）：v2 规则编辑保存
+      // 标 dirty，已连接时回主页会重载生效，不再改了不生效。
+      String currentJson = jsonEncode(_cache!.toJson());
+      if (currentJson != _lastSavedJson) {
+        _lastSavedJson = currentJson;
+        SettingManager.setDirty(true);
+      }
     } catch (err) {}
   }
 

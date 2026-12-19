@@ -79,6 +79,10 @@ abstract final class AnalyticsUtils {
       Map<String, Object?>? parameters,
       bool forceSubmit = false,
       bool repeatable = false}) async {
+    // KAV2 第一批全修（aa 2026-12-19 批准）：断开统计上报，
+    // 不再往 outpost.karing.app 发送设备/地区/版本等数据。
+    return;
+    // ignore: dead_code
     try {
       if (_analyticsEventType != analyticsEventTypeOnlyActive) {
         if (RemoteConfigManager.rejectAnalyticsSubmit()) {

@@ -5,7 +5,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:kav2/app/local_services/vpn_service.dart';
-import 'package:kav2/app/modules/remote_config_manager.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/runtime/return_result.dart';
 import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
@@ -269,9 +268,10 @@ class NoticeManager {
   static final NoticeLoadAndCheck _selfNotice = NoticeLoadAndCheck();
 
   static Future<void> init() async {
-    var remoteConfig = RemoteConfigManager.getConfig();
-
-    _selfNotice.url = remoteConfig.notice;
+    // KAV2 第一批全修（aa 2026-12-19 批准）：断开上游通知通道，
+    // 不再拉取 dot.karing.app/notice2.json；url 留空使 check()
+    // 直接返回，只保留本地法律声明通知（_seedFirstUseNotice）。
+    _selfNotice.url = "";
     _selfNotice.filePath = await PathUtils.noticeFilePath();
     _selfNotice.checkUpdate = _onCheckUpdate;
     await _selfNotice.load();

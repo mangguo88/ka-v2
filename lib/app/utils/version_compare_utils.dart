@@ -4,8 +4,8 @@ class VersionCompareUtils {
     List<String> v2 = ver2.split(".");
     if (v1.length == v2.length) {
       for (int i = 0; i < v1.length; ++i) {
-        int n1 = int.parse(v1[i]);
-        int n2 = int.parse(v2[i]);
+        int n1 = int.tryParse(v1[i]) ?? 0;
+        int n2 = int.tryParse(v2[i]) ?? 0;
         if (n1 < n2) {
           return -1;
         }
