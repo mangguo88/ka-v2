@@ -2225,6 +2225,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     // 同样实现）。它没有改名/删除/隐藏-1（按分组的设置不适用）；
     // 创建节点/加订阅落到内置“自定义”分组。
     final isAll = groupid == ThemeDefine.kAllGroupsId;
+    // karing-v2：“所有”右键/安卓双击菜单改成与“+”菜单一致的
+    // 快捷入口（aa 2026-12-19）：创建节点/添加订阅链接/创建新分组/
+    // 创建策略组/创建负载均衡/创建分流规则/创建链式代理/测试延迟。
+    if (isAll) {
+      await _createGroup(forGroupId: groupid);
+      return;
+    }
     final createGroupId =
         isAll ? ServerManager.getCustomGroupId() : groupid;
     final group = ServerManager.getByGroupId(groupid);
@@ -2580,7 +2587,10 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
-  Future<void> _createGroup() async {
+  Future<void> _createGroup({String? forGroupId}) async {
+    // karing-v2：右键“所有”进来的快捷菜单，创建节点/测试延迟按
+    // “所有”算（节点落内置自定义分组、测全部），不按当前所在分组。
+    final effectiveGroupId = forGroupId ?? widget.currentGroupId;
     // karing-v2：第 60 点：点绿色“+”先弹两项选择，不再直接进添加订阅链接页。
     // 1 创建新分组：原来那套（添加订阅链接页，有链接就添加，没有也照样建
     // 本地空分组）；2 创建策略组：进策略组编辑页，建好后同步到节点面板。
@@ -2589,9 +2599,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         title: const Text("创建节点"),
         onTap: () async {
           Navigator.pop(context);
-          final groupid = widget.currentGroupId == ThemeDefine.kAllGroupsId
+          final groupid = effectiveGroupId == ThemeDefine.kAllGroupsId
               ? ServerManager.getCustomGroupId()
-              : widget.currentGroupId;
+              : effectiveGroupId;
           await _showCreateServerMenu(groupid);
         },
       ),
@@ -2702,7 +2712,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         title: const Text("测试延迟"),
         onTap: () async {
           Navigator.pop(context);
-          await _testGroupLatency(widget.currentGroupId);
+          await _testGroupLatency(effectiveGroupId);
         },
       ),
     ];
