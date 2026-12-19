@@ -98,7 +98,9 @@ class RemoteConfig {
   static const String kDefaultFaq = "https://$kDefaultHost/faq/";
   static const String kDefaultRulesets =
       "https://github.com/KaringX/karing-ruleset";
-  static const String kDefaultDownload = "https://$kDefaultHost/download/";
+  // karing-v2：更新下载指向自己的仓库，不跳上游 karing.app（aa 2026-12-19）。
+  static const String kDefaultDownload =
+      "https://github.com/mangguo88/kav2/releases";
   // karing-v2：Telegram 群链接取消（aa 2026-12-09：不要了）。
   // 原来是上游 Karing 的群 https://t.me/KaringApp，现在默认值改空；
   // 界面上已没有任何地方用 remoteConfig.telegram（第 20 点已删

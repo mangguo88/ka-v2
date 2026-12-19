@@ -13,7 +13,7 @@ import 'package:kav2/app/modules/biz.dart';
 import 'package:kav2/app/modules/board_provider_manager.dart';
 import 'package:kav2/app/modules/board_provider_notice_manager.dart';
 import 'package:kav2/app/modules/notice_manager.dart';
-import 'package:kav2/app/modules/remote_config_manager.dart';
+import 'package:kav2/app/modules/remote_config.dart';
 import 'package:kav2/app/modules/server_manager.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/runtime/return_result.dart';
@@ -1442,10 +1442,9 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     }
 
     //item-beta://testflight.apple.com/join/RLU59OsJ or https://testflight.apple.com/join/RLU59OsJ
-    var remoteConfig = RemoteConfigManager.getConfig();
-    String url = remoteConfig.download.isEmpty
-        ? versionCheck.url
-        : remoteConfig.download;
+    // karing-v2：更新只跳自己的仓库，忽略上游远程配置的 download
+    // 地址（aa 2026-12-19：不要跳转到别的项目地址）。
+    String url = RemoteConfig.kDefaultDownload;
     if (AutoUpdateManager.isSupport()) {
       String? installerNew = await AutoUpdateManager.checkReplace();
       if (installerNew != null) {
