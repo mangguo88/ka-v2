@@ -560,9 +560,23 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
             }
 
             override fun onLost(network: Network) {
-                val active = connectivity.activeNetwork
-                if (active != null) {
-                    updateDefaultInterface(connectivity, active)
+                // karing-v2 第三批：旧网丢失时回落到其它非 VPN 网络，
+                // 不能把已消失的网卡留给核心（切网断流）。没有可用网
+                // 时清掉 underlying，等 onAvailable 再设。
+                val fallback = connectivity.allNetworks.firstOrNull { candidate ->
+                    candidate != network &&
+                        connectivity.getNetworkCapabilities(candidate)
+                            ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != true &&
+                        connectivity.getNetworkCapabilities(candidate)
+                            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+                }
+                if (fallback != null) {
+                    updateDefaultInterface(connectivity, fallback)
+                } else {
+                    try {
+                        setUnderlyingNetworks(null)
+                    } catch (_: Exception) {
+                    }
                 }
             }
         }
@@ -596,6 +610,12 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         val metered = capabilities?.hasCapability(
             NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
         ) != true
+        // karing-v2 第三批：告诉系统 VPN 底层走这张网，切网时系统
+        // 才能正确迁移、直连不被旧网卡黑洞。
+        try {
+            setUnderlyingNetworks(arrayOf(network))
+        } catch (_: Exception) {
+        }
         try {
             listener.updateDefaultInterface(name, index, metered, false)
         } catch (e: Exception) {

@@ -1043,7 +1043,7 @@ class SingboxConfigBuilder {
       String? domainResolver,
     }) {
       final ret = <SingboxDNSServerOptions>[];
-      for (var i = 0; i < addresses.length && ret.isEmpty; i++) {
+      for (var i = 0; i < addresses.length; i++) {
         final entryTag = i == 0 ? tag : "$tag-${i + 1}";
         final entry = SingboxDNSServerOptions.parseAddress(
           addresses[i],
@@ -1850,6 +1850,34 @@ class SingboxConfigBuilder {
       // 避免引用不存在的规则集导致核心加载失败）；不依赖
       // setting.ruleSets.enableGeoSite/enableGeoIp——模式本身就是用户的明确选择。
       if (bypassMode) {
+        // karing-v2 第三批：expectIPs 兜底。先 resolve 把域名解析成 IP，
+        // 后面 geoip:cn 直连规则才能接住 geosite:cn 漏网的国内域名
+        //（如 B站 CDN 域名不在 cn 分类里、解析到国内 IP 却走节点缓冲）。
+        // 解析走 DNS 规则（cn 域名直连 DNS、其余代理 DNS），不泄漏。
+        if (allInboundTags.isNotEmpty) {
+          route.rules.add({
+            "inbound": allInboundTags,
+            "action": "resolve",
+            "strategy": setting.ipStrategy.name,
+            "name": "resolve[bypass-expect-ips]",
+          });
+        }
+        // B站与 B站 CDN 明确直连（数据里有 bilibili/bilibili-cdn 分类）。
+        for (final code in ["bilibili", "bilibili-cdn"]) {
+          if (sitecodesHashCode.contains(code.hashCode)) {
+            geoSiteRuleSets.add(code);
+            route.rules.add({
+              'rule_set': [getGeoSiteTag(code)],
+              'outbound': kOutboundTagDirect,
+              "name": "$code[geosite]",
+            });
+            dnsOptions.rules.add({
+              "rule_set": [getGeoSiteTag(code)],
+              "server": kDnsTagDirect,
+              "name": "$code[geosite][dns]",
+            });
+          }
+        }
         if (sitecodesHashCode.contains("cn".hashCode)) {
           geoSiteRuleSets.add("cn");
           route.rules.add({
