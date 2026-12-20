@@ -108,7 +108,8 @@ class RemoteConfig {
   static const String kDefaultTelegram = "";
   static const String kDefaultFollow = "https://github.com/KaringX/karing";
   static const String kDefaultHtmlTools = "https://tools.karing.app/";
-  static const String kDefaultConnect = "https://clashmi.app/go";
+  // karing-v2：机场登录残留删除（aa 2026-12-20），默认连接地址改空。
+  static const String kDefaultConnect = "";
   static const String kDefaultDnsLeakDetection = "https://browserleaks.com/dns";
   static const String kDefaultProxyLeakDetection =
       "https://browserleaks.com/ip";

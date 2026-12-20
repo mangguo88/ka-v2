@@ -2,15 +2,17 @@
 
 import 'dart:io';
 
+import 'package:kav2/app/modules/setting_manager.dart';
+
 class _Kav2HttpOverrides extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     final HttpClient client = super.createHttpClient(context);
-    // 与 HttpUtils._certificateCheck（http_utils.dart）一致：接受所有证书。
-    // 该策略是仓库现有行为的全局化（main.dart 启动时安装，供 http 包
-    // 默认客户端、图片加载等未单独设 badCertificateCallback 的请求使用）。
+    // 与 HttpUtils._certificateCheck 一致：默认验证书，设置里打开
+    // allowInsecureCertificate（自签订阅）才放行（aa 2026-12-20）。
     client.badCertificateCallback =
-        (X509Certificate cert, String host, int port) => true;
+        (X509Certificate cert, String host, int port) =>
+            SettingManager.getConfig().allowInsecureCertificate;
     return client;
   }
 }

@@ -216,29 +216,6 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
             },
           ),
         ),
-        if (AutoUpdateManager.isSupport()) ...[
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: tcontext.AboutScreen.versionChannel,
-              text: SettingManager.getConfig().autoUpdateChannel,
-              onPush: () async {
-                onTapAutoUpdateChannel();
-              },
-            ),
-          ),
-
-          GroupItemOptions(
-            switchOptions: GroupItemSwitchOptions(
-              name: tcontext.AboutScreen.autoDownloadPkg,
-              switchValue: SettingManager.getConfig().autoDownloadUpdatePkg,
-              onSwitch: (bool value) async {
-                SettingManager.getConfig().autoDownloadUpdatePkg = value;
-                SettingManager.save();
-                setState(() {});
-              },
-            ),
-          ),
-        ],
       ];
 
       groupOptions.add(GroupItem(options: options));

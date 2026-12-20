@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/utils/log.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
@@ -331,7 +332,9 @@ class XrayCoreManager {
       if (!ready) return -1;
       final client = HttpClient();
       client.findProxy = (_) => "PROXY 127.0.0.1:$httpPort";
-      client.badCertificateCallback = (cert, host, port) => true;
+      // karing-v2：默认验证书，自签例外看设置开关（aa 2026-12-20）。
+      client.badCertificateCallback = (cert, host, port) =>
+          SettingManager.getConfig().allowInsecureCertificate;
       client.connectionTimeout = const Duration(seconds: 10);
       try {
         final stopwatch = Stopwatch()..start();

@@ -656,30 +656,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                 },
               ),
             ),
-            GroupItemOptions(
-              switchOptions: GroupItemSwitchOptions(
-                name: tcontext.SettingsScreen.wakeLock,
-                switchValue: settingConfig.ui.wakeLock,
-                onSwitch: (bool value) async {
-                  settingConfig.ui.wakeLock = value;
-                  SettingManager.setDirty(true);
-                  setState(() {});
-                },
-              ),
-            ),
-            GroupItemOptions(
-              switchOptions: GroupItemSwitchOptions(
-                name: tcontext.SettingsScreen.autoConnectAtBoot,
-                switchValue: settingConfig.autoConnectAtBoot,
-                tips:
-                    "${tcontext.SettingsScreen.reconnectTakesEffect};${tcontext.SettingsScreen.autoConnectAtBootTips}",
-                onSwitch: (bool value) async {
-                  settingConfig.autoConnectAtBoot = value;
-                  SettingManager.setDirty(true);
-                  setState(() {});
-                },
-              ),
-            ),
             if (supportAllowedSenderPackages) ...[
               GroupItemOptions(
                 pushOptions: GroupItemPushOptions(
@@ -871,6 +847,20 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               name: tcontext.meta.backupAndSync,
               onPush: () async {
                 GroupHelper.showBackupAndSync(context);
+              },
+            ),
+          ),
+          // karing-v2：证书校验开关（aa 2026-12-20），默认关=验证书，
+          // 自签订阅打不开时打开放行。
+          GroupItemOptions(
+            switchOptions: GroupItemSwitchOptions(
+              name: "允许不安全证书（自签订阅）",
+              tips: "默认关闭验证书；订阅是自签证书打不开时再打开",
+              switchValue: settingConfig.allowInsecureCertificate,
+              onSwitch: (bool value) async {
+                settingConfig.allowInsecureCertificate = value;
+                SettingManager.setDirty(true);
+                setState(() {});
               },
             ),
           ),

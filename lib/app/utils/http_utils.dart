@@ -613,6 +613,8 @@ abstract final class HttpUtils {
     return null;
   }
 
+  // karing-v2：证书校验恢复（aa 2026-12-20），默认不放行坏证书；
+  // 自签订阅在设置里打开 allowInsecureCertificate 才放行。
   static bool _certificateCheck(X509Certificate cert, String host, int port) =>
-      true;
+      SettingManager.getConfig().allowInsecureCertificate;
 }

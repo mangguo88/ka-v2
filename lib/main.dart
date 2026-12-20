@@ -62,11 +62,15 @@ void main(List<String> args) async {
     return true;
   };
   HttpOverridesUtils.install();
-  await LocaleSettings.useDeviceLocale();
-  await VPNService.initABI();
-  await RemoteConfigManager.init();
+  // karing-v2：启动优化（aa 2026-12-20），互不依赖的初始化并行跑，
+  // 不再首帧前串行等。SettingManager 后面 Sentry 检查要用，单独等。
+  await Future.wait([
+    LocaleSettings.useDeviceLocale(),
+    VPNService.initABI(),
+    RemoteConfigManager.init(),
+    BoardProviderManager.init(),
+  ]);
   await SettingManager.init();
-  await BoardProviderManager.init();
   if (!SettingManager.getConfig().disableAppImproveData) {
     await SentryUtilsPrivate.init(SettingConfig.kMaxDays.inDays);
   }
@@ -177,7 +181,8 @@ Future<void> run(List<String> args) async {
       }
     }
 
-    await AutoUpdateManager.init();
+    // karing-v2：更新检查不挡首帧，后台跑（aa 2026-12-20）。
+    unawaited(AutoUpdateManager.init());
 
     bool disableOrientation = await DeviceUtils.disableOrientation();
     if (!disableOrientation) {
@@ -206,13 +211,16 @@ Future<void> run(List<String> args) async {
       stacktrace,
     );
   }
-  try {
-    await FastCachedImageConfig.init(subDir: AppUtils.getName());
-    SettingConfigItemUIScreen.fastCachedImageConfigInited = true;
-  } catch (err, stacktrace) {
-    SettingConfigItemUIScreen.fastCachedImageConfigInited = false;
-    Log.w("FastCachedImageConfig.init() exception: ${err.toString()}");
-  }
+  // karing-v2：图片缓存初始化不挡首帧，后台跑完再置标记（aa 2026-12-20）。
+  unawaited(() async {
+    try {
+      await FastCachedImageConfig.init(subDir: AppUtils.getName());
+      SettingConfigItemUIScreen.fastCachedImageConfigInited = true;
+    } catch (err, stacktrace) {
+      SettingConfigItemUIScreen.fastCachedImageConfigInited = false;
+      Log.w("FastCachedImageConfig.init() exception: ${err.toString()}");
+    }
+  }());
   if (Platform.isAndroid) {
     SystemUiOverlayStyle systemUiOverlayStyle = const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,

@@ -2121,6 +2121,9 @@ class SettingConfig {
   String autoUpdateChannel = "stable"; //stable, beta
   bool checkByProxy = false;
   bool autoDownloadUpdatePkg = false;
+  // karing-v2：证书校验默认开启（aa 2026-12-20）；自签订阅打不开时
+  // 打开此开关放行不安全证书。
+  bool allowInsecureCertificate = false;
   String originSBProfile = "";
   int htmlBoardPort = htmlBoardPortDefault;
 
@@ -2176,6 +2179,7 @@ class SettingConfig {
     'auto_update_channel': autoUpdateChannel,
     'check_by_proxy': checkByProxy,
     'auto_download_udpate_pkg': autoDownloadUpdatePkg,
+    'allow_insecure_certificate': allowInsecureCertificate,
     'origin_sb_profile': originSBProfile,
     'html_board_port': htmlBoardPort,
   };
@@ -2384,6 +2388,7 @@ class SettingConfig {
     checkByProxy =
         map["check_by_proxy"] ?? map["update_when_connected"] ?? false;
     autoDownloadUpdatePkg = map["auto_download_udpate_pkg"] ?? false;
+    allowInsecureCertificate = map["allow_insecure_certificate"] ?? false;
     originSBProfile = map["origin_sb_profile"] ?? "";
     htmlBoardPort = map["html_board_port"] ?? htmlBoardPortDefault;
   }
@@ -2425,7 +2430,9 @@ class SettingConfig {
   }
 
   static int maxLatencyCheckConcurrency() {
-    return PlatformUtils.isPC() ? 20 : 10;
+    // karing-v2：测延迟并发降下来（aa 2026-12-20），安卓 10 并发互抢
+    // 导致数值偏高；电脑 20->10，手机 10->5。
+    return PlatformUtils.isPC() ? 10 : 5;
   }
 }
 

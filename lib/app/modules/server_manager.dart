@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/widgets.dart';
 import 'package:kav2/app/local_services/vpn_service.dart';
 import 'package:kav2/app/modules/board_provider_manager.dart';
@@ -898,7 +899,11 @@ class ServerManager {
     try {
       content = await File(filePath).readAsString();
       if (content.isNotEmpty) {
-        var config = jsonDecode(content);
+        // karing-v2：大节点文件 JSON 解析挪后台 isolate，不卡 UI 线程
+        // （aa 2026-12-20 启动优化）。
+        var config = content.length > 65536
+            ? await compute(jsonDecode, content)
+            : jsonDecode(content);
         _serverConfig.fromJson(config);
         int index = 0;
         for (var item in _serverConfig.items) {
@@ -930,7 +935,9 @@ class ServerManager {
     try {
       content = await File(filePath).readAsString();
       if (content.isNotEmpty) {
-        var config = jsonDecode(content);
+        var config = content.length > 65536
+            ? await compute(jsonDecode, content)
+            : jsonDecode(content);
         _diversionGroupConfig.fromJson(config);
         var sitecodesHashCode = await RulesetCodesUtils.siteCodesHashCode();
         for (var item in _diversionGroupConfig.items) {
@@ -1480,6 +1487,23 @@ class ServerManager {
         url: settings.urlTest,
       );
       if (result.error == null) {
+        // karing-v2：冷测预热（aa 2026-12-20），第一次含 DNS+握手+TLS
+        // 偏高，成功后再测一次取较小值，更接近 v2rayN 的数值。
+        var second = await ClashApi.getDelay(
+          settings.proxy.controlPort,
+          tag,
+          settings.urlTestTimeout,
+          url: settings.urlTest,
+        );
+        if (second.error == null) {
+          int? firstDelay = int.tryParse(result.data ?? "");
+          int? secondDelay = int.tryParse(second.data ?? "");
+          if (firstDelay != null &&
+              secondDelay != null &&
+              secondDelay < firstDelay) {
+            result = second;
+          }
+        }
         if (settings.latencyCheckResoveIP) {
           ReturnResult<HttpRequestResponse> httpresult =
               await ClashApi.getHttpRequestByProxy(
