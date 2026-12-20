@@ -15,8 +15,7 @@ import 'package:kav2/app/utils/uri_utils.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/dialog_utils.dart';
 import 'package:kav2/screens/file_view_screen.dart';
-import 'package:kav2/screens/group_item_creator.dart';
-import 'package:kav2/screens/group_item_options.dart';
+import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/text_field.dart';
@@ -61,6 +60,18 @@ class _AddProfileByLinkOrContentScreenState
     with AfterLayoutMixin {
   final _textControllerLink = TextEditingController();
   final _textControllerRemark = TextEditingController();
+  // karing-v2：创建分组/订阅面板改版（aa 2026-12-20 批准效果图）：
+  // 上面保留配置链接/内容一栏，下面 v2rayN 式左名右值。
+  final _textControllerOptionalUrl = TextEditingController();
+  final _textControllerRegex = TextEditingController();
+  final _textControllerSort = TextEditingController(text: "0");
+  final _textControllerInterval = TextEditingController(text: "0");
+  final _textControllerPrev = TextEditingController();
+  final _textControllerNext = TextEditingController();
+  bool _isSubscription = true;
+  bool _enableUpdate = true;
+  String _initialSortText = "0";
+  String _convertTarget = "";
   bool _loading = false;
   final bool _keepDiversionRules = false;
   final bool _append = true;
@@ -111,6 +122,28 @@ class _AddProfileByLinkOrContentScreenState
       _preferOutboundDns = true;
     }
 
+    final editGroupId = widget.editGroupId;
+    if (editGroupId != null && editGroupId.isNotEmpty) {
+      final item = ServerManager.getByGroupId(editGroupId);
+      if (item != null) {
+        _isSubscription = item.urlOrPath.isNotEmpty;
+        _enableUpdate = item.enableUpdate;
+        _convertTarget = item.convertTarget;
+        _reloadAfterProfileUpdate = item.reloadAfterProfileUpdate;
+        _testLatencyAfterProfileUpdate = item.testLatencyAfterProfileUpdate;
+        _testLatencyAutoRemove = item.testLatencyAutoRemove;
+        _textControllerRegex.text = item.proxyFilter.keywordOrRegx;
+        _textControllerSort.text = item.index.toString();
+        _initialSortText = _textControllerSort.text;
+        _textControllerInterval.text =
+            (item.updateDuration?.inMinutes ?? 0).toString();
+        _textControllerPrev.text = item.prevProfile;
+        _textControllerNext.text = item.nextProfile;
+        if (item.urlOrPath.startsWith("http")) {
+          _textControllerOptionalUrl.text = item.urlOrPath;
+        }
+      }
+    }
     super.initState();
   }
 
@@ -126,6 +159,12 @@ class _AddProfileByLinkOrContentScreenState
     --AddProfileByLinkOrContentScreen.pushed;
     _textControllerLink.dispose();
     _textControllerRemark.dispose();
+    _textControllerOptionalUrl.dispose();
+    _textControllerRegex.dispose();
+    _textControllerSort.dispose();
+    _textControllerInterval.dispose();
+    _textControllerPrev.dispose();
+    _textControllerNext.dispose();
     super.dispose();
   }
 
@@ -257,11 +296,58 @@ class _AddProfileByLinkOrContentScreenState
     return null;
   }
 
+  // 面板里的排序/前置/落地等字段落到刚建好（或编辑的）分组上。
+  Future<void> _applyPanelFields(String remark) async {
+    ServerConfigGroupItem? item;
+    final editGroupId = widget.editGroupId;
+    if (editGroupId != null && editGroupId.isNotEmpty) {
+      item = ServerManager.getByGroupId(editGroupId);
+    }
+    item ??= ServerManager.getConfig()
+        .items
+        .where((e) => e.remark == remark)
+        .firstOrNull;
+    if (item == null) {
+      return;
+    }
+    // 排序没改过就不动（新分组保留自动序号，不被默认 0 覆盖）。
+    if (_textControllerSort.text.trim() != _initialSortText) {
+      final sort = int.tryParse(_textControllerSort.text.trim());
+      if (sort != null) {
+        item.index = sort;
+      }
+    }
+    item.updateDuration = _enableUpdate ? _updateTimeInterval : null;
+    item.prevProfile = _textControllerPrev.text.trim();
+    item.nextProfile = _textControllerNext.text.trim();
+    item.convertTarget = _convertTarget;
+    item.enableUpdate = _enableUpdate;
+    item.reloadAfterProfileUpdate = _reloadAfterProfileUpdate;
+    item.testLatencyAfterProfileUpdate = _testLatencyAfterProfileUpdate;
+    item.testLatencyAutoRemove = _testLatencyAutoRemove;
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+  }
+
   Future<void> onAdd(BuildContext context) async {
     final tcontext = Translations.of(context);
 
     String remark = _textControllerRemark.text.trim();
-    String url = _textControllerLink.text.trim();
+    // 可选地址填了就以它为订阅地址，留空用上面一栏的链接/内容。
+    final optionalUrl = _textControllerOptionalUrl.text.trim();
+    String url =
+        optionalUrl.isNotEmpty ? optionalUrl : _textControllerLink.text.trim();
+    final regex = _textControllerRegex.text.trim();
+    _proxyFilter.keywordOrRegx = regex;
+    _proxyFilter.method =
+        regex.isEmpty ? ProxyFilterMethod.all : ProxyFilterMethod.include;
+    final intervalMinutes =
+        int.tryParse(_textControllerInterval.text.trim()) ?? 0;
+    _updateTimeInterval = !_enableUpdate
+        ? null
+        : intervalMinutes > 0
+            ? Duration(minutes: intervalMinutes < 5 ? 5 : intervalMinutes)
+            : const Duration(hours: 12);
     // karing-v2：新建分组不填订阅链接也能建（aa 2026-12-08：点新建
     // 分组直接进这页，有链接就添加订阅，没链接也照样建一个本地空
     // 分组）。链接为空时不走订阅流程，直接建本地分组。
@@ -289,8 +375,7 @@ class _AddProfileByLinkOrContentScreenState
           return;
         }
         editGroup.remark = remark;
-        ServerManager.setDirty(true);
-        await ServerManager.saveServerConfig();
+        await _applyPanelFields(remark);
         if (!mounted) {
           return;
         }
@@ -306,8 +391,7 @@ class _AddProfileByLinkOrContentScreenState
         DialogUtils.showAlertDialog(context, tcontext.meta.remarkExist);
         return;
       }
-      ServerManager.setDirty(true);
-      await ServerManager.saveServerConfig();
+      await _applyPanelFields(remark);
       if (!mounted) {
         return;
       }
@@ -358,6 +442,10 @@ class _AddProfileByLinkOrContentScreenState
       outboundDns: outboundDns,
       preferOutboundDns: _preferOutboundDns,
       removeRealityX25519MLKEM768: _removeRealityX25519MLKEM768,
+      convertTarget: _convertTarget,
+      prevProfile: _textControllerPrev.text.trim(),
+      nextProfile: _textControllerNext.text.trim(),
+      enableUpdate: _enableUpdate,
     );
     if (!mounted) {
       return;
@@ -365,7 +453,10 @@ class _AddProfileByLinkOrContentScreenState
     _loading = false;
     setState(() {});
     if (result.error == null) {
-      ServerManager.setDirty(true);
+      await _applyPanelFields(remark);
+      if (!mounted) {
+        return;
+      }
       await DialogUtils.showAlertDialog(context, tcontext.meta.addSuccess);
       if (!mounted) {
         return;
@@ -408,42 +499,34 @@ class _AddProfileByLinkOrContentScreenState
   @override
   Widget build(BuildContext context) {
     final tcontext = Translations.of(context);
-    Size windowSize = MediaQuery.of(context).size;
+    final accent = ThemeDefine.accentColor(context);
+    final border = Theme.of(context).dividerColor;
     return Scaffold(
       appBar: PreferredSize(preferredSize: Size.zero, child: AppBar()),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 20, 0, 0),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
           child: Column(
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   InkWell(
                     onTap: () => Navigator.pop(context),
                     child: const SizedBox(
-                      width: 50,
+                      width: 36,
                       height: 30,
-                      child: Icon(Icons.arrow_back_ios_outlined, size: 26),
+                      child: Icon(Icons.arrow_back_ios_outlined, size: 24),
                     ),
                   ),
-                  SizedBox(
-                    width:
-                        windowSize.width -
-                        (!_loading && _remoteContent.text.isNotEmpty
-                            ? 50 * 3
-                            : 50 * 2),
-                    child: Text(
-                      tcontext.meta.profileAddUrlOrContent,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: ThemeConfig.kFontWeightTitle,
-                        fontSize: ThemeConfig.kFontSizeTitle,
-                      ),
+                  Text(
+                    "创建分组/订阅",
+                    style: const TextStyle(
+                      fontWeight: ThemeConfig.kFontWeightTitle,
+                      fontSize: ThemeConfig.kFontSizeTitle,
                     ),
                   ),
-                  if (!_loading && _remoteContent.text.isNotEmpty) ...[
+                  const Spacer(),
+                  if (!_loading && _remoteContent.text.isNotEmpty)
                     InkWell(
                       onTap: () {
                         Navigator.push(
@@ -458,107 +541,202 @@ class _AddProfileByLinkOrContentScreenState
                         );
                       },
                       child: const SizedBox(
-                        width: 50,
+                        width: 36,
                         height: 30,
-                        child: Icon(Icons.file_present, size: 26),
+                        child: Icon(Icons.file_present, size: 24),
                       ),
                     ),
-                  ],
-                  _loading
-                      ? const Row(
-                          children: [
-                            SizedBox(width: 12),
-                            SizedBox(
-                              width: 26,
-                              height: 26,
-                              child: RepaintBoundary(
-                                child: CircularProgressIndicator(),
-                              ),
-                            ),
-                            SizedBox(width: 12),
-                          ],
-                        )
-                      : InkWell(
-                          onTap: () async {
-                            await onAdd(context);
-                          },
-                          child: Tooltip(
-                            message: tcontext.meta.save,
-                            child: const SizedBox(
-                              width: 50,
-                              height: 30,
-                              child: Icon(Icons.done, size: 26),
-                            ),
-                          ),
-                        ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 10),
-                        TextFieldEx(
-                          textInputAction: TextInputAction.next,
-                          maxLines: 5,
-                          controller: _textControllerLink,
-                          decoration: InputDecoration(
-                            labelText: tcontext.meta.profileUrlOrContent,
-                            hintText: tcontext.meta.profileUrlOrContentHit,
-                          ),
-                          onChanged: (text) {
-                            updateDnsByText();
-                            updateRemarkByText();
-                            setState(() {});
-                          },
-                          onSubmitted: (String? text) {
-                            FocusScope.of(context).nextFocus();
-                          },
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          _modeTab("添加订阅链接", _isSubscription, accent,
+                              () => setState(() => _isSubscription = true)),
+                          const SizedBox(width: 10),
+                          _modeTab("创建新分组", !_isSubscription, accent,
+                              () => setState(() => _isSubscription = false)),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        "配置链接 / 内容",
+                        style: TextStyle(color: accent, fontSize: 14),
+                      ),
+                      const SizedBox(height: 6),
+                      TextFieldEx(
+                        textInputAction: TextInputAction.next,
+                        maxLines: 4,
+                        controller: _textControllerLink,
+                        decoration: const InputDecoration(
+                          hintText:
+                              "可填配置链接、节点内容，或留空（支持 Clash、V2ray、Stash、Karing、Sing-box、Shadowsocks、Sub、Github 配置链接）",
+                          border: OutlineInputBorder(),
                         ),
-                        const SizedBox(height: 20),
-                        TextFieldEx(
-                          textInputAction: TextInputAction.done,
-                          controller: _textControllerRemark,
-                          decoration: InputDecoration(
-                            labelText: tcontext.meta.remark,
-                            hintText: tcontext.meta.required,
-                            prefixIcon: const Icon(Icons.edit_note_outlined),
-                          ),
-                          // karing-v2：第 85 点（aa 2026-12-12）：创建分组
-                          // 输入名称后按回车直接创建成功，不用再点上面
-                          // 的勾。回车等同于点勾（调同一个 onAdd，校验
-                          // 与报错一致）；加载中不响应，跟勾被转圈替换
-                          // 时点不了保持一致。
-                          onSubmitted: (String? text) {
-                            if (!_loading) {
-                              onAdd(context);
-                            }
-                          },
+                        onChanged: (text) {
+                          updateDnsByText();
+                          updateRemarkByText();
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: border),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                        const SizedBox(height: 20),
-                        FutureBuilder(
-                          future: getGroupOptions(),
-                          builder:
-                              (
-                                BuildContext context,
-                                AsyncSnapshot<List<GroupItem>> snapshot,
-                              ) {
-                                List<GroupItem> data = snapshot.hasData
-                                    ? snapshot.data!
-                                    : [];
-                                return Column(
-                                  children: GroupItemCreator.createGroups(
-                                    context,
-                                    data,
+                        child: Column(
+                          children: [
+                            _row("别名", _field(_textControllerRemark,
+                                hint: "给这个分组起个名字",
+                                onSubmitted: () {
+                              if (!_loading) onAdd(context);
+                            })),
+                            _row(
+                                "可选地址 (Url)",
+                                _field(_textControllerOptionalUrl,
+                                    hint: "普通分组此处请留空")),
+                            _row(
+                              "启用更新",
+                              Row(
+                                children: [
+                                  Switch(
+                                    value: _enableUpdate,
+                                    activeThumbColor: accent,
+                                    onChanged: _loading
+                                        ? null
+                                        : (v) =>
+                                            setState(() => _enableUpdate = v),
                                   ),
-                                );
-                              },
+                                  const Flexible(child: Text("自动更新间隔 (分钟)")),
+                                  const SizedBox(width: 10),
+                                  SizedBox(
+                                    width: 110,
+                                    child: _field(_textControllerInterval,
+                                        keyboard: TextInputType.number),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _switchRow(
+                                tcontext
+                                    .meta.profileEditReloadAfterProfileUpdate,
+                                _reloadAfterProfileUpdate,
+                                (v) => _reloadAfterProfileUpdate = v,
+                                accent),
+                            _switchRow(
+                                "ⓘ ${tcontext.meta.profileEditTestLatencyAfterProfileUpdate}",
+                                _testLatencyAfterProfileUpdate,
+                                (v) => _testLatencyAfterProfileUpdate = v,
+                                accent),
+                            _switchRow(
+                                "ⓘ ${tcontext.meta.profileEditTestLatencyAutoRemove}",
+                                _testLatencyAutoRemove,
+                                (v) => _testLatencyAutoRemove = v,
+                                accent),
+                            _row(
+                                "别名正则过滤",
+                                _field(_textControllerRegex,
+                                    hint: "普通分组此处请留空")),
+                            _row(
+                              "订阅转换目标类型",
+                              DropdownButtonFormField<String>(
+                                initialValue: _convertTarget,
+                                decoration: const InputDecoration(
+                                  border: OutlineInputBorder(),
+                                  isDense: true,
+                                ),
+                                items: const [
+                                  DropdownMenuItem(
+                                      value: "",
+                                      child: Text("不需要转换时请留空")),
+                                  DropdownMenuItem(
+                                      value: "clash", child: Text("clash")),
+                                  DropdownMenuItem(
+                                      value: "singbox",
+                                      child: Text("singbox")),
+                                  DropdownMenuItem(
+                                      value: "v2ray", child: Text("v2ray")),
+                                  DropdownMenuItem(
+                                      value: "mixed", child: Text("mixed")),
+                                ],
+                                onChanged: _loading
+                                    ? null
+                                    : (v) => setState(
+                                        () => _convertTarget = v ?? ""),
+                              ),
+                            ),
+                            _row(
+                              "排序",
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: SizedBox(
+                                  width: 160,
+                                  child: _field(_textControllerSort,
+                                      keyboard: TextInputType.number),
+                                ),
+                              ),
+                            ),
+                            _row(
+                                "前置代理别名",
+                                _field(_textControllerPrev,
+                                    hint: "请确保别名存在并唯一")),
+                            _row(
+                                "落地代理别名",
+                                _field(_textControllerNext,
+                                    hint: "请确保别名存在并唯一"),
+                                last: true),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 180,
+                            height: 46,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: accent),
+                              onPressed:
+                                  _loading ? null : () => onAdd(context),
+                              child: _loading
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Text("确定"),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          SizedBox(
+                            width: 180,
+                            height: 46,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: accent),
+                              onPressed: _loading
+                                  ? null
+                                  : () => Navigator.pop(context),
+                              child: const Text("取消"),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        "创建新分组时：上方配置链接留空即可，其余左名右值不变",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -569,70 +747,86 @@ class _AddProfileByLinkOrContentScreenState
     );
   }
 
-  Future<List<GroupItem>> getGroupOptions() async {
-    final tcontext = Translations.of(context);
-
-    List<GroupItem> groupOptions = [];
-    List<GroupItemOptions> options = [
-      GroupItemOptions(
-        timerIntervalPickerOptions: GroupItemTimerIntervalPickerOptions(
-          name: tcontext.meta.updateInterval,
-          tips: tcontext.meta.updateInterval5mTips,
-          duration: _updateTimeInterval,
-          showSeconds: false,
-          showMilliSeconds: false,
-          onPicker: _loading
-              ? null
-              : (bool canceled, Duration? duration) async {
-                  if (canceled) {
-                    return;
-                  }
-                  if (duration != null && duration.inMinutes < 5) {
-                    duration = const Duration(minutes: 5);
-                  }
-                  _updateTimeInterval = duration;
-                  setState(() {});
-                },
+  Widget _modeTab(
+      String title, bool selected, Color accent, VoidCallback onTap) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? accent
+                : Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : null,
+            ),
+          ),
         ),
       ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.meta.profileEditReloadAfterProfileUpdate,
-          switchValue: _reloadAfterProfileUpdate,
-          onSwitch: (bool value) async {
-            _reloadAfterProfileUpdate = value;
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.meta.profileEditTestLatencyAfterProfileUpdate,
-          tips: tcontext.meta.profileEditTestLatencyAfterProfileUpdateTips,
-          switchValue: _testLatencyAfterProfileUpdate,
-          onSwitch: (bool value) async {
-            _testLatencyAfterProfileUpdate = value;
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.meta.profileEditTestLatencyAutoRemove,
-          tips: tcontext.meta.profileEditTestLatencyAutoRemoveTips,
-          switchValue: _testLatencyAutoRemove,
-          onSwitch: _loading
-              ? null
-              : (bool value) async {
-                  _testLatencyAutoRemove = value;
-                  setState(() {});
-                },
-        ),
-      ),
-    ];
-    groupOptions.add(GroupItem(options: options));
-    return groupOptions;
+    );
   }
 
+  Widget _row(String name, Widget value, {bool last = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : Border(
+                bottom: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+              width: MediaQuery.of(context).size.width < 600 ? 128 : 190,
+              child: Text(name)),
+          Expanded(child: value),
+        ],
+      ),
+    );
+  }
 
+  Widget _switchRow(
+      String name, bool value, ValueChanged<bool> onChanged, Color accent) {
+    return _row(
+      name,
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Switch(
+          value: value,
+          activeThumbColor: accent,
+          onChanged: _loading
+              ? null
+              : (v) => setState(() => onChanged(v)),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller, {
+    String? hint,
+    TextInputType? keyboard,
+    VoidCallback? onSubmitted,
+  }) {
+    return TextFieldEx(
+      controller: controller,
+      keyboardType: keyboard,
+      textInputAction: TextInputAction.done,
+      decoration: InputDecoration(
+        hintText: hint,
+        border: const OutlineInputBorder(),
+        isDense: true,
+      ),
+      onSubmitted: (_) => onSubmitted?.call(),
+    );
+  }
 }

@@ -2618,8 +2618,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       items: [
         for (final (index, title) in [
           "创建节点",
-          "添加订阅链接",
-          "创建新分组",
+          "创建分组/订阅",
           "创建策略组",
           "创建负载均衡",
           "创建分流规则",
@@ -2639,26 +2638,10 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             : effectiveGroupId;
         await _showCreateServerMenu(groupid);
         break;
-      case 1: // 添加订阅链接
+      case 1: // 创建分组/订阅（aa 2026-12-20 合并入口）
         await _addSubscribeLink();
         break;
-      case 2: // 创建新分组
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            settings: AddProfileByLinkOrContentScreen.routeSettings(),
-            builder: (context) => const AddProfileByLinkOrContentScreen(
-              name: null,
-              urlOrContent: "",
-            ),
-          ),
-        );
-        widget.onGroupsChanged();
-        if (mounted) {
-          setState(() {});
-        }
-        break;
-      case 3: // 创建策略组
+      case 2: // 创建策略组
         var result = await Navigator.push(
           context,
           MaterialPageRoute(
@@ -2680,7 +2663,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           setState(() {});
         }
         break;
-      case 4: // 创建负载均衡
+      case 3: // 创建负载均衡
         var result = await Navigator.push(
           context,
           MaterialPageRoute(
@@ -2702,21 +2685,21 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           setState(() {});
         }
         break;
-      case 5: // 创建分流规则
+      case 4: // 创建分流规则
         await GroupHelper.showDeversion(context);
         widget.onGroupsChanged();
         if (mounted) {
           setState(() {});
         }
         break;
-      case 6: // 创建链式代理
+      case 5: // 创建链式代理
         await GroupHelper.showChainProxySettings(context);
         widget.onGroupsChanged();
         if (mounted) {
           setState(() {});
         }
         break;
-      case 7: // 测试延迟
+      case 6: // 测试延迟
         await _testGroupLatency(effectiveGroupId);
         break;
     }

@@ -1650,6 +1650,10 @@ class ServerManager {
     List<String> outboundDns = const [],
     bool preferOutboundDns = false,
     bool removeRealityX25519MLKEM768 = true,
+    String convertTarget = "",
+    String prevProfile = "",
+    String nextProfile = "",
+    bool enableUpdate = true,
   }) async {
     ServerConfigGroupItem item = ServerConfigGroupItem();
     ServerDiversionGroupItem diversionGroupItem = ServerDiversionGroupItem();
@@ -1681,6 +1685,10 @@ class ServerManager {
     //item.outboundDns = outboundDns.toList();
     item.preferOutboundDns = preferOutboundDns;
     item.removeRealityX25519MLKEM768 = removeRealityX25519MLKEM768;
+    item.convertTarget = convertTarget;
+    item.prevProfile = prevProfile;
+    item.nextProfile = nextProfile;
+    item.enableUpdate = enableUpdate;
     item.updateDuration = duration;
 
     diversionGroupItem.groupid = item.groupid;
@@ -1748,6 +1756,15 @@ class ServerManager {
             ? item.outboundDns.toList()
             : outboundDns.toList();
         exist.removeRealityX25519MLKEM768 = item.removeRealityX25519MLKEM768;
+        exist.convertTarget = item.convertTarget;
+        exist.prevProfile = item.prevProfile;
+        exist.nextProfile = item.nextProfile;
+        exist.enableUpdate = item.enableUpdate;
+        exist.reloadAfterProfileUpdate = item.reloadAfterProfileUpdate;
+        exist.testLatencyAfterProfileUpdate =
+            item.testLatencyAfterProfileUpdate;
+        exist.testLatencyAutoRemove = item.testLatencyAutoRemove;
+        exist.proxyFilter = item.proxyFilter;
         if (duration != null) {
           exist.updateDuration = duration;
         }
@@ -1929,6 +1946,10 @@ class ServerManager {
     List<String> outboundDns = const [],
     bool preferOutboundDns = false,
     bool removeRealityX25519MLKEM768 = true,
+    String convertTarget = "",
+    String prevProfile = "",
+    String nextProfile = "",
+    bool enableUpdate = true,
   }) async {
     ReturnResult<ServerConfigGroupItem> result = await loadFrom(
       type,
@@ -1957,6 +1978,10 @@ class ServerManager {
       outboundDns: outboundDns,
       preferOutboundDns: preferOutboundDns,
       removeRealityX25519MLKEM768: removeRealityX25519MLKEM768,
+      convertTarget: convertTarget,
+      prevProfile: prevProfile,
+      nextProfile: nextProfile,
+      enableUpdate: enableUpdate,
     );
 
     return result;
