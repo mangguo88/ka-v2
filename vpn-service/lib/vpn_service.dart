@@ -199,7 +199,15 @@ class FlutterVpnService {
   /// 只看 TCP 会误判：别的进程占着端口、或 core 只开了监听还没就绪，
   /// 都会让“已连接”变假阳性。GET /version 带 secret，200 才算通；
   /// 404 说明端点不存在（老版本核心），退回 TCP 判断，不恶化。
-  static Future<bool> _isClashApiReady() async {
+  /// karing-v2: lightweight fake-death probe for the watchdog.
+  /// GET /version with a generous timeout; unlike
+  /// clashiApiConnections it does not touch traffic snapshots.
+  static Future<bool> probeClashApiAlive() =>
+      _isClashApiReady(timeout: const Duration(seconds: 3));
+
+  static Future<bool> _isClashApiReady({
+    Duration timeout = const Duration(milliseconds: 500),
+  }) async {
     final port = _preparedConfig?.control_port ?? 0;
     final secret = _preparedConfig?.secret ?? '';
     if (port <= 0) {
@@ -208,19 +216,15 @@ class FlutterVpnService {
     HttpClient? client;
     try {
       client = HttpClient();
-      client.connectionTimeout = const Duration(milliseconds: 500);
+      client.connectionTimeout = timeout;
       final request = await client.getUrl(
         Uri.parse('http://127.0.0.1:$port/version'),
       );
       if (secret.isNotEmpty) {
         request.headers.set('Authorization', 'Bearer $secret');
       }
-      final response = await request.close().timeout(
-        const Duration(milliseconds: 500),
-      );
-      await response.drain().timeout(
-        const Duration(milliseconds: 500),
-      );
+      final response = await request.close().timeout(timeout);
+      await response.drain().timeout(timeout);
       if (response.statusCode == 200) {
         return true;
       }

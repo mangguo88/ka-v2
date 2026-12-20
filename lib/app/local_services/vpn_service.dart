@@ -60,6 +60,7 @@ class VPNService {
   static DateTime? _lastWatchdogRestartAt;
   static Timer? _healthTimer;
   static int _healthFailures = 0;
+  static bool _inWatchdogRestart = false;
 
   // karing-v2 (aa 2026-12-19): only a real core process exit (or an
   // Android native disconnect) may trigger the watchdog. Explicit
@@ -108,7 +109,14 @@ class VPNService {
       }
       if (reason != 'fake_death' && await getStarted()) {
         Log.w("VPNService watchdog: core is back, no restart");
-        _watchdogTries = 0;
+        return;
+      }
+      if (reason == 'fake_death' &&
+          await FlutterVpnService.probeClashApiAlive()) {
+        // API recovered during the verify window: it was a slow
+        // core under load, not a hung one. Never kill a live core.
+        Log.w("VPNService watchdog: Clash API back, no restart");
+        _healthFailures = 0;
         return;
       }
       _watchdogTries++;
@@ -120,9 +128,14 @@ class VPNService {
         // (without clearing user intent), then start fresh.
         await FlutterVpnService.stop();
       }
+      _inWatchdogRestart = true;
       final err = await start(const Duration(seconds: 30));
+      _inWatchdogRestart = false;
       if (err == null) {
-        _watchdogTries = 0;
+        // Do not reset _watchdogTries here: a core that keeps
+        // "dying" must hit the 3-restart cap instead of looping
+        // forever (runtime/connections resetting every cycle).
+        // Manual start/restart resets the counter.
         // The disconnected handler cleaned the system proxy; put it
         // back the same way restart() does, else the browser stops
         // being captured after a watchdog restart.
@@ -196,7 +209,11 @@ class VPNService {
       // API answers, 3 consecutive failures = hung core, watchdog
       // restarts it (direct traffic only breaks at that moment).
       _healthTimer?.cancel();
-      _healthTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      // 10s interval, 6 consecutive failures (~60s of silence)
+      // before calling it hung. The old 5s x 3 with a 1s
+      // /connections timeout misjudged a busy core (video load)
+      // as dead and restarted it in a loop.
+      _healthTimer = Timer.periodic(const Duration(seconds: 10), (_) async {
         if (!_wantRunning || _operationInProgress) {
           _healthFailures = 0;
           return;
@@ -205,14 +222,13 @@ class VPNService {
           _healthFailures = 0;
           return;
         }
-        final body = await FlutterVpnService.clashiApiConnections(false);
-        if (body.isNotEmpty) {
+        if (await FlutterVpnService.probeClashApiAlive()) {
           _healthFailures = 0;
           return;
         }
         _healthFailures++;
-        Log.w("VPNService health probe failed $_healthFailures/3");
-        if (_healthFailures >= 3) {
+        Log.w("VPNService health probe failed $_healthFailures/6");
+        if (_healthFailures >= 6) {
           _healthFailures = 0;
           _scheduleWatchdogRestart(const {'reason': 'fake_death'});
         }
@@ -549,7 +565,9 @@ class VPNService {
       final err = await _startInner(timeout);
       if (err == null) {
         _wantRunning = true;
-        _watchdogTries = 0;
+        if (!_inWatchdogRestart) {
+          _watchdogTries = 0;
+        }
       }
       return err;
     } finally {
