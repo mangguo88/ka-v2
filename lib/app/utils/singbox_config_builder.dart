@@ -1850,20 +1850,38 @@ class SingboxConfigBuilder {
       // 避免引用不存在的规则集导致核心加载失败）；不依赖
       // setting.ruleSets.enableGeoSite/enableGeoIp——模式本身就是用户的明确选择。
       {
-        // karing-v2 第三批：expectIPs 兜底。先 resolve 把域名解析成 IP，
-        // 后面 geoip:cn 直连规则才能接住 geosite:cn 漏网的国内域名
-        //（如 B站 CDN 域名不在 cn 分类里、解析到国内 IP 却走节点缓冲）。
-        // 解析走 DNS 规则（cn 域名直连 DNS、其余代理 DNS），不泄漏。
-        // karing-v2: also in rule mode (not only bypass), so Bilibili
-        // CDN does not buffer when the user picks v2/ka rules.
-        if (allInboundTags.isNotEmpty) {
-          route.rules.add({
-            "inbound": allInboundTags,
-            "action": "resolve",
-            "strategy": setting.ipStrategy.name,
-            "name": "resolve[bypass-expect-ips]",
-          });
-        }
+        // karing-v2: do NOT resolve first. A leading resolve action
+        // forces every domain connection through core DNS before any
+        // domain rule can match; when that resolve fails (or returns
+        // a fake IP) the connection dies before the outbound and
+        // never shows in the connection list (aa 2026-12-20: YouTube
+        // missing entirely while alive.github.com via node and
+        // Bilibili direct both worked). Resolve belongs right before
+        // the geoip:cn expect-IPs fallback, after domain rules.
+        // YouTube/Google video explicitly via current node, with
+        // proxy DNS, so a polluted/CN answer can never send it direct.
+        route.rules.add({
+          "domain_suffix": [
+            "youtube.com",
+            "googlevideo.com",
+            "ytimg.com",
+            "ggpht.com",
+            "youtube-nocookie.com",
+          ],
+          "outbound": tagCurrent,
+          "name": "youtube[current]",
+        });
+        dnsOptions.rules.add({
+          "domain_suffix": [
+            "youtube.com",
+            "googlevideo.com",
+            "ytimg.com",
+            "ggpht.com",
+            "youtube-nocookie.com",
+          ],
+          "server": kDnsTagProxy,
+          "name": "youtube[proxy][dns]",
+        });
         // B站与 B站 CDN 明确直连（数据里有 bilibili/bilibili-cdn 分类）。
         for (final code in ["bilibili", "bilibili-cdn"]) {
           if (sitecodesHashCode.contains(code.hashCode)) {
@@ -1894,14 +1912,8 @@ class SingboxConfigBuilder {
             "name": "cn[geosite][dns]",
           });
         }
-        if (bypassMode && ipcodesHashCode.contains("cn".hashCode)) {
-          geoIpRuleSets.add("cn");
-          route.rules.add({
-            'rule_set': [getGeoIpTag("cn")],
-            'outbound': kOutboundTagDirect,
-            "name": "cn[geoip]",
-          });
-        }
+        // geoip:cn moved after diversion rules (see expect-IPs
+        // fallback below) so domain rules match first.
       }
 
       // karing-v2：第 40 点 v2rayN 路由：B 开着时，把当前方案里启用的规则
@@ -2543,11 +2555,22 @@ class SingboxConfigBuilder {
         }
       }
 
-      // karing-v2: expectIPs fallback in rule mode too, after the
-      // user's v2/ka rules so it never preempts them: a domestic
-      // domain missed by geosite resolves to a CN IP and goes direct
-      // instead of buffering through the node (Bilibili CDN).
-      if (!bypassMode && ipcodesHashCode.contains("cn".hashCode)) {
+      // karing-v2: expect-IPs fallback after the user's v2/ka rules
+      // so it never preempts them: a domestic domain missed by
+      // geosite resolves to a CN IP and goes direct instead of
+      // buffering through the node (Bilibili CDN). Resolve sits
+      // here, not at the top, and is skipped in fakeip mode (a fake
+      // IP never matches geoip:cn and dialing it breaks the
+      // connection); domain rules above already decided the rest.
+      if (!enableFakeIp && ipcodesHashCode.contains("cn".hashCode)) {
+        if (allInboundTags.isNotEmpty) {
+          route.rules.add({
+            "inbound": allInboundTags,
+            "action": "resolve",
+            "strategy": setting.ipStrategy.name,
+            "name": "resolve[expect-ips]",
+          });
+        }
         geoIpRuleSets.add("cn");
         route.rules.add({
           'rule_set': [getGeoIpTag("cn")],

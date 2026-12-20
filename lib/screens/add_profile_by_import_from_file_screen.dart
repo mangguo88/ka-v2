@@ -42,8 +42,8 @@ class _AddProfileByImportFromFileScreenState
 
   final _textControllerRemark = TextEditingController();
   bool _loading = false;
-  bool _preferOutboundDns = true;
-  bool _removeRealityX25519MLKEM768 = true;
+  final bool _preferOutboundDns = true;
+  final bool _removeRealityX25519MLKEM768 = true;
   bool _keepDiversionRules = false;
   bool _testLatencyAutoRemove = false;
   ProxyFilter _proxyFilter = ProxyFilter();
@@ -323,40 +323,6 @@ class _AddProfileByImportFromFileScreenState
           switchValue: _testLatencyAutoRemove,
           onSwitch: (bool value) async {
             _testLatencyAutoRemove = value;
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.meta.preferOutboundDNS,
-          switchValue: _preferOutboundDns,
-          onSwitch: (bool value) async {
-            _preferOutboundDns = value;
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: "${tcontext.meta.remove} [Reality-X25519MLKEM768]",
-          switchValue: _removeRealityX25519MLKEM768,
-          tips:
-              "If the server requires Xray-core >= v26.9.8, please turn off this switch.",
-          onSwitch: (bool value) async {
-            _removeRealityX25519MLKEM768 = value;
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: "${tcontext.meta.remove} [Reality-X25519MLKEM768]",
-          switchValue: _removeRealityX25519MLKEM768,
-          tips:
-              "If the server requires Xray-core >= v26.9.8, please turn off this switch.",
-          onSwitch: (bool value) async {
-            _removeRealityX25519MLKEM768 = value;
             setState(() {});
           },
         ),

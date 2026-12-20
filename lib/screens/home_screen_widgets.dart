@@ -2603,135 +2603,123 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
   }
 
   Future<void> _createGroup({String? forGroupId}) async {
-    // karing-v2：右键“所有”进来的快捷菜单，创建节点/测试延迟按
-    // “所有”算（节点落内置自定义分组、测全部），不按当前所在分组。
     final effectiveGroupId = forGroupId ?? widget.currentGroupId;
-    // karing-v2：第 60 点：点绿色“+”先弹两项选择，不再直接进添加订阅链接页。
-    // 1 创建新分组：原来那套（添加订阅链接页，有链接就添加，没有也照样建
-    // 本地空分组）；2 创建策略组：进策略组编辑页，建好后同步到节点面板。
-    List<Widget> widgets = [
-      ListTile(
-        title: const Text("创建节点"),
-        onTap: () async {
-          Navigator.pop(context);
-          final groupid = effectiveGroupId == ThemeDefine.kAllGroupsId
-              ? ServerManager.getCustomGroupId()
-              : effectiveGroupId;
-          await _showCreateServerMenu(groupid);
-        },
-      ),
-      ListTile(
-        title: const Text("添加订阅链接"),
-        onTap: () async {
-          Navigator.pop(context);
-          await _addSubscribeLink();
-        },
-      ),
-      ListTile(
-        title: const Text("创建新分组"),
-        onTap: () async {
-          Navigator.pop(context);
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              settings: AddProfileByLinkOrContentScreen.routeSettings(),
-              builder: (context) => const AddProfileByLinkOrContentScreen(
-                name: null,
-                urlOrContent: "",
-              ),
+    // karing-v2：快捷入口改在右键/点击分组栏下方直接显示
+    // （aa 2026-12-20），不用底部大弹窗。Win/安卓同步。
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox;
+    final position = RelativeRect.fromRect(
+      Rect.fromLTWH(_groupTapPosition.dx, _groupTapPosition.dy + 30, 1, 1),
+      Offset.zero & overlay.size,
+    );
+    final result = await showMenu<int>(
+      context: context,
+      position: position,
+      items: [
+        for (final (index, title) in [
+          "创建节点",
+          "添加订阅链接",
+          "创建新分组",
+          "创建策略组",
+          "创建负载均衡",
+          "创建分流规则",
+          "创建链式代理",
+          "测试延迟",
+        ].indexed)
+          PopupMenuItem(value: index, child: Text(title)),
+      ],
+    );
+    if (!mounted || result == null) {
+      return;
+    }
+    switch (result) {
+      case 0: // 创建节点
+        final groupid = effectiveGroupId == ThemeDefine.kAllGroupsId
+            ? ServerManager.getCustomGroupId()
+            : effectiveGroupId;
+        await _showCreateServerMenu(groupid);
+        break;
+      case 1: // 添加订阅链接
+        await _addSubscribeLink();
+        break;
+      case 2: // 创建新分组
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            settings: AddProfileByLinkOrContentScreen.routeSettings(),
+            builder: (context) => const AddProfileByLinkOrContentScreen(
+              name: null,
+              urlOrContent: "",
             ),
-          );
-          widget.onGroupsChanged();
-          if (mounted) {
-            setState(() {});
-          }
-        },
-      ),
-      ListTile(
-        title: const Text("创建策略组"),
-        onTap: () async {
-          Navigator.pop(context);
-          var result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              settings: PolicyGroupEditScreen.routeSettings(),
-              builder: (context) =>
-                  PolicyGroupEditScreen(group: PolicyGroup()),
-            ),
-          );
-          if (result is PolicyGroup) {
-            PolicyGroups data = await PolicyGroups.load();
-            data.groups.add(result);
-            PolicyGroups.setCache(data);
-            await PolicyGroups.save();
-            // 第 60 点：策略组同步到节点面板。
-            await PolicyGroups.syncToServerGroups();
-          }
-          widget.onGroupsChanged();
-          if (mounted) {
-            setState(() {});
-          }
-        },
-      ),
-      ListTile(
-        title: const Text("创建负载均衡"),
-        onTap: () async {
-          Navigator.pop(context);
-          var result = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              settings: PolicyGroupEditScreen.routeSettings(),
-              builder: (context) =>
-                  PolicyGroupEditScreen(group: PolicyGroup(), loadBalance: true),
-            ),
-          );
-          if (result is PolicyGroup) {
-            PolicyGroups data = await PolicyGroups.load();
-            data.groups.add(result);
-            PolicyGroups.setCache(data);
-            await PolicyGroups.save();
-            // 第 60 点：策略组同步到节点面板。
-            await PolicyGroups.syncToServerGroups();
-          }
-          widget.onGroupsChanged();
-          if (mounted) {
-            setState(() {});
-          }
-        },
-      ),
-      // karing-v2：创建快捷入口（aa 2026-12-19）：分流规则/链式代理
-      // 也放进 + 菜单，点哪个直接进哪个创建/设置页。
-      ListTile(
-        title: const Text("创建分流规则"),
-        onTap: () async {
-          Navigator.pop(context);
-          await GroupHelper.showDeversion(context);
-          widget.onGroupsChanged();
-          if (mounted) {
-            setState(() {});
-          }
-        },
-      ),
-      ListTile(
-        title: const Text("创建链式代理"),
-        onTap: () async {
-          Navigator.pop(context);
-          await GroupHelper.showChainProxySettings(context);
-          widget.onGroupsChanged();
-          if (mounted) {
-            setState(() {});
-          }
-        },
-      ),
-      ListTile(
-        title: const Text("测试延迟"),
-        onTap: () async {
-          Navigator.pop(context);
-          await _testGroupLatency(effectiveGroupId);
-        },
-      ),
-    ];
-    showSheetWidgets(context: context, widgets: widgets);
+          ),
+        );
+        widget.onGroupsChanged();
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+      case 3: // 创建策略组
+        var result = await Navigator.push(
+          context,
+          MaterialPageRoute(
+            settings: PolicyGroupEditScreen.routeSettings(),
+            builder: (context) =>
+                PolicyGroupEditScreen(group: PolicyGroup()),
+          ),
+        );
+        if (result is PolicyGroup) {
+          PolicyGroups data = await PolicyGroups.load();
+          data.groups.add(result);
+          PolicyGroups.setCache(data);
+          await PolicyGroups.save();
+          // 第 60 点：策略组同步到节点面板。
+          await PolicyGroups.syncToServerGroups();
+        }
+        widget.onGroupsChanged();
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+      case 4: // 创建负载均衡
+        var result = await Navigator.push(
+          context,
+          MaterialPageRoute(
+            settings: PolicyGroupEditScreen.routeSettings(),
+            builder: (context) =>
+                PolicyGroupEditScreen(group: PolicyGroup(), loadBalance: true),
+          ),
+        );
+        if (result is PolicyGroup) {
+          PolicyGroups data = await PolicyGroups.load();
+          data.groups.add(result);
+          PolicyGroups.setCache(data);
+          await PolicyGroups.save();
+          // 第 60 点：策略组同步到节点面板。
+          await PolicyGroups.syncToServerGroups();
+        }
+        widget.onGroupsChanged();
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+      case 5: // 创建分流规则
+        await GroupHelper.showDeversion(context);
+        widget.onGroupsChanged();
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+      case 6: // 创建链式代理
+        await GroupHelper.showChainProxySettings(context);
+        widget.onGroupsChanged();
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+      case 7: // 测试延迟
+        await _testGroupLatency(effectiveGroupId);
+        break;
+    }
   }
 
   /// karing-v2：编辑分组（aa 2026-12-08：分组右键菜单“改名”改为
@@ -2897,6 +2885,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         Tooltip(
           message: "新建分组",
           child: InkWell(
+            onTapDown: (details) {
+              _groupTapPosition = details.globalPosition;
+            },
             onTap: _createGroup,
             borderRadius: BorderRadius.circular(4),
             child: Container(
@@ -4877,17 +4868,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
-  /// 右键点某一行，弹出上下文菜单：复制节点 / 测延迟 / 删除节点。
-  /// karing-v2：框选/多选后右键点的是已选中的行，弹批量菜单：复制
-  /// 选中节点链接（就是分享链接）/ 删除选中节点 / 移动到分组；
-  /// 右键点的是没选中的行，还是单节点菜单。
+  /// 右键点某一行，统一弹出单节点菜单：启动/编辑/复制/克隆/
+  /// 测延迟/重启服务/删除节点（aa 2026-12-20 取消批量三项弹窗）。
   Future<void> _showRowMenu(ProxyConfig server, {bool forceSingle = false}) async {
-    if (!forceSingle &&
-        _multiSelectedTags.isNotEmpty &&
-        _multiSelectedTags.contains(server.tag)) {
-      await _showBatchMenu();
-      return;
-    }
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
     // karing-v2: Android double-tap menu centered (aa 2026-12-13).
@@ -4951,190 +4934,6 @@ class ServerTableCardState extends State<ServerTableCard> {
         await _deleteServer(server);
         break;
     }
-  }
-
-  /// karing-v2：批量右键菜单（框选/Ctrl+A 多选后右键已选中的行）：
-  /// 复制选中节点链接、删除选中节点、移动到分组。
-  Future<void> _showBatchMenu() async {
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox;
-    final position = RelativeRect.fromRect(
-      Rect.fromLTWH(
-        _secondaryTapPosition.dx,
-        _secondaryTapPosition.dy,
-        1,
-        1,
-      ),
-      Offset.zero & overlay.size,
-    );
-    final count = _multiSelectedTags.length;
-    final result = await showMenu<String>(
-      context: context,
-      position: position,
-      items: [
-        PopupMenuItem(
-          value: "copy",
-          child: Text("复制选中节点链接（$count 个）"),
-        ),
-        PopupMenuItem(
-          value: "delete",
-          child: Text("删除选中节点（$count 个）"),
-        ),
-        PopupMenuItem(
-          value: "move",
-          child: Text("移动到分组…（$count 个）"),
-        ),
-      ],
-    );
-    if (!mounted || result == null) {
-      return;
-    }
-    switch (result) {
-      case "copy":
-        await _copySelected();
-        break;
-      case "delete":
-        await _deleteSelected();
-        break;
-      case "move":
-        await _moveSelectedToGroup();
-        break;
-    }
-  }
-
-  /// karing-v2：批量删除选中的节点（框选/Ctrl+A 多选后右键菜单）。
-  Future<void> _deleteSelected() async {
-    final selected = _orderedServers
-        .where((e) => _multiSelectedTags.contains(e.tag))
-        .toList();
-    if (selected.isEmpty) {
-      return;
-    }
-    final ok = await DialogUtils.showConfirmDialog(
-      context,
-      "确定删除选中的 ${selected.length} 个节点吗？",
-    );
-    if (ok != true || !mounted) {
-      return;
-    }
-    final use = ServerManager.getUse();
-    for (final server in selected) {
-      final group = ServerManager.getByGroupId(server.groupid);
-      group?.servers.removeWhere((e) => e.tag == server.tag);
-      use.fav.removeWhere(
-        (e) => e.tag == server.tag && e.groupid == server.groupid,
-      );
-      use.recent.removeWhere(
-        (e) => e.tag == server.tag && e.groupid == server.groupid,
-      );
-    }
-    ServerManager.setDirty(true);
-    await ServerManager.saveServerConfig();
-    await ServerManager.saveUse();
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _multiSelectedTags.clear();
-      _orderedServers = List.of(widget.servers);
-    });
-  }
-
-  /// karing-v2：批量移动选中的节点到另一个分组（框选/Ctrl+A 多选后
-  /// 右键菜单）。订阅分组（远程）不参与，下次订阅更新会把移进去的
-  /// 节点冲掉；移进自己所在分组的节点直接跳过。
-  Future<void> _moveSelectedToGroup() async {
-    final selected = _orderedServers
-        .where((e) => _multiSelectedTags.contains(e.tag))
-        .toList();
-    if (selected.isEmpty) {
-      return;
-    }
-    final targets = widget.groups.where((g) => !g.isRemote()).toList();
-    if (targets.isEmpty) {
-      if (!mounted) {
-        return;
-      }
-      await DialogUtils.showAlertDialog(context, "没有可移动到的分组");
-      return;
-    }
-    final picked = await DialogUtils.showStringPickerDialog(
-      context,
-      "移动到分组",
-      targets.map((g) {
-        final remark = g.remark.trim();
-        return remark.isEmpty ? g.groupid : remark;
-      }).toList(),
-      null,
-    );
-    final pickedName = picked?.data;
-    if (pickedName == null || !mounted) {
-      return;
-    }
-    ServerConfigGroupItem? target;
-    for (final g in targets) {
-      final remark = g.remark.trim();
-      if ((remark.isEmpty ? g.groupid : remark) == pickedName) {
-        target = g;
-        break;
-      }
-    }
-    if (target == null) {
-      return;
-    }
-    final use = ServerManager.getUse();
-    var moved = 0;
-    for (final server in selected) {
-      if (server.groupid == target.groupid) {
-        continue;
-      }
-      final oldGroupId = server.groupid;
-      final source = ServerManager.getByGroupId(oldGroupId);
-      source?.servers.removeWhere((e) => e.tag == server.tag);
-      server.groupid = target.groupid;
-      server.index = target.servers.length;
-      target.servers.add(server);
-      for (final fav in use.fav) {
-        if (fav.tag == server.tag && fav.groupid == oldGroupId) {
-          fav.groupid = target.groupid;
-        }
-      }
-      for (final recent in use.recent) {
-        if (recent.tag == server.tag && recent.groupid == oldGroupId) {
-          recent.groupid = target.groupid;
-        }
-      }
-      moved++;
-    }
-    if (moved == 0) {
-      if (!mounted) {
-        return;
-      }
-      await DialogUtils.showAlertDialog(
-        context,
-        "选中的节点已经在「$pickedName」分组里",
-      );
-      return;
-    }
-    ServerManager.setDirty(true);
-    await ServerManager.saveServerConfig();
-    await ServerManager.saveUse();
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _multiSelectedTags.clear();
-      _orderedServers = List.of(widget.servers);
-    });
-    if (!mounted) {
-      return;
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("已移动 $moved 个节点到「$pickedName」"),
-        duration: const Duration(seconds: 2),
-      ),
-    );
   }
 
   /// 重启服务（v2rayN 同款）：不换节点、不动系统代理开关本身的状态，

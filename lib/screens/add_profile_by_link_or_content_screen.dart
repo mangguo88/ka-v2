@@ -15,13 +15,11 @@ import 'package:kav2/app/utils/uri_utils.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/dialog_utils.dart';
 import 'package:kav2/screens/file_view_screen.dart';
-import 'package:kav2/screens/group_helper.dart';
 import 'package:kav2/screens/group_item_creator.dart';
 import 'package:kav2/screens/group_item_options.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/text_field.dart';
-import 'package:tuple/tuple.dart';
 
 class AddProfileByLinkOrContentScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -64,19 +62,19 @@ class _AddProfileByLinkOrContentScreenState
   final _textControllerLink = TextEditingController();
   final _textControllerRemark = TextEditingController();
   bool _loading = false;
-  bool _keepDiversionRules = false;
-  bool _append = true;
+  final bool _keepDiversionRules = false;
+  final bool _append = true;
   List<String> _compatible = [];
   bool _xhwid = false;
   bool _preferOutboundDns = true;
-  bool _removeRealityX25519MLKEM768 = true;
+  final bool _removeRealityX25519MLKEM768 = true;
   List<String> outboundDns = [];
-  String _website = "";
-  String _decryptPasswordAES = "";
-  String _decryptPasswordAGE = "";
+  final String _website = "";
+  final String _decryptPasswordAES = "";
+  final String _decryptPasswordAGE = "";
   final RemoteContent _remoteContent = RemoteContent();
-  ProxyFilter _proxyFilter = ProxyFilter();
-  ProxyStrategy _downloadMode = ProxyStrategy.preferProxy;
+  final ProxyFilter _proxyFilter = ProxyFilter();
+  final ProxyStrategy _downloadMode = ProxyStrategy.preferProxy;
   Duration? _updateTimeInterval = const Duration(hours: 12);
   bool _reloadAfterProfileUpdate = false;
   bool _testLatencyAfterProfileUpdate = false;
@@ -573,131 +571,9 @@ class _AddProfileByLinkOrContentScreenState
 
   Future<List<GroupItem>> getGroupOptions() async {
     final tcontext = Translations.of(context);
-    String userAgent = _append
-        ? await HttpUtils.getUserAgent(
-            compatible: HttpUtils.getUserAgentsByUaString(_compatible),
-          )
-        : _compatible.join(";");
-    List<Tuple2<String, String>> tupleStrings = [
-      Tuple2(
-        ProxyStrategy.preferProxy.name,
-        tcontext.proxyStrategy.perferProxy,
-      ),
-      Tuple2(
-        ProxyStrategy.preferDirect.name,
-        tcontext.proxyStrategy.perferDirect,
-      ),
-      Tuple2(ProxyStrategy.onlyProxy.name, tcontext.proxyStrategy.onlyProxy),
-      Tuple2(ProxyStrategy.onlyDirect.name, tcontext.proxyStrategy.onlyDirect),
-    ];
 
     List<GroupItem> groupOptions = [];
     List<GroupItemOptions> options = [
-      GroupItemOptions(
-        textFormFieldOptions: GroupItemTextFieldOptions(
-          name: tcontext.meta.website,
-          text: _website,
-          textWidthPercent: 0.6,
-          onChanged: (String value) {
-            if (Uri.tryParse(value) != null) {
-              _website = value;
-            }
-          },
-        ),
-      ),
-      GroupItemOptions(
-        pushOptions: GroupItemPushOptions(
-          name: tcontext.meta.userAgent,
-          text: HttpUtils.getUserAgentsByUaStringShort(_compatible),
-          textWidthPercent: 0.5,
-          tips: "${tcontext.ispUserAgentTips}\n$userAgent",
-          onPush: _loading
-              ? null
-              : () async {
-                  onTapUserAgent();
-                },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: "X-HWID",
-          switchValue: _xhwid,
-          onSwitch: (bool value) async {
-            _xhwid = value;
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        textFormFieldOptions: GroupItemTextFieldOptions(
-          name: tcontext.meta.decryptPasswordAES,
-          text: _decryptPasswordAES,
-          textWidthPercent: 0.5,
-          onChanged: (String value) {
-            _decryptPasswordAES = value;
-          },
-        ),
-      ),
-      GroupItemOptions(
-        textFormFieldOptions: GroupItemTextFieldOptions(
-          name: tcontext.meta.decryptPasswordAGE,
-          text: _decryptPasswordAGE,
-          textWidthPercent: 0.5,
-          onChanged: (String value) {
-            _decryptPasswordAGE = value;
-          },
-        ),
-      ),
-      GroupItemOptions(
-        pushOptions: GroupItemPushOptions(
-          name: tcontext.meta.filter,
-          onPush: _loading
-              ? null
-              : () async {
-                  onTapFilter();
-                },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.diversionRulesKeep,
-          tips: tcontext.ispDiversionTips,
-          switchValue: _keepDiversionRules,
-          onSwitch: _loading
-              ? null
-              : (bool value) async {
-                  _keepDiversionRules = value;
-                  setState(() {});
-                },
-        ),
-      ),
-      GroupItemOptions(
-        stringPickerOptions: GroupItemStringPickerOptions(
-          name: tcontext.downloadProxyStrategy,
-          selected: _downloadMode.name,
-          tupleStrings: tupleStrings,
-          onPicker: _loading
-              ? null
-              : (String? selected) async {
-                  if (selected == null || selected == _downloadMode.name) {
-                    return;
-                  }
-                  if (selected == ProxyStrategy.preferProxy.name) {
-                    _downloadMode = ProxyStrategy.preferProxy;
-                  } else if (selected == ProxyStrategy.preferDirect.name) {
-                    _downloadMode = ProxyStrategy.preferDirect;
-                  } else if (selected == ProxyStrategy.onlyProxy.name) {
-                    _downloadMode = ProxyStrategy.onlyProxy;
-                  } else if (selected == ProxyStrategy.onlyDirect.name) {
-                    _downloadMode = ProxyStrategy.onlyDirect;
-                  } else {
-                    _downloadMode = ProxyStrategy.preferProxy;
-                  }
-
-                  setState(() {});
-                },
-        ),
-      ),
       GroupItemOptions(
         timerIntervalPickerOptions: GroupItemTimerIntervalPickerOptions(
           name: tcontext.meta.updateInterval,
@@ -753,47 +629,10 @@ class _AddProfileByLinkOrContentScreenState
                 },
         ),
       ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.meta.preferOutboundDNS,
-          tips: outboundDns.join("\n"),
-          switchValue: _preferOutboundDns,
-          onSwitch: (bool value) async {
-            _preferOutboundDns = value;
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: "${tcontext.meta.remove} [Reality-X25519MLKEM768]",
-          switchValue: _removeRealityX25519MLKEM768,
-          tips:
-              "If the server requires Xray-core >= v26.9.8, please turn off this switch.",
-          onSwitch: (bool value) async {
-            _removeRealityX25519MLKEM768 = value;
-            setState(() {});
-          },
-        ),
-      ),
     ];
     groupOptions.add(GroupItem(options: options));
     return groupOptions;
   }
 
-  void onTapUserAgent() async {
-    final result = await GroupHelper.showUserAgent(
-      context,
-      HttpUtils.getUserAgentsByUa(_compatible, false),
-      _append,
-    );
-    _compatible = result.item1;
-    _append = result.item2;
-    setState(() {});
-  }
 
-  void onTapFilter() async {
-    _proxyFilter = await GroupHelper.showProxyFilter(context, _proxyFilter);
-    setState(() {});
-  }
 }

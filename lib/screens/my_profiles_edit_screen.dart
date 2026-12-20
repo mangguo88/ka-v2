@@ -2,18 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kav2/app/modules/board_provider_manager.dart';
 import 'package:kav2/app/modules/server_manager.dart';
-import 'package:kav2/app/utils/http_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/dialog_utils.dart';
-import 'package:kav2/screens/group_helper.dart';
 import 'package:kav2/screens/group_item_creator.dart';
 import 'package:kav2/screens/group_item_options.dart';
 import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/text_field.dart';
-import 'package:tuple/tuple.dart';
 
 class MyProfilesEditScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -366,79 +363,9 @@ class _MyProfilesEditScreenState
       return [];
     }
     final tcontext = Translations.of(context);
-    String userAgent = _append
-        ? await HttpUtils.getUserAgent(
-            compatible: HttpUtils.getUserAgentsByUaString(_compatible),
-          )
-        : _compatible.join(";");
-    List<Tuple2<String, String>> tupleStrings = [
-      Tuple2(
-        ProxyStrategy.preferProxy.name,
-        tcontext.proxyStrategy.perferProxy,
-      ),
-      Tuple2(
-        ProxyStrategy.preferDirect.name,
-        tcontext.proxyStrategy.perferDirect,
-      ),
-      Tuple2(ProxyStrategy.onlyProxy.name, tcontext.proxyStrategy.onlyProxy),
-      Tuple2(ProxyStrategy.onlyDirect.name, tcontext.proxyStrategy.onlyDirect),
-    ];
     List<GroupItem> groupOptions = [];
     List<GroupItemOptions> options = [
       if (item.isRemote()) ...[
-        GroupItemOptions(
-          textFormFieldOptions: GroupItemTextFieldOptions(
-            name: tcontext.meta.website,
-            text: _website,
-            textWidthPercent: 0.6,
-            onChanged: (String value) {
-              if (Uri.tryParse(value) != null) {
-                _website = value;
-              }
-            },
-          ),
-        ),
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: tcontext.meta.userAgent,
-            text: HttpUtils.getUserAgentsByUaStringShort(_compatible),
-            textWidthPercent: 0.5,
-            tips: "${tcontext.ispUserAgentTips}\n$userAgent",
-            onPush: () async {
-              onTapUserAgent();
-            },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: "X-HWID",
-            switchValue: _xhwid,
-            onSwitch: (bool value) async {
-              _xhwid = value;
-              setState(() {});
-            },
-          ),
-        ),
-        GroupItemOptions(
-          textFormFieldOptions: GroupItemTextFieldOptions(
-            name: tcontext.meta.decryptPasswordAES,
-            text: _decryptPasswordAES,
-            textWidthPercent: 0.5,
-            onChanged: (String value) {
-              _decryptPasswordAES = value;
-            },
-          ),
-        ),
-        GroupItemOptions(
-          textFormFieldOptions: GroupItemTextFieldOptions(
-            name: tcontext.meta.decryptPasswordAGE,
-            text: _decryptPasswordAGE,
-            textWidthPercent: 0.5,
-            onChanged: (String value) {
-              _decryptPasswordAGE = value;
-            },
-          ),
-        ),
         // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换
         // 目标类型（取订阅时拼到链接的 target 参数，空=不转换）。
         GroupItemOptions(
@@ -509,52 +436,8 @@ class _MyProfilesEditScreenState
           },
         ),
       ),
-      GroupItemOptions(
-        pushOptions: GroupItemPushOptions(
-          name: tcontext.meta.filter,
-          onPush: () async {
-            onTapFilter();
-          },
-        ),
-      ),
 
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.diversionRulesKeep,
-          tips: tcontext.ispDiversionTips,
-          switchValue: _keepDiversionRules,
-          onSwitch: (bool value) async {
-            _keepDiversionRules = value;
-            setState(() {});
-          },
-        ),
-      ),
       if (item.isRemote()) ...[
-        GroupItemOptions(
-          stringPickerOptions: GroupItemStringPickerOptions(
-            name: tcontext.downloadProxyStrategy,
-            selected: _proxyStrategy.name,
-            tupleStrings: tupleStrings,
-            onPicker: (String? selected) async {
-              if (selected == null || selected == _proxyStrategy.name) {
-                return;
-              }
-              if (selected == ProxyStrategy.preferProxy.name) {
-                _proxyStrategy = ProxyStrategy.preferProxy;
-              } else if (selected == ProxyStrategy.preferDirect.name) {
-                _proxyStrategy = ProxyStrategy.preferDirect;
-              } else if (selected == ProxyStrategy.onlyProxy.name) {
-                _proxyStrategy = ProxyStrategy.onlyProxy;
-              } else if (selected == ProxyStrategy.onlyDirect.name) {
-                _proxyStrategy = ProxyStrategy.onlyDirect;
-              } else {
-                _proxyStrategy = ProxyStrategy.preferProxy;
-              }
-
-              setState(() {});
-            },
-          ),
-        ),
         GroupItemOptions(
           timerIntervalPickerOptions: GroupItemTimerIntervalPickerOptions(
             name: tcontext.meta.updateInterval,
@@ -612,53 +495,12 @@ class _MyProfilesEditScreenState
           },
         ),
       ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: tcontext.meta.preferOutboundDNS,
-          tips: item.outboundDns.join("\n"),
-          switchValue: _preferOutboundDns,
-          onSwitch: (bool value) async {
-            _preferOutboundDns = value;
-            if (item.outboundDns.isNotEmpty) {
-              ServerManager.setDirty(true);
-            }
-            setState(() {});
-          },
-        ),
-      ),
-      GroupItemOptions(
-        switchOptions: GroupItemSwitchOptions(
-          name: "${tcontext.meta.remove} [Reality-X25519MLKEM768]",
-          switchValue: _removeRealityX25519MLKEM768,
-          tips:
-              "If the server requires Xray-core >= v26.9.8, please turn off this switch.",
-          onSwitch: (bool value) async {
-            _removeRealityX25519MLKEM768 = value;
-            ServerManager.setDirty(true);
-            setState(() {});
-          },
-        ),
-      ),
     ];
     groupOptions.add(GroupItem(options: options));
     return groupOptions;
   }
 
-  void onTapUserAgent() async {
-    final result = await GroupHelper.showUserAgent(
-      context,
-      HttpUtils.getUserAgentsByUa(_compatible, false),
-      _append,
-    );
-    _compatible = result.item1;
-    _append = result.item2;
-    setState(() {});
-  }
 
-  void onTapFilter() async {
-    _proxyFilter = await GroupHelper.showProxyFilter(context, _proxyFilter);
-    setState(() {});
-  }
 
   // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：选前置/落地代
   // 理节点。点开节点选择页，选一个节点就把它的别名（tag）存下来；
