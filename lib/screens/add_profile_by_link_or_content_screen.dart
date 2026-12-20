@@ -62,13 +62,12 @@ class _AddProfileByLinkOrContentScreenState
   final _textControllerRemark = TextEditingController();
   // karing-v2：创建分组/订阅面板改版（aa 2026-12-20 批准效果图）：
   // 上面保留配置链接/内容一栏，下面 v2rayN 式左名右值。
-  final _textControllerOptionalUrl = TextEditingController();
   final _textControllerRegex = TextEditingController();
   final _textControllerSort = TextEditingController(text: "0");
   final _textControllerInterval = TextEditingController(text: "0");
   final _textControllerPrev = TextEditingController();
   final _textControllerNext = TextEditingController();
-  bool _isSubscription = true;
+  final _textControllerPreSocksPort = TextEditingController();
   bool _enableUpdate = true;
   String _initialSortText = "0";
   String _convertTarget = "";
@@ -126,7 +125,6 @@ class _AddProfileByLinkOrContentScreenState
     if (editGroupId != null && editGroupId.isNotEmpty) {
       final item = ServerManager.getByGroupId(editGroupId);
       if (item != null) {
-        _isSubscription = item.urlOrPath.isNotEmpty;
         _enableUpdate = item.enableUpdate;
         _convertTarget = item.convertTarget;
         _reloadAfterProfileUpdate = item.reloadAfterProfileUpdate;
@@ -139,9 +137,8 @@ class _AddProfileByLinkOrContentScreenState
             (item.updateDuration?.inMinutes ?? 0).toString();
         _textControllerPrev.text = item.prevProfile;
         _textControllerNext.text = item.nextProfile;
-        if (item.urlOrPath.startsWith("http")) {
-          _textControllerOptionalUrl.text = item.urlOrPath;
-        }
+        _textControllerPreSocksPort.text =
+            item.preSocksPort > 0 ? item.preSocksPort.toString() : "";
       }
     }
     super.initState();
@@ -159,12 +156,12 @@ class _AddProfileByLinkOrContentScreenState
     --AddProfileByLinkOrContentScreen.pushed;
     _textControllerLink.dispose();
     _textControllerRemark.dispose();
-    _textControllerOptionalUrl.dispose();
     _textControllerRegex.dispose();
     _textControllerSort.dispose();
     _textControllerInterval.dispose();
     _textControllerPrev.dispose();
     _textControllerNext.dispose();
+    _textControllerPreSocksPort.dispose();
     super.dispose();
   }
 
@@ -320,6 +317,7 @@ class _AddProfileByLinkOrContentScreenState
     item.updateDuration = _enableUpdate ? _updateTimeInterval : null;
     item.prevProfile = _textControllerPrev.text.trim();
     item.nextProfile = _textControllerNext.text.trim();
+    item.preSocksPort = _preSocksPortValue();
     item.convertTarget = _convertTarget;
     item.enableUpdate = _enableUpdate;
     item.reloadAfterProfileUpdate = _reloadAfterProfileUpdate;
@@ -329,14 +327,24 @@ class _AddProfileByLinkOrContentScreenState
     await ServerManager.saveServerConfig();
   }
 
+  int _preSocksPortValue() {
+    final value = int.tryParse(_textControllerPreSocksPort.text.trim()) ?? 0;
+    return value > 0 && value <= 65535 ? value : 0;
+  }
+
   Future<void> onAdd(BuildContext context) async {
     final tcontext = Translations.of(context);
 
     String remark = _textControllerRemark.text.trim();
-    // 可选地址填了就以它为订阅地址，留空用上面一栏的链接/内容。
-    final optionalUrl = _textControllerOptionalUrl.text.trim();
-    String url =
-        optionalUrl.isNotEmpty ? optionalUrl : _textControllerLink.text.trim();
+    final preSocksPortText = _textControllerPreSocksPort.text.trim();
+    if (preSocksPortText.isNotEmpty &&
+        (int.tryParse(preSocksPortText) == null ||
+            int.parse(preSocksPortText) < 0 ||
+            int.parse(preSocksPortText) > 65535)) {
+      DialogUtils.showAlertDialog(context, "自定义配置的Socks端口须为 0-65535，留空或 0 表示不设置");
+      return;
+    }
+    String url = _textControllerLink.text.trim();
     final regex = _textControllerRegex.text.trim();
     _proxyFilter.keywordOrRegx = regex;
     _proxyFilter.method =
@@ -445,6 +453,7 @@ class _AddProfileByLinkOrContentScreenState
       convertTarget: _convertTarget,
       prevProfile: _textControllerPrev.text.trim(),
       nextProfile: _textControllerNext.text.trim(),
+      preSocksPort: _preSocksPortValue(),
       enableUpdate: _enableUpdate,
     );
     if (!mounted) {
@@ -554,16 +563,6 @@ class _AddProfileByLinkOrContentScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          _modeTab("添加订阅链接", _isSubscription, accent,
-                              () => setState(() => _isSubscription = true)),
-                          const SizedBox(width: 10),
-                          _modeTab("创建新分组", !_isSubscription, accent,
-                              () => setState(() => _isSubscription = false)),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
                       Text(
                         "配置链接 / 内容",
                         style: TextStyle(color: accent, fontSize: 14),
@@ -596,10 +595,6 @@ class _AddProfileByLinkOrContentScreenState
                                 onSubmitted: () {
                               if (!_loading) onAdd(context);
                             })),
-                            _row(
-                                "可选地址 (Url)",
-                                _field(_textControllerOptionalUrl,
-                                    hint: "普通分组此处请留空")),
                             _row(
                               "启用更新",
                               Row(
@@ -688,7 +683,13 @@ class _AddProfileByLinkOrContentScreenState
                             _row(
                                 "落地代理别名",
                                 _field(_textControllerNext,
-                                    hint: "请确保别名存在并唯一"),
+                                    hint: "请确保别名存在并唯一")),
+                            _row(
+                                "自定义配置的Socks端口",
+                                _field(_textControllerPreSocksPort,
+                                    hint:
+                                        "* 自定义配置的Socks端口值，可不设置；当设置此值后，将使用Xray",
+                                    keyboard: TextInputType.number),
                                 last: true),
                           ],
                         ),
@@ -741,33 +742,6 @@ class _AddProfileByLinkOrContentScreenState
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _modeTab(
-      String title, bool selected, Color accent, VoidCallback onTap) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        child: Container(
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected
-                ? accent
-                : Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            title,
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : null,
-            ),
           ),
         ),
       ),

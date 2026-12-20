@@ -625,6 +625,7 @@ class ServerManager {
               outboundDns: item.outboundDns,
               preferOutboundDns: item.preferOutboundDns,
               removeRealityX25519MLKEM768: item.removeRealityX25519MLKEM768,
+              preSocksPort: item.preSocksPort,
             );
           } catch (err, _) {
             Log.w(
@@ -1653,6 +1654,7 @@ class ServerManager {
     String convertTarget = "",
     String prevProfile = "",
     String nextProfile = "",
+    int preSocksPort = 0,
     bool enableUpdate = true,
   }) async {
     ServerConfigGroupItem item = ServerConfigGroupItem();
@@ -1688,6 +1690,7 @@ class ServerManager {
     item.convertTarget = convertTarget;
     item.prevProfile = prevProfile;
     item.nextProfile = nextProfile;
+    item.preSocksPort = preSocksPort;
     item.enableUpdate = enableUpdate;
     item.updateDuration = duration;
 
@@ -1759,6 +1762,7 @@ class ServerManager {
         exist.convertTarget = item.convertTarget;
         exist.prevProfile = item.prevProfile;
         exist.nextProfile = item.nextProfile;
+        exist.preSocksPort = item.preSocksPort;
         exist.enableUpdate = item.enableUpdate;
         exist.reloadAfterProfileUpdate = item.reloadAfterProfileUpdate;
         exist.testLatencyAfterProfileUpdate =
@@ -1949,6 +1953,7 @@ class ServerManager {
     String convertTarget = "",
     String prevProfile = "",
     String nextProfile = "",
+    int preSocksPort = 0,
     bool enableUpdate = true,
   }) async {
     ReturnResult<ServerConfigGroupItem> result = await loadFrom(
@@ -1981,6 +1986,7 @@ class ServerManager {
       convertTarget: convertTarget,
       prevProfile: prevProfile,
       nextProfile: nextProfile,
+      preSocksPort: preSocksPort,
       enableUpdate: enableUpdate,
     );
 
@@ -2697,6 +2703,7 @@ class ServerManager {
       outboundDns: item.outboundDns,
       preferOutboundDns: item.preferOutboundDns,
       removeRealityX25519MLKEM768: item.removeRealityX25519MLKEM768,
+      preSocksPort: item.preSocksPort,
     );
     _remoteReloading.remove(groupid);
     if (result.error != null) {
@@ -2782,6 +2789,7 @@ class ServerManager {
         outboundDns: item.outboundDns,
         preferOutboundDns: item.preferOutboundDns,
         removeRealityX25519MLKEM768: item.removeRealityX25519MLKEM768,
+        preSocksPort: item.preSocksPort,
       );
       _remoteReloading.remove(groupid);
       if (result.error != null) {

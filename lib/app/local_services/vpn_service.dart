@@ -26,6 +26,7 @@ import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/ruleset_codes_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/windows_system_proxy.dart';
+import 'package:kav2/app/utils/xray_config_builder.dart';
 import 'package:kav2/app/utils/xray_core_manager.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -1344,8 +1345,22 @@ class VPNService {
         .where((g) =>
             allOutboundsTags.contains(PolicyGroups.tagFor(g.remark)))
         .toList();
+    // karing-v2: group custom Socks port set -> current node runs on
+    // Xray (v2rayN custom-config semantics), socks inbound uses it.
+    final currentGroupForSocks =
+        ServerManager.getByGroupId(currentServer.groupid);
+    final forceXrayBySocksPort =
+        currentGroupForSocks != null && currentGroupForSocks.preSocksPort > 0;
+    if (forceXrayBySocksPort &&
+        !XrayConfigBuilder.supportsType(currentServer.type)) {
+      return ReturnResultError(
+          "自定义配置的Socks端口已设置，将使用Xray，但当前节点协议 Xray 不支持，请清空该端口或换节点",
+          report: false);
+    }
     final singleXray =
-        XrayCoreManager.useXray(currentServer) ? currentServer : null;
+        (XrayCoreManager.useXray(currentServer) || forceXrayBySocksPort)
+            ? currentServer
+            : null;
     if (lbGroups.isNotEmpty || singleXray != null) {
       if (!Platform.isWindows) {
         return ReturnResultError(
