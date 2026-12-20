@@ -109,7 +109,10 @@ Future<void> run(List<String> args) async {
         // longer equals the builtin 1.2.27.3004. Only require the
         // same 1.2.27 prefix and a numeric build component.
         String version = await AppUtils.getPackgetVersion();
-        final parts = version.split(".");
+        final parts = version
+            .split(".")
+            .where((part) => part.isNotEmpty)
+            .toList();
         final buildParts = buildVersion.split(".");
         final valid = parts.length == 4 &&
             buildParts.length == 4 &&
