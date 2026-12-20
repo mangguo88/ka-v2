@@ -104,9 +104,20 @@ Future<void> run(List<String> args) async {
         break;
       }
       if (!Platform.isIOS) {
+        // karing-v2: CI builds increment the 4th version component
+        // (3004 + run*10 + attempt-1), so the package version no
+        // longer equals the builtin 1.2.27.3004. Only require the
+        // same 1.2.27 prefix and a numeric build component.
         String version = await AppUtils.getPackgetVersion();
-        final buildVersionParts = buildVersion.split(".");
-        if (buildVersion != version || buildVersionParts.length != 4) {
+        final parts = version.split(".");
+        final buildParts = buildVersion.split(".");
+        final valid = parts.length == 4 &&
+            buildParts.length == 4 &&
+            parts[0] == buildParts[0] &&
+            parts[1] == buildParts[1] &&
+            parts[2] == buildParts[2] &&
+            int.tryParse(parts[3]) != null;
+        if (!valid) {
           startFailedReason = StartFailedReason.invalidVersion;
           break;
         }

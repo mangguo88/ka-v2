@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:kav2/app/modules/biz.dart';
-import 'package:kav2/app/modules/remote_config_manager.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/webview_helper.dart';
@@ -77,7 +76,6 @@ class _LaunchFailedScreenState extends LasyRenderingState<LaunchFailedScreen> {
   @override
   Widget build(BuildContext context) {
     final tcontext = Translations.of(context);
-    String host = RemoteConfigManager.getConfig().host;
     String error = "";
     if (widget.startFailedReason == StartFailedReason.invalidProcess) {
       error = tcontext.LaunchFailedScreen.invalidProcess;
@@ -114,9 +112,11 @@ class _LaunchFailedScreenState extends LasyRenderingState<LaunchFailedScreen> {
                         icon: const Icon(Icons.webhook_rounded),
                         label: Text(tcontext.meta.website),
                         onPressed: () async {
+                          // karing-v2: website button goes to our own
+                          // repo releases, not karing.app.
                           await WebviewHelper.loadUrl(
                             context,
-                            "https://$host",
+                            "https://github.com/mangguo88/kav2/releases",
                             "LFS_website",
                           );
                         },
