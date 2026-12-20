@@ -2877,6 +2877,8 @@ class SingboxConfigBuilder {
     values.remove("ip");
     values.remove("attach");
     values.remove("latency");
+    values.remove("latency_time");
+    values.remove("_type");
     values.remove("outlet_ip");
     values.remove("outlet_region");
     // karing-v2：第 82 点：只存不发的字段绝不能进生成配置——
