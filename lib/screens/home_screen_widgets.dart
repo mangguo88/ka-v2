@@ -7408,13 +7408,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             padding: EdgeInsets.zero,
             tooltip: "测延迟",
             iconSize: 16,
-            icon: isTesting
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.bolt, color: Colors.amber),
+            icon: const Icon(Icons.bolt, color: Colors.amber),
             onPressed: isTesting ? null : () => _testOne(server),
           ),
         ),
@@ -8274,13 +8268,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       padding: EdgeInsets.zero,
                       tooltip: "测延迟",
                       iconSize: 16,
-                      icon: isTesting
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.bolt, color: Colors.amber),
+                      icon: const Icon(Icons.bolt, color: Colors.amber),
                       onPressed: isTesting ? null : () => _testOne(server),
                     ),
                   ),
