@@ -595,52 +595,40 @@ class _AddProfileByLinkOrContentScreenState
                                 onSubmitted: () {
                               if (!_loading) onAdd(context);
                             })),
-                            _row(
-                              "启用更新",
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final updateSwitch = Switch(
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                    bottom: BorderSide(
+                                        color:
+                                            Theme.of(context).dividerColor)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Text("启用更新", softWrap: false),
+                                  Switch(
                                     value: _enableUpdate,
                                     activeThumbColor: accent,
                                     onChanged: _loading
                                         ? null
                                         : (v) =>
                                             setState(() => _enableUpdate = v),
-                                  );
-                                  final intervalField = _field(
-                                      _textControllerInterval,
-                                      keyboard: TextInputType.number);
-                                  if (constraints.maxWidth < 320) {
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        updateSwitch,
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            const Text("自动更新间隔 (分钟)",
-                                                softWrap: false),
-                                            const SizedBox(width: 10),
-                                            Expanded(child: intervalField),
-                                          ],
-                                        ),
-                                      ],
-                                    );
-                                  }
-                                  return Row(
-                                    children: [
-                                      updateSwitch,
-                                      const Text("自动更新间隔 (分钟)",
+                                  ),
+                                  const Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text("自动更新间隔 (分钟)",
                                           softWrap: false),
-                                      const SizedBox(width: 10),
-                                      SizedBox(
-                                        width: 110,
-                                        child: intervalField,
-                                      ),
-                                    ],
-                                  );
-                                },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: _field(_textControllerInterval,
+                                        keyboard: TextInputType.number),
+                                  ),
+                                ],
                               ),
                             ),
                             _switchRow(
