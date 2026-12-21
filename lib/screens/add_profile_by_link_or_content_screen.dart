@@ -597,24 +597,50 @@ class _AddProfileByLinkOrContentScreenState
                             })),
                             _row(
                               "启用更新",
-                              Row(
-                                children: [
-                                  Switch(
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final updateSwitch = Switch(
                                     value: _enableUpdate,
                                     activeThumbColor: accent,
                                     onChanged: _loading
                                         ? null
                                         : (v) =>
                                             setState(() => _enableUpdate = v),
-                                  ),
-                                  const Flexible(child: Text("自动更新间隔 (分钟)")),
-                                  const SizedBox(width: 10),
-                                  SizedBox(
-                                    width: 110,
-                                    child: _field(_textControllerInterval,
-                                        keyboard: TextInputType.number),
-                                  ),
-                                ],
+                                  );
+                                  final intervalField = _field(
+                                      _textControllerInterval,
+                                      keyboard: TextInputType.number);
+                                  if (constraints.maxWidth < 320) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        updateSwitch,
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            const Text("自动更新间隔 (分钟)",
+                                                softWrap: false),
+                                            const SizedBox(width: 10),
+                                            Expanded(child: intervalField),
+                                          ],
+                                        ),
+                                      ],
+                                    );
+                                  }
+                                  return Row(
+                                    children: [
+                                      updateSwitch,
+                                      const Text("自动更新间隔 (分钟)",
+                                          softWrap: false),
+                                      const SizedBox(width: 10),
+                                      SizedBox(
+                                        width: 110,
+                                        child: intervalField,
+                                      ),
+                                    ],
+                                  );
+                                },
                               ),
                             ),
                             _switchRow(
@@ -698,10 +724,10 @@ class _AddProfileByLinkOrContentScreenState
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(
-                            width: 180,
-                            height: 46,
-                            child: FilledButton(
+                          Expanded(
+                            child: SizedBox(
+                              height: 46,
+                              child: FilledButton(
                               style: FilledButton.styleFrom(
                                   backgroundColor: accent),
                               onPressed:
@@ -714,19 +740,21 @@ class _AddProfileByLinkOrContentScreenState
                                           strokeWidth: 2),
                                     )
                                   : const Text("确定"),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 16),
-                          SizedBox(
-                            width: 180,
-                            height: 46,
-                            child: FilledButton(
+                          Expanded(
+                            child: SizedBox(
+                              height: 46,
+                              child: FilledButton(
                               style: FilledButton.styleFrom(
                                   backgroundColor: accent),
                               onPressed: _loading
                                   ? null
                                   : () => Navigator.pop(context),
-                              child: const Text("取消"),
+                                child: const Text("取消"),
+                              ),
                             ),
                           ),
                         ],

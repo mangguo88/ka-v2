@@ -896,10 +896,14 @@ class ServerManager {
       _serverConfig.items.insert(0, item);
       return;
     }
-    String content = "";
-    try {
-      content = await File(filePath).readAsString();
-      if (content.isNotEmpty) {
+    // karing-v2 防丢：主文件损坏/为空时回退 .bak，绝不以空数据
+    // 启动后再保存覆盖原文件（aa 2026-12-21 节点被清空）。
+    for (String path in [filePath, "$filePath.bak"]) {
+      try {
+        String content = await File(path).readAsString();
+        if (content.isEmpty) {
+          continue;
+        }
         // karing-v2：大节点文件 JSON 解析挪后台 isolate，不卡 UI 线程
         // （aa 2026-12-20 启动优化）。
         var config = content.length > 65536
@@ -910,11 +914,12 @@ class ServerManager {
         for (var item in _serverConfig.items) {
           item.index = index++;
         }
+        return;
+      } catch (err, stacktrace) {
+        Log.w(
+          "ServerManager.loadServerConfig exception $path ${err.toString()}",
+        );
       }
-    } catch (err, stacktrace) {
-      Log.w(
-        "ServerManager.loadServerConfig exception $filePath ${err.toString()}",
-      );
     }
   }
 
