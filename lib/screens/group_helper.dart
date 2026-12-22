@@ -62,8 +62,15 @@ class ImportConfirmResult {
   Set<String>? whiletList;
   bool? tun;
   bool mergePerapp;
+  // karing-v2：导入到指定分组的 groupid，空=不指定（覆盖原分组）。
+  String targetGroupId;
 
-  ImportConfirmResult({this.whiletList, this.tun, this.mergePerapp = false});
+  ImportConfirmResult({
+    this.whiletList,
+    this.tun,
+    this.mergePerapp = false,
+    this.targetGroupId = "",
+  });
 }
 
 class GroupHelper {
@@ -2112,6 +2119,11 @@ class GroupHelper {
       }
     }
     bool mergePerapp = Platform.isAndroid;
+    // karing-v2：导入到指定分组 + 同步显示已创建分组数量（aa 2026-12-22）。
+    String targetGroupId = "";
+    final importGroups = ServerManager.getConfig().items
+        .where((e) => e.groupid != ServerManager.getUrltestGroupId())
+        .toList();
     Future<List<GroupItem>> getGroupOptions(StateSetter setState) async {
       List<GroupItemOptions> options = [
         GroupItemOptions(
@@ -2122,6 +2134,26 @@ class GroupHelper {
               myprofiles = value;
               setState(() {});
             },
+          ),
+        ),
+        GroupItemOptions(
+          stringPickerOptions: GroupItemStringPickerOptions(
+            name: "导入到指定分组（已创建 ${importGroups.length} 个分组）",
+            selected: targetGroupId,
+            tupleStrings: [
+              const Tuple2("", "不指定（覆盖原分组）"),
+              for (var g in importGroups)
+                Tuple2(
+                  g.groupid,
+                  "${g.remark.isEmpty ? g.groupid : g.remark} (${g.servers.length}个节点)",
+                ),
+            ],
+            onPicker: !myprofiles
+                ? null
+                : (String? selected) async {
+                    targetGroupId = selected ?? "";
+                    setState(() {});
+                  },
           ),
         ),
         GroupItemOptions(
@@ -2282,6 +2314,7 @@ class GroupHelper {
       whiletList: whiteList,
       tun: tun,
       mergePerapp: mergePerapp,
+      targetGroupId: myprofiles ? targetGroupId : "",
     );
   }
 
@@ -2366,12 +2399,28 @@ class GroupHelper {
       return;
     }
 
-    var error = await ServerManager.reloadFromZip(
-      zipPath,
-      whiteList: importResult.whiletList!,
-      tun: importResult.tun,
-      mergePerapp: importResult.mergePerapp,
-    );
+    // karing-v2：指定分组时我的配置走合并导入，不覆盖其他分组；
+    // 分流/设置等其余项仍按勾选覆盖。
+    final targetGroupId = importResult.targetGroupId;
+    final whiteList = Set<String>.of(importResult.whiletList!);
+    ReturnResultError? error;
+    if (targetGroupId.isNotEmpty) {
+      whiteList.remove(PathUtils.subscribeFileName());
+    }
+    if (whiteList.isNotEmpty) {
+      error = await ServerManager.reloadFromZip(
+        zipPath,
+        whiteList: whiteList,
+        tun: importResult.tun,
+        mergePerapp: importResult.mergePerapp,
+      );
+    }
+    if (error == null && targetGroupId.isNotEmpty) {
+      error = await ServerManager.importServersToGroup(
+        zipPath,
+        targetGroupId,
+      );
+    }
     if (!context.mounted) {
       return;
     }

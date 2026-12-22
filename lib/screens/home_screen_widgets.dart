@@ -4876,17 +4876,27 @@ class ServerTableCardState extends State<ServerTableCard> {
             ),
             Offset.zero & overlay.size,
           );
+    // karing-v2：全选/多选时右键菜单作用于全部选中节点，其他情况
+    // 只作用于单个（aa 2026-12-22）。右键的节点不在多选里时按单节点。
+    final selected = _multiSelectedTags.contains(server.tag) &&
+            _multiSelectedTags.length > 1
+        ? _orderedServers
+            .where((e) => _multiSelectedTags.contains(e.tag))
+            .toList()
+        : [server];
+    final batch = selected.length > 1;
+    final suffix = batch ? " (${selected.length}个)" : "";
     final result = await showMenu<String>(
       context: context,
       position: position,
-      items: const [
-        PopupMenuItem(value: "start", child: Text("启动节点")),
-        PopupMenuItem(value: "edit", child: Text("编辑节点")),
-        PopupMenuItem(value: "copy", child: Text("复制节点")),
-        PopupMenuItem(value: "clone", child: Text("克隆节点")),
-        PopupMenuItem(value: "latency", child: Text("测延迟")),
-        PopupMenuItem(value: "restart", child: Text("重启服务")),
-        PopupMenuItem(value: "delete", child: Text("删除节点")),
+      items: [
+        const PopupMenuItem(value: "start", child: Text("启动节点")),
+        PopupMenuItem(value: "edit", child: Text("编辑节点$suffix")),
+        PopupMenuItem(value: "copy", child: Text("复制节点$suffix")),
+        PopupMenuItem(value: "clone", child: Text("克隆节点$suffix")),
+        PopupMenuItem(value: "latency", child: Text("测延迟$suffix")),
+        const PopupMenuItem(value: "restart", child: Text("重启服务")),
+        PopupMenuItem(value: "delete", child: Text("删除节点$suffix")),
       ],
     );
     if (!mounted || result == null) {
@@ -4894,27 +4904,53 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     switch (result) {
       case "start":
-        // karing-v2：启动节点（aa 2026-12-07：右键菜单加启动节点），
-        // 和双击节点一样：设为当前节点并开代理。
+        // 启动只能启动一个：启动右键点的这个节点。
         widget.onSelectServer(server);
         break;
       case "edit":
-        await _editServer(server);
+        for (final item in selected) {
+          if (!mounted) {
+            break;
+          }
+          await _editServer(item);
+        }
         break;
       case "copy":
-        await _copyServer(server);
+        if (batch) {
+          await _copySelected();
+        } else {
+          await _copyServer(server);
+        }
         break;
       case "clone":
-        await _cloneServer(server);
+        for (final item in selected) {
+          await _cloneServer(item, silent: batch);
+        }
+        if (batch && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("已克隆 ${selected.length} 个节点"),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
         break;
       case "latency":
-        await _testOne(server);
+        if (batch) {
+          await _testSelected(selected);
+        } else {
+          await _testOne(server);
+        }
         break;
       case "restart":
         await _restartService();
         break;
       case "delete":
-        await _deleteServer(server);
+        if (batch) {
+          await _deleteSelected(selected);
+        } else {
+          await _deleteServer(server);
+        }
         break;
     }
   }
@@ -4990,7 +5026,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 会改到原节点），所以这里用 JSON 来回一趟把 raw 深拷一份；
   /// 名字取“原名 副本”，重名就往后加数字；延迟/出口信息清掉
   /// （新节点还没测过）；加到同分组末尾、保存、刷新表格。
-  Future<void> _cloneServer(ProxyConfig server) async {
+  Future<void> _cloneServer(ProxyConfig server, {bool silent = false}) async {
     final group = ServerManager.getByGroupId(server.groupid);
     if (group == null) {
       if (!mounted) {
@@ -5029,12 +5065,117 @@ class ServerTableCardState extends State<ServerTableCard> {
     setState(() {
       _orderedServers = List.of(widget.servers);
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("已克隆节点「$newTag」，已添加到列表末尾"),
-        duration: const Duration(seconds: 2),
-      ),
+    if (!silent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("已克隆节点「$newTag」，已添加到列表末尾"),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  /// karing-v2：批量测延迟（aa 2026-12-22 多选右键）：选中节点
+  /// 逐个排队测，Xray 节点走单测路。
+  Future<void> _testSelected(List<ProxyConfig> selected) async {
+    final xrayServers =
+        selected.where((e) => XrayCoreManager.useXray(e)).toList();
+    final normalServers =
+        selected.where((e) => !XrayCoreManager.useXray(e)).toList();
+    for (final item in xrayServers) {
+      if (!mounted) {
+        return;
+      }
+      await _testOne(item);
+    }
+    if (normalServers.isEmpty) {
+      return;
+    }
+    final wasStarted = await VPNService.getStarted();
+    if (!wasStarted) {
+      Biz.isTestOnlyServiceStart = true;
+    }
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    if (ok) {
+      await ServerManager.autoPickUrlTest();
+    }
+    if (!ok || !mounted) {
+      if (!wasStarted) {
+        Biz.isTestOnlyServiceStart = false;
+      }
+      return;
+    }
+    if (!wasStarted) {
+      await VPNService.setSystemProxy(false);
+    }
+    _clearLatency(normalServers);
+    if (!await _ensureServiceForTest()) {
+      _stopTestOnlyService();
+      return;
+    }
+    var queuedAny = false;
+    ReturnResultError? firstError;
+    for (final item in normalServers) {
+      final err = await ServerManager.testOutboundLatencyForServer(
+        item.tag,
+        item.groupid,
+      );
+      if (err == null) {
+        queuedAny = true;
+      } else {
+        firstError ??= err;
+        _testingTags.remove("${item.groupid}|${item.tag}");
+      }
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+    if (!queuedAny) {
+      _stopTestOnlyService();
+      if (firstError != null) {
+        DialogUtils.showAlertDialog(
+          context,
+          firstError.message,
+          showCopy: true,
+          showFAQ: true,
+          withVersion: true,
+        );
+      }
+    }
+  }
+
+  /// karing-v2：批量删除选中节点（aa 2026-12-22 多选右键）：
+  /// 一次确认删全部，清收藏/最近，清多选。
+  Future<void> _deleteSelected(List<ProxyConfig> selected) async {
+    final ok = await DialogUtils.showConfirmDialog(
+      context,
+      "确定删除选中的 ${selected.length} 个节点吗？",
     );
+    if (ok != true || !mounted) {
+      return;
+    }
+    final use = ServerManager.getUse();
+    for (final item in selected) {
+      final group = ServerManager.getByGroupId(item.groupid);
+      group?.servers.removeWhere((e) => e.tag == item.tag);
+      use.fav.removeWhere(
+        (e) => e.tag == item.tag && e.groupid == item.groupid,
+      );
+      use.recent.removeWhere(
+        (e) => e.tag == item.tag && e.groupid == item.groupid,
+      );
+    }
+    _multiSelectedTags.clear();
+    ServerManager.setDirty(true);
+    await ServerManager.saveServerConfig();
+    await ServerManager.saveUse();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _orderedServers = List.of(widget.servers);
+    });
   }
 
   /// 删除节点：从所在分组删掉，保存配置，刷新表格。

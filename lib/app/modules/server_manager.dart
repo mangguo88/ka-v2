@@ -3272,6 +3272,99 @@ class ServerManager {
     }
   }
 
+  /// karing-v2：导入到指定分组（aa 2026-12-22）：只把备份包里
+  /// 我的配置的节点合并进指定分组（重名加后缀），不覆盖其他分组。
+  static Future<ReturnResultError?> importServersToGroup(
+    String zipPath,
+    String targetGroupId,
+  ) async {
+    var valid = await BackupAndSyncUtils.validZip(zipPath);
+    if (valid != null) {
+      return valid;
+    }
+    ServerConfigGroupItem? target;
+    for (var item in _serverConfig.items) {
+      if (item.groupid == targetGroupId) {
+        target = item;
+        break;
+      }
+    }
+    if (target == null) {
+      return ReturnResultError("找不到指定分组");
+    }
+    String dir = await PathUtils.cacheDir();
+    String tmpDir = path.join(
+      dir,
+      "import_group_${DateTime.now().millisecondsSinceEpoch}",
+    );
+    await Directory(tmpDir).create(recursive: true);
+    try {
+      var error = await ZipUtils.unzip(
+        zipPath,
+        tmpDir,
+        whiteList: {PathUtils.subscribeFileName()},
+      );
+      if (error != null) {
+        return error;
+      }
+      File file = File(path.join(tmpDir, PathUtils.subscribeFileName()));
+      if (!await file.exists()) {
+        return ReturnResultError("备份包里没有我的配置");
+      }
+      String content = await file.readAsString();
+      if (content.isEmpty) {
+        return ReturnResultError("备份包里我的配置为空");
+      }
+      ServerConfig imported = ServerConfig();
+      imported.fromJson(jsonDecode(content));
+      final existing = target.servers.map((e) => e.tag).toSet();
+      int added = 0;
+      for (var group in imported.items) {
+        for (var server in group.servers) {
+          var cloned = server.clone();
+          if (cloned.raw != null) {
+            cloned.raw = jsonDecode(jsonEncode(cloned.raw));
+          }
+          var tag = cloned.tag;
+          var n = 2;
+          while (existing.contains(tag)) {
+            tag = "${cloned.tag} $n";
+            n++;
+          }
+          cloned.tag = tag;
+          if (cloned.raw is Map) {
+            (cloned.raw as Map)["tag"] = tag;
+          }
+          cloned.groupid = targetGroupId;
+          cloned.index = target.servers.length;
+          target.servers.add(cloned);
+          existing.add(tag);
+          added++;
+        }
+      }
+      if (added == 0) {
+        return ReturnResultError("备份包里没有可导入的节点");
+      }
+      setDirty(true);
+      await saveServerConfig();
+      var list = _onEventReloadFromZip.values.toList();
+      for (var callback in list) {
+        try {
+          await callback();
+        } catch (err, _) {
+          Log.w("importServersToGroup callback exception ${err.toString()}");
+        }
+      }
+      return null;
+    } catch (err, _) {
+      return ReturnResultError(err.toString());
+    } finally {
+      try {
+        await Directory(tmpDir).delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
   static Future<ReturnResultError?> reloadFromZip(
     String zipPath, {
     Set<String> whiteList = const {},
