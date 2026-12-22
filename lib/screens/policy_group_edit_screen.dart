@@ -7,6 +7,7 @@ import 'package:kav2/screens/dialog_utils.dart';
 import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/square_switch.dart';
 import 'package:tuple/tuple.dart';
 
 // karing-v2：第 58 点：策略组编辑页（v2rayN 策略组配置页一比一搬运，
@@ -397,7 +398,7 @@ class _PolicyGroupEditScreenState
                 ),
               ),
             ),
-            Switch(
+            SquareSwitch(
               value: _working.autoAdd,
               onChanged: (bool v) {
                 setState(() {

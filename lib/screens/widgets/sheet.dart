@@ -68,7 +68,7 @@ class _AdaptiveSheetScaffoldState extends State<AdaptiveSheetScaffold> {
     return Container(
       clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28.0)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4.0)),
         color: backgroundColor,
       ),
       child: Column(

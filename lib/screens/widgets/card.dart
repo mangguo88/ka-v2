@@ -99,7 +99,7 @@ class CommonCard extends StatelessWidget {
     this.onPressed,
     this.onLongPress,
     this.selectWidget,
-    this.radius = 12,
+    this.radius = 4,
     required this.child,
     this.padding,
     this.enterAnimated = false,

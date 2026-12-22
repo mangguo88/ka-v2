@@ -40,6 +40,7 @@ import 'package:kav2/screens/widgets/grid.dart';
 import 'package:kav2/screens/widgets/sheet.dart';
 import 'package:kav2/screens/widgets/tab.dart';
 import 'package:kav2/screens/widgets/text.dart';
+import 'package:kav2/screens/widgets/square_switch.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:tuple/tuple.dart';
@@ -109,7 +110,7 @@ abstract class SwitchCardState<T extends SwitchCard> extends State<T> {
                   ),
                 ),
               ),
-              Switch.adaptive(
+              SquareSwitch(
                 value: enable,
                 activeThumbColor: Colors.white,
                 activeTrackColor: ThemeDefine.kColorGreenBright,
@@ -205,7 +206,7 @@ abstract class FutureSwitchCardState<T extends FutureSwitchCard>
                 future: widget.getEnable?.call(),
                 builder: (BuildContext context, AsyncSnapshot<bool> snapshot) {
                   enabled = snapshot.hasData && snapshot.data!;
-                  return Switch.adaptive(
+                  return SquareSwitch(
                     value: enabled,
                     activeThumbColor: Colors.white,
                     activeTrackColor: ThemeDefine.kColorGreenBright,
@@ -5604,7 +5605,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                     Theme.of(dialogContext).colorScheme.surface,
                 elevation: 8,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ConstrainedBox(
@@ -5778,7 +5779,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                           label,
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: Switch(
+                            child: SquareSwitch(
                               value: value,
                               onChanged: onChanged,
                             ),

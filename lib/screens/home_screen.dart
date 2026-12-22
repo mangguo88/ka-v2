@@ -4370,7 +4370,7 @@ class _MiniSwitch extends StatelessWidget {
               width: 26,
               height: 13,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(4),
                 color: value ? accent : offColor,
               ),
               child: Stack(
@@ -4384,9 +4384,9 @@ class _MiniSwitch extends StatelessWidget {
                       width: 9,
                       height: 9,
                       margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: Colors.white,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ),

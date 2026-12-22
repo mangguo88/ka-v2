@@ -13,7 +13,7 @@ const EdgeInsetsGeometry _kHorizontalItemPadding = EdgeInsets.symmetric(
   horizontal: 3,
 );
 
-const Radius _kCornerRadius = Radius.circular(9);
+const Radius _kCornerRadius = Radius.circular(4);
 
 const Radius _kThumbRadius = Radius.circular(8);
 

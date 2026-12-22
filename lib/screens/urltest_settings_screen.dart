@@ -7,6 +7,7 @@ import 'package:kav2/screens/dialog_utils.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/square_switch.dart';
 
 class UrlTestSettingsScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -151,7 +152,7 @@ class _UrlTestSettingsScreenState
                       child: Text("自动选择测延迟地址",
                           style: TextStyle(fontSize: 15)),
                     ),
-                    Switch(
+                    SquareSwitch(
                       value: SettingManager.getConfig().urlTestAutoPick,
                       onChanged: (value) async {
                         SettingManager.getConfig().urlTestAutoPick = value;

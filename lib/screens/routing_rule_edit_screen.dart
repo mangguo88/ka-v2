@@ -6,6 +6,7 @@ import 'package:kav2/screens/dialog_utils.dart';
 import 'package:kav2/screens/server_select_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
+import 'package:kav2/screens/widgets/square_switch.dart';
 import 'package:tuple/tuple.dart';
 
 // karing-v2：第 40 点 v2rayN 路由规则编辑页。
@@ -483,7 +484,7 @@ class _RoutingRuleEditScreenState
                                   ),
                                 ),
                               ),
-                              Switch(
+                              SquareSwitch(
                                 value: _working.or,
                                 onChanged: (bool value) {
                                   setState(() {

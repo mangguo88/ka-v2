@@ -11,6 +11,7 @@ import 'package:kav2/screens/group_item_options.dart';
 import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/widgets/sheet.dart';
 import 'package:kav2/screens/widgets/text_field.dart';
+import 'package:kav2/screens/widgets/square_switch.dart';
 
 class GroupItemText extends StatelessWidget {
   const GroupItemText({super.key, required this.options});
@@ -184,7 +185,7 @@ class GroupItemSwitch extends StatelessWidget {
         ),
         SizedBox(
           width: 60,
-          child: Switch.adaptive(
+          child: SquareSwitch(
             value: options.switchValue ?? false,
             activeThumbColor: Colors.white,
             activeTrackColor: ThemeDefine.kColorGreenBright,

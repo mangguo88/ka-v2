@@ -19,6 +19,7 @@ import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/text_field.dart';
+import 'package:kav2/screens/widgets/square_switch.dart';
 
 class AddProfileByLinkOrContentScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -607,7 +608,7 @@ class _AddProfileByLinkOrContentScreenState
                               child: Row(
                                 children: [
                                   const Text("启用更新", softWrap: false),
-                                  Switch(
+                                  SquareSwitch(
                                     value: _enableUpdate,
                                     activeThumbColor: accent,
                                     onChanged: _loading
@@ -712,12 +713,16 @@ class _AddProfileByLinkOrContentScreenState
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Expanded(
-                            child: SizedBox(
-                              height: 46,
-                              child: FilledButton(
+                          SizedBox(
+                            width: 160,
+                            height: 40,
+                            child: FilledButton(
                               style: FilledButton.styleFrom(
-                                  backgroundColor: accent),
+                                backgroundColor: accent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
                               onPressed:
                                   _loading ? null : () => onAdd(context),
                               child: _loading
@@ -728,21 +733,23 @@ class _AddProfileByLinkOrContentScreenState
                                           strokeWidth: 2),
                                     )
                                   : const Text("确定"),
-                              ),
                             ),
                           ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: SizedBox(
-                              height: 46,
-                              child: FilledButton(
+                          const SizedBox(width: 12),
+                          SizedBox(
+                            width: 160,
+                            height: 40,
+                            child: FilledButton(
                               style: FilledButton.styleFrom(
-                                  backgroundColor: accent),
+                                backgroundColor: accent,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ),
                               onPressed: _loading
                                   ? null
                                   : () => Navigator.pop(context),
-                                child: const Text("取消"),
-                              ),
+                              child: const Text("取消"),
                             ),
                           ),
                         ],
@@ -790,7 +797,7 @@ class _AddProfileByLinkOrContentScreenState
       name,
       Align(
         alignment: Alignment.centerLeft,
-        child: Switch(
+        child: SquareSwitch(
           value: value,
           activeThumbColor: accent,
           onChanged: _loading
