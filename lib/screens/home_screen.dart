@@ -2790,8 +2790,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ),
             _topIconButton(
               icon: Icons.grid_view,
-              tooltip: "九宫格视图",
-              color: _isGridView ? const Color(0xFFFB8C00) : inactiveColor,
+              tooltip: "图表视图",
+              color: const Color(0xFFFB8C00),
               onPressed: _isGridView ? null : () => _setViewMode(true),
             ),
           ],

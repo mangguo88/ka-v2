@@ -1012,7 +1012,9 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             ),
             GroupItemOptions(
               pushOptions: GroupItemPushOptions(
-                name: "Mux",
+                name: "多路复用 Mux",
+                tips: "多连接合并一条通道，减少建连；服务器不支持开了会变慢，平时关着。",
+                tipsAtEnd: true,
                 onPush: () async {
                   await onTapMux();
                 },
@@ -2533,7 +2535,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       MaterialPageRoute(
         settings: GroupScreen.routeSettings("Mux"),
         builder: (context) => GroupScreen(
-          title: "Mux",
+          title: "多路复用 Mux",
           getOptions: getOptions,
           tipsIfNoOnDone: null,
         ),

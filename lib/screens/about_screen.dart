@@ -10,7 +10,6 @@ import 'package:kav2/app/local_services/vpn_service.dart';
 import 'package:kav2/app/modules/auto_update_manager.dart';
 import 'package:kav2/app/modules/biz.dart';
 import 'package:kav2/app/modules/notice_manager.dart';
-import 'package:kav2/app/modules/remote_config_manager.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/utils/app_utils.dart';
 import 'package:kav2/app/utils/file_utils.dart';
@@ -298,22 +297,6 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
                 title: "法律声明",
               );
             },
-          ),
-        ),
-        GroupItemOptions(
-          switchOptions: GroupItemSwitchOptions(
-            name: tcontext.AboutScreen.disableAppImproveData,
-            tips: tcontext.AboutScreen.disableUAReportTip,
-            switchValue:
-                !(RemoteConfigManager.rejectSentrySubmit() ||
-                    SettingManager.getConfig().disableAppImproveData),
-            onSwitch: RemoteConfigManager.rejectSentrySubmit()
-                ? null
-                : (bool value) async {
-                    SettingManager.getConfig().disableAppImproveData = !value;
-                    SettingManager.save();
-                    setState(() {});
-                  },
           ),
         ),
       ];
