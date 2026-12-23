@@ -3584,13 +3584,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 显示全之后，窗口再拉宽多少，右侧栏就从左边一点点露出来多少，
   /// 表格保持全宽不被挤；拉到够宽右侧栏全显，再拉宽表格跟着变宽。
   /// 表格全宽区 = 表格 747 + 左右边距 4 = 751，左侧栏模式再加 64。
-  /// 露出顺序：两个空格间距 16 → 拖宽柄 8 → 右侧栏内容。
+  /// 露出顺序：拖宽柄 8 → 右侧栏内容（与表格距离恢复原来，
+  /// aa 2026-12-23 纠正：两个空格间距太宽、去掉）。
   Widget _buildRightPanelArea(double windowWidth, bool leftToolbar) {
     final theme = Theme.of(context);
     _rightPanelWidth ??=
         SettingManager.getConfig().ui.rightPanelWidth.toDouble();
     final double totalWidth =
-        _rightPanelFolded ? 36 : 16 + 8 + _rightPanelWidth!;
+        _rightPanelFolded ? 36 : 8 + _rightPanelWidth!;
     final double tableFullWidth = (leftToolbar ? 64 : 0) + 751;
     final double revealWidth =
         (windowWidth - tableFullWidth).clamp(0, totalWidth);
@@ -3625,8 +3626,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         : Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // karing-v2：表格与右侧栏隔两个空格宽度（aa 2026-12-23）。
-              const SizedBox(width: 16),
               MouseRegion(
                 cursor: SystemMouseCursors.resizeLeftRight,
                 child: GestureDetector(
