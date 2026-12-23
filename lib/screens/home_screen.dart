@@ -2615,9 +2615,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                     ),
                                   ),
                                   // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
-                                  if (_showRightPanel &&
-                                      windowSize.width >= 900)
-                                    _buildRightPanelArea(),
+                                  if (_showRightPanel)
+                                    _buildRightPanelArea(
+                                        windowSize.width, true),
                                 ],
                               ),
                             ),
@@ -2665,8 +2665,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                               ),
                             ),
                             // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
-                            if (_showRightPanel && windowSize.width >= 900)
-                              _buildRightPanelArea(),
+                            if (_showRightPanel)
+                              _buildRightPanelArea(windowSize.width, false),
                           ],
                         ),
                       ),
@@ -3579,65 +3579,95 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   /// karing-v2：右侧栏区域（aa 2026-12-19）：默认宽度缩小（240）、
   /// 拖左边线随意调宽并记住、折叠按钮收起成窄条再展开。
-  Widget _buildRightPanelArea() {
+  /// karing-v2：拉宽渐进显示（aa 2026-12-23 纠正）：右侧栏不是到某个
+  /// 宽度突然跳出来覆盖/挤压前面内容；表格全部内容（含延迟图标）
+  /// 显示全之后，窗口再拉宽多少，右侧栏就从左边一点点露出来多少，
+  /// 表格保持全宽不被挤；拉到够宽右侧栏全显，再拉宽表格跟着变宽。
+  /// 表格全宽区 = 表格 747 + 左右边距 4 = 751，左侧栏模式再加 64。
+  /// 露出顺序：两个空格间距 16 → 拖宽柄 8 → 右侧栏内容。
+  Widget _buildRightPanelArea(double windowWidth, bool leftToolbar) {
     final theme = Theme.of(context);
-    if (_rightPanelFolded) {
-      return Container(
-        width: 36,
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerLow,
-          border: Border(left: BorderSide(color: theme.dividerColor)),
-        ),
-        child: Column(
-          children: [
-            IconButton(
-              icon: const Icon(
-                Icons.chevron_left,
-                size: 20,
-                color: ThemeDefine.kColorGreenBright,
-              ),
-              tooltip: "展开",
-              onPressed: () {
-                setState(() {
-                  _rightPanelFolded = false;
-                });
-              },
-            ),
-          ],
-        ),
-      );
-    }
     _rightPanelWidth ??=
         SettingManager.getConfig().ui.rightPanelWidth.toDouble();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // karing-v2：表格与右侧栏隔两个空格宽度（aa 2026-12-23）。
-        const SizedBox(width: 16),
-        MouseRegion(
-          cursor: SystemMouseCursors.resizeLeftRight,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragUpdate: (details) {
-              setState(() {
-                _rightPanelWidth =
-                    (_rightPanelWidth! - details.delta.dx).clamp(180, 560);
-              });
-            },
-            onHorizontalDragEnd: (_) {
-              SettingManager.getConfig().ui.rightPanelWidth =
-                  _rightPanelWidth!.round();
-              SettingManager.setDirty(true);
-              SettingManager.save();
-            },
-            child: Container(
-              width: 8,
-              color: ThemeDefine.kColorGreenBright.withValues(alpha: 0.35),
+    final double totalWidth =
+        _rightPanelFolded ? 36 : 16 + 8 + _rightPanelWidth!;
+    final double tableFullWidth = (leftToolbar ? 64 : 0) + 751;
+    final double revealWidth =
+        (windowWidth - tableFullWidth).clamp(0, totalWidth);
+    if (revealWidth <= 0) {
+      return const SizedBox.shrink();
+    }
+    final Widget panel = _rightPanelFolded
+        ? Container(
+            width: 36,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLow,
+              border: Border(left: BorderSide(color: theme.dividerColor)),
             ),
-          ),
+            child: Column(
+              children: [
+                IconButton(
+                  icon: const Icon(
+                    Icons.chevron_left,
+                    size: 20,
+                    color: ThemeDefine.kColorGreenBright,
+                  ),
+                  tooltip: "展开",
+                  onPressed: () {
+                    setState(() {
+                      _rightPanelFolded = false;
+                    });
+                  },
+                ),
+              ],
+            ),
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // karing-v2：表格与右侧栏隔两个空格宽度（aa 2026-12-23）。
+              const SizedBox(width: 16),
+              MouseRegion(
+                cursor: SystemMouseCursors.resizeLeftRight,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragUpdate: (details) {
+                    setState(() {
+                      _rightPanelWidth = (_rightPanelWidth! - details.delta.dx)
+                          .clamp(180, 560);
+                    });
+                  },
+                  onHorizontalDragEnd: (_) {
+                    SettingManager.getConfig().ui.rightPanelWidth =
+                        _rightPanelWidth!.round();
+                    SettingManager.setDirty(true);
+                    SettingManager.save();
+                  },
+                  child: Container(
+                    width: 8,
+                    color:
+                        ThemeDefine.kColorGreenBright.withValues(alpha: 0.35),
+                  ),
+                ),
+              ),
+              SizedBox(width: _rightPanelWidth, child: _buildRightPanel()),
+            ],
+          );
+    if (revealWidth >= totalWidth) {
+      return panel;
+    }
+    // karing-v2：还没拉够宽时只露出一部分（aa 2026-12-23 渐进显示），
+    // 内容保持原宽从左边露出，不挤压表格、不覆盖前面内容。
+    return SizedBox(
+      width: revealWidth,
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.centerLeft,
+          minWidth: totalWidth,
+          maxWidth: totalWidth,
+          child: panel,
         ),
-        SizedBox(width: _rightPanelWidth, child: _buildRightPanel()),
-      ],
+      ),
     );
   }
 
