@@ -3612,6 +3612,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // karing-v2：表格与右侧栏隔两个空格宽度（aa 2026-12-23）。
+        const SizedBox(width: 16),
         MouseRegion(
           cursor: SystemMouseCursors.resizeLeftRight,
           child: GestureDetector(

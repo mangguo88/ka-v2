@@ -20,8 +20,12 @@ class WindowBounds {
     if (windowConfig.y < 0) {
       windowConfig.y = 0;
     }
-    if (windowConfig.width < SettingConfigItemWindow.kMinWindowSize.width) {
-      windowConfig.width = SettingConfigItemWindow.kMinWindowSize.width;
+    // karing-v2：默认打开版面（aa 2026-12-23）：存的宽度比默认
+    // 1080 窄时打开自动拉到默认宽，表格全部内容+右侧栏刚好显示；
+    // 打开后仍可手动拉窄（最小宽不变）。
+    if (windowConfig.width <
+        SettingConfigItemWindow.kDefaultWindowSize.width) {
+      windowConfig.width = SettingConfigItemWindow.kDefaultWindowSize.width;
     }
     if (windowConfig.height < SettingConfigItemWindow.kMinWindowSize.height) {
       windowConfig.height = SettingConfigItemWindow.kMinWindowSize.height;

@@ -340,6 +340,11 @@ class SettingConfigItemWindow {
   static Size kMinWindowSize = Platform.isLinux
       ? const Size(400, 740)
       : const Size(400, 700);
+  // karing-v2：Win 默认打开宽度（aa 2026-12-23）：横向刚好显示
+  // 表格全部内容（延迟数值+图标完整露出），表格右边隔两个空格
+  // 宽度再显示右侧栏。左侧栏 64 + 表格 747 + 边距 + 间距 16 +
+  // 拖宽柄 8 + 右侧栏 240 ≈ 1080。
+  static const Size kDefaultWindowSize = Size(1080, 700);
   double x = 0;
   double y = 0;
   double width = 0;

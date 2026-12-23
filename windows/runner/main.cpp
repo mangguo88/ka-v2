@@ -68,7 +68,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance,
   FlutterWindow* window = new FlutterWindow(project);
   // FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(400, 700);
+  Win32Window::Size size(1080, 700);  // karing-v2: default width (aa 2026-12-23)
   if (!window->Create(kWindowName, origin, size)) {
     return EXIT_FAILURE;
   }

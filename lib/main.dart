@@ -191,6 +191,10 @@ Future<void> run(List<String> args) async {
       }
 
       if (!await WindowBounds.loadWindowBounds()) {
+        // karing-v2：没存过窗口大小时按默认宽度打开（aa 2026-12-23）。
+        await windowManager.setSize(
+          SettingConfigItemWindow.kDefaultWindowSize,
+        );
         await windowManager.center();
       }
     }
