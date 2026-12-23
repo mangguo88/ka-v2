@@ -102,8 +102,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     with WidgetsBindingObserver, ProtocolListener, AfterLayoutMixin {
   String? _invalidBackgroundImageUrl;
 
-  // karing-v2：右侧栏显示开关（宽屏默认打开），关闭后顶栏按钮可重新打开。
-  bool _showRightPanel = true;
+  // karing-v2：右侧栏宽屏默认打开，功能栏图标已取消（aa
+  // 2026-12-23），靠绿色折叠开关收起/展开。
+  final bool _showRightPanel = true;
   // karing-v2：右侧栏折叠开关与宽度（aa 2026-12-19：默认缩小、
   // 拖边线调宽记住、折叠按钮收起/展开）。
   bool _rightPanelFolded = false;
@@ -2694,7 +2695,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     required bool hasSettingBadge,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final showRightPanelButton = MediaQuery.of(context).size.width >= 900;
     // karing-v2：左侧栏间距统一 8px（aa 2026-12-09 定 4px，
     // 2026-12-12 改：竖排图标加大、间距加宽到 8px）；
     // 置顶栏横排不动，还是原来传的 v。
@@ -2831,10 +2831,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 SettingManager.getConfig().proxyMode ==
                 SettingConfig.proxyModeGlobal;
             return [
+              // karing-v2：分流选中谁谁变绿色，未选正常色不灰
+              // （aa 2026-12-23）。标题行不再 enabled:false（那会
+              // 变灰），点标题不切换、只关面板。
               PopupMenuItem(
-                enabled: false,
                 child: Text(
                   "v2规则${ruleSets.enableV2rayRouting ? " ✓" : ""}",
+                  style: ruleSets.enableV2rayRouting
+                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                      : null,
                 ),
               ),
               for (final scheme in schemes.schemes)
@@ -2842,25 +2847,40 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   value: "scheme:${scheme.id}",
                   child: Text(
                     "${scheme.name}${ruleSets.enableV2rayRouting && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
+                    style:
+                        ruleSets.enableV2rayRouting &&
+                            scheme.id == schemes.currentScheme.id
+                        ? const TextStyle(
+                            color: ThemeDefine.kColorGreenBright,
+                          )
+                        : null,
                   ),
                 ),
               const PopupMenuDivider(),
               PopupMenuItem(
-                enabled: false,
                 child: Text(
                   "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
+                  style: ruleSets.enableKaringDiversion
+                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                      : null,
                 ),
               ),
               PopupMenuItem(
                 value: "ka",
                 child: Text(
                   "预设分组分流${ruleSets.enableKaringDiversion && !isGlobal ? " ✓" : ""}",
+                  style: ruleSets.enableKaringDiversion && !isGlobal
+                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                      : null,
                 ),
               ),
               PopupMenuItem(
                 value: "ka-global",
                 child: Text(
                   "全局代理${ruleSets.enableKaringDiversion && isGlobal ? " ✓" : ""}",
+                  style: ruleSets.enableKaringDiversion && isGlobal
+                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                      : null,
                 ),
               ),
             ];
@@ -2972,22 +2992,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // 滑回来，跟测延迟/规则/深色这些图标一个待遇。
         // karing-v2：右侧栏开关也加背景框（aa 2026-12-08：工具图标
         // 都加背景框），单个图标一个框。
-        if (showRightPanelButton)
-          _topIconBox(
-            children: [
-              _topIconButton(
-                icon: _showRightPanel ? Icons.info : Icons.info_outline,
-                color: const Color(0xFF039BE5),
-                tooltip: "右侧栏",
-                onPressed: () {
-                  setState(() {
-                    _showRightPanel = !_showRightPanel;
-                  });
-                },
-              ),
-            ],
-          ),
-        if (showRightPanelButton) gap(2),
+        // karing-v2：功能栏右侧栏图标取消（aa 2026-12-23），
+        // 右侧栏本身保留，靠绿色折叠开关收起/展开。
         // karing-v2：扫码添加（aa 2026-12-11：第 47 点）：设置图标前面
         // 加扫码图标，点它扫码加节点。左侧栏竖着排时在设置上面，置顶
         // 栏横着排时在设置左边；跟设置图标一样，两边共用这一份。
