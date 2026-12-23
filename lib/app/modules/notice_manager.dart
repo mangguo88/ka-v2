@@ -8,7 +8,9 @@ import 'package:kav2/app/local_services/vpn_service.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/runtime/return_result.dart';
 import 'package:kav2/app/utils/app_lifecycle_state_notify.dart';
+import 'package:kav2/app/utils/app_utils.dart';
 import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
 import 'package:kav2/app/utils/karing_utils.dart';
 import 'package:kav2/app/utils/log.dart';
 import 'package:kav2/app/utils/notice_utils.dart';
@@ -52,10 +54,17 @@ class NoticeItem {
 
 class Notice {
   String latestCheck = "";
+  // karing-v2：有新版发布时记下新版号和当时正在用的版本号，
+  // 关于页据此在版本号前面显示“更新”（aa 2026-12-23）；装了
+  // 新版后当前版本号变了，这个标记就不再显示。
+  String latestVersionTag = "";
+  String latestVersionFor = "";
   List<NoticeItem> items = [];
 
   Map<String, dynamic> toJson() => {
     'latest_check': latestCheck,
+    'latest_version_tag': latestVersionTag,
+    'latest_version_for': latestVersionFor,
     "items": items,
   };
   void fromJson(Map<String, dynamic>? map) {
@@ -64,6 +73,8 @@ class Notice {
     }
 
     latestCheck = map["latest_check"] ?? "";
+    latestVersionTag = map["latest_version_tag"] ?? "";
+    latestVersionFor = map["latest_version_for"] ?? "";
     var its = map["items"];
     var now = DateTime.now();
     for (var i in its) {
@@ -288,17 +299,17 @@ class NoticeManager {
     ) async {
       if (state == FlutterVpnServiceState.connected) {
         Future.delayed(const Duration(seconds: 3), () async {
-          _selfNotice.check();
+          _checkNewVersion();
         });
       }
     });
     AppLifecycleStateNofity.onStateResumed(null, () {
       Future.delayed(const Duration(seconds: 3), () async {
-        _selfNotice.check();
+        _checkNewVersion();
       });
     });
     Future.delayed(const Duration(seconds: 3), () async {
-      _selfNotice.check();
+      _checkNewVersion();
     });
   }
 
@@ -306,6 +317,22 @@ class NoticeManager {
 
   static List<Notice> getNotices() {
     return [_selfNotice.notice];
+  }
+
+  // karing-v2：有新版发布、且还没装上时返回 true，关于页在
+  // 版本号前面显示“更新”二字（aa 2026-12-23）。
+  static bool hasNewVersion(String currentVersion) {
+    final notice = _selfNotice.notice;
+    if (notice.latestVersionTag.isNotEmpty) {
+      return notice.latestVersionFor.isEmpty ||
+          notice.latestVersionFor == currentVersion;
+    }
+    for (var item in notice.items) {
+      if (item.title.startsWith("新版本发布：")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   static void _onCheckUpdate() {
@@ -316,7 +343,32 @@ class NoticeManager {
     });
   }
 
+  static const String _legalNoticeContent =
+      "隐私政策\n"
+      "本项目不收集、存储或传输任何用户信息，不获取任何个人数据，不进行任何数据上报，也不会向任何第三方分享或出售任何数据。\n"
+      "\n"
+      "法律声明\n"
+      "一、项目来源与知识产权声明\n"
+      "本项目基于开源项目 karing 与 v2rayN 等多款代理软件借鉴修改后进行二次开发而来。karing 与 v2rayN 及其他代理软件的相关知识产权（包括但不限于商标权、著作权）归其各自权利人所有。本项目尊重并承认上述权利，不主张对 karing、v2rayN 及其他代理软件原有知识产权的任何权利。\n"
+      "\n"
+      "二、使用范围\n"
+      "本项目仅供技术交流与学习研究使用，不设置任何收费规则，不开展任何商业活动，不以营利为目的。\n"
+      "\n"
+      "三、政策更新与停止分享\n"
+      "本项目可能因法律法规、行业标准或业务变化等原因，不定期更新本声明，或停止分享本项目，恕不另行通知。请定期查阅本声明，以了解最新内容。";
+
   static void _seedFirstUseNotice() {
+    // karing-v2：通知内容对应法律声明新版（aa 2026-12-23），已有
+    // 这条通知的直接更新正文，不重复种一条。
+    for (var item in _selfNotice.notice.items) {
+      if (item.title == "隐私政策与法律声明") {
+        if (item.content != _legalNoticeContent) {
+          item.content = _legalNoticeContent;
+          _selfNotice.save();
+        }
+        return;
+      }
+    }
     if (_selfNotice.notice.items.isNotEmpty) {
       return;
     }
@@ -324,25 +376,103 @@ class NoticeManager {
     NoticeItem item = NoticeItem();
     item.readed = false;
     item.updateTime = now.toString();
-    // karing-v2：过期时间设到 2099 年，通知不过期；不设的话 30 天后
-    // 加载时会被 Notice.fromJson 按更新时间过滤掉。
     item.expireTime = "2099-12-31";
     item.title = "隐私政策与法律声明";
-    item.content = "隐私政策\n"
-        "本项目不收集、存储或传输任何用户信息，不获取任何个人数据，不进行任何数据上报，也不会向任何第三方分享或出售任何数据。\n"
-        "\n"
-        "法律声明\n"
-        "一、项目来源与知识产权声明\n"
-        "本项目基于开源项目 karing 与 v2rayN 等多款代理软件借鉴修改后进行二次开发而来。karing 与 v2rayN 及其他代理软件的相关知识产权（包括但不限于商标权、著作权）归其各自权利人所有。本项目尊重并承认上述权利，不主张对 karing、v2rayN 原有知识产权的任何权利。\n"
-        "\n"
-        "二、使用范围\n"
-        "本项目仅供技术交流与学习研究使用，不设置任何收费规则，不开展任何商业活动，不以营利为目的。\n"
-        "\n"
-        "三、政策更新与停止分享\n"
-        "本项目可能因法律法规、行业标准或业务变化等原因，不定期更新本声明，或停止分享本项目，恕不另行通知。请定期查阅本声明，以了解最新内容。";
+    item.content = _legalNoticeContent;
     item.url = "";
     _selfNotice.notice.items.insert(0, item);
     _selfNotice.save();
+  }
+
+  static bool _checkingNewVersion = false;
+
+  // karing-v2：以后有新版发布自动发一条通知并附项目地址跳转链接
+  // （aa 2026-12-23）。查自己仓库 kav2 的 Releases 最新版；首次
+  // 只记基线不通知已有版本，之后发布的新版每个版本只通知一次，
+  // 点通知跳项目地址（Releases 页）。
+  static Future<void> _checkNewVersion() async {
+    if (_checkingNewVersion) {
+      return;
+    }
+    final now = DateTime.now();
+    final last = DateTime.tryParse(_selfNotice.notice.latestCheck);
+    if (last != null && now.difference(last).inHours < 3) {
+      return;
+    }
+    _checkingNewVersion = true;
+    try {
+      const apiUrl =
+          "https://api.github.com/repos/mangguo88/kav2/releases/latest";
+      ReturnResult<String>? response;
+      for (var port in await VPNService.getPortsByPrefer(false)) {
+        response = await HttpUtils.httpGetRequest(
+          apiUrl,
+          port,
+          {"Accept": "application/vnd.github+json"},
+          const Duration(seconds: 10),
+          "KAV2",
+          null,
+        );
+        if (response.error == null) {
+          break;
+        }
+      }
+      if (response == null || response.error != null) {
+        // 还没有 Release（404）或网络失败时先记基线，之后发布的新版
+        // 发布时间晚于基线，能正常通知，不会被当成已有版本跳过。
+        if (last == null) {
+          _selfNotice.notice.latestCheck = now.toString();
+          _selfNotice.save();
+        }
+        return;
+      }
+      final decoded = jsonDecode(response.data ?? "");
+      if (decoded is! Map) {
+        return;
+      }
+      final tag = (decoded["tag_name"] ?? "").toString();
+      final htmlUrl = (decoded["html_url"] ?? "").toString();
+      final publishedAt =
+          DateTime.tryParse((decoded["published_at"] ?? "").toString());
+      if (tag.isEmpty || publishedAt == null) {
+        return;
+      }
+      final baseline = last;
+      _selfNotice.notice.latestCheck = now.toString();
+      if (baseline == null || !publishedAt.isAfter(baseline)) {
+        _selfNotice.save();
+        return;
+      }
+      _selfNotice.notice.latestVersionTag = tag;
+      _selfNotice.notice.latestVersionFor =
+          await AppUtils.getPackgetVersion();
+      final url = htmlUrl.isNotEmpty
+          ? htmlUrl
+          : "https://github.com/mangguo88/kav2/releases";
+      final title = "新版本发布：$tag";
+      for (var item in _selfNotice.notice.items) {
+        if (item.title == title || item.url == url) {
+          _selfNotice.save();
+          return;
+        }
+      }
+      NoticeItem item = NoticeItem();
+      item.readed = false;
+      item.updateTime = publishedAt.toLocal().toString();
+      item.expireTime = now.add(const Duration(days: 90)).toString();
+      item.title = title;
+      final body = (decoded["body"] ?? "").toString().trim();
+      item.content =
+          "KAV2 有新版本 $tag 发布。\n\n${body.isEmpty ? "" : "$body\n\n"}项目地址：https://github.com/mangguo88/kav2/releases";
+      item.url = url;
+      _selfNotice.notice.items.insert(0, item);
+      _selfNotice.save();
+      _onCheckUpdate();
+    } catch (err, _) {
+      Log.w("NoticeManager._checkNewVersion exception ${err.toString()}");
+    } finally {
+      _checkingNewVersion = false;
+    }
   }
 
   static Future<void> save() async {

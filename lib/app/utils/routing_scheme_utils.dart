@@ -349,6 +349,19 @@ class V2rayRoutingSchemes {
     if (schemes.isEmpty) {
       schemes.addAll(buildPresetSchemes());
     }
+    // karing-v2：规则名后面的英文不显示（aa 2026-12-23），已存的
+    // 预设方案名一并去掉英文括号，只动三个预设、用户自建的不动。
+    const presetNames = {
+      kPresetBypassCnId: "V4-绕过大陆",
+      kPresetBlacklistId: "V4-黑名单",
+      kPresetGlobalId: "V4-全局",
+    };
+    for (var scheme in schemes) {
+      final name = presetNames[scheme.id];
+      if (name != null && scheme.name.startsWith(name)) {
+        scheme.name = name;
+      }
+    }
     bool found = false;
     for (var scheme in schemes) {
       if (scheme.id == currentSchemeId) {
@@ -556,7 +569,7 @@ class V2rayRoutingSchemes {
     {
       var scheme = V2rayRoutingScheme();
       scheme.id = kPresetBypassCnId;
-      scheme.name = "V4-绕过大陆（Whitelist)";
+      scheme.name = "V4-绕过大陆";
       scheme.sort = 1;
       scheme.rules = [
         _presetRule(
@@ -658,7 +671,7 @@ class V2rayRoutingSchemes {
     {
       var scheme = V2rayRoutingScheme();
       scheme.id = kPresetBlacklistId;
-      scheme.name = "V4-黑名单（Blacklist)";
+      scheme.name = "V4-黑名单";
       scheme.sort = 2;
       scheme.rules = [
         _presetRule(
@@ -806,7 +819,7 @@ class V2rayRoutingSchemes {
     {
       var scheme = V2rayRoutingScheme();
       scheme.id = kPresetGlobalId;
-      scheme.name = "V4-全局（Global)";
+      scheme.name = "V4-全局";
       scheme.sort = 3;
       scheme.rules = [
         _presetRule(

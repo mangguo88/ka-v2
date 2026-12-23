@@ -13,7 +13,6 @@ import 'package:kav2/app/modules/biz.dart';
 import 'package:kav2/app/modules/board_provider_manager.dart';
 import 'package:kav2/app/modules/board_provider_notice_manager.dart';
 import 'package:kav2/app/modules/notice_manager.dart';
-import 'package:kav2/app/modules/remote_config.dart';
 import 'package:kav2/app/modules/server_manager.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/runtime/return_result.dart';
@@ -24,7 +23,6 @@ import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:kav2/app/utils/singbox_outbound.dart';
 import 'package:kav2/app/utils/system_scheme_utils.dart';
-import 'package:kav2/app/utils/url_launcher_utils.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/about_screen.dart';
 import 'package:kav2/screens/dialog_utils.dart';
@@ -50,7 +48,6 @@ import 'package:kav2/screens/widgets/text_field.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:tuple/tuple.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:vpn_service/vpn_service.dart';
 
 class SettingsScreen extends LasyRenderingStatefulWidget {
@@ -1183,16 +1180,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          // karing-v2：上游更新检查已断开，不再弹新版本红点；
-          // 更新入口常显，点开跳自己的 kav2 Releases（aa 2026-12-19）。
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "更新版本",
-              onPush: () async {
-                await onTapNewVersion();
-              },
-            ),
-          ),
+          // karing-v2：「更新版本」栏取消（aa 2026-12-23），有新版时
+          // 关于页版本号前面显示“更新”提示，版本行点开查看更新。
         ],
       ),
     );
@@ -1265,21 +1254,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     groupOptions.add(
       GroupItem(
         options: [
-          // karing-v2：项目地址（aa 2026-12-09：关注我们/联系我们
-          // 取消，改成项目地址，点一下直接用系统浏览器打开项目
-          // 仓库 https://github.com/mangguo88/ka-v2）。
-          GroupItemOptions(
-            pushOptions: GroupItemPushOptions(
-              name: "项目地址",
-              onPush: () async {
-                await UrlLauncherUtils.loadUrl(
-                  "https://github.com/mangguo88/kav2",
-                  mode: LaunchMode.externalApplication,
-                );
-              },
-            ),
-          ),
-
+          // karing-v2：项目地址已移入关于页（aa 2026-12-23）。
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: tcontext.meta.about,
@@ -1413,15 +1388,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       ),
     );
     setState(() {});
-  }
-
-  Future<void> onTapNewVersion() async {
-    // karing-v2：更新只跳自己的仓库 Releases，不装上游安装包
-    // （aa 2026-12-19 按 A 改：断开上游更新检查和自动下载）。
-    await UrlLauncherUtils.loadUrl(
-      RemoteConfig.kDefaultDownload,
-      mode: LaunchMode.externalApplication,
-    );
   }
 
   Future<void> onTapAddProfile() async {

@@ -30,8 +30,9 @@ class WebviewHelper {
     var text = html
         .replaceAll(RegExp(r"<style[\s\S]*?</style>"), "")
         .replaceAll(RegExp(r"<head[\s\S]*?</head>"), "")
-        .replaceAll(RegExp(r"<h1[^>]*>"), "# ")
-        .replaceAll(RegExp(r"<h2[^>]*>"), "## ")
+        // karing-v2：标题不带 # 号显示（aa 2026-12-23）。
+        .replaceAll(RegExp(r"<h1[^>]*>"), "")
+        .replaceAll(RegExp(r"<h2[^>]*>"), "")
         .replaceAll(RegExp(r"</(h1|h2|p|li|div)>"), "\n\n")
         .replaceAll(RegExp(r"<br[^>]*>"), "\n")
         .replaceAll(RegExp(r"<[^>]+>"), "")

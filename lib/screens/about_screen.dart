@@ -1,16 +1,20 @@
 // ignore_for_file: unused_catch_stack
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:build_info/build_info.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:kav2/app/local_services/vpn_service.dart';
 import 'package:kav2/app/modules/auto_update_manager.dart';
 import 'package:kav2/app/modules/biz.dart';
+import 'package:kav2/app/modules/notice_manager.dart';
 import 'package:kav2/app/modules/remote_config_manager.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/utils/app_utils.dart';
 import 'package:kav2/app/utils/file_utils.dart';
+import 'package:kav2/app/utils/http_utils.dart';
 import 'package:kav2/app/utils/install_referrer_utils.dart';
 import 'package:kav2/app/utils/log.dart';
 import 'package:kav2/app/utils/path_utils.dart';
@@ -31,6 +35,7 @@ import 'package:kav2/screens/webview_helper.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:path/path.dart' as path;
 import 'package:tuple/tuple.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AboutScreen extends LasyRenderingStatefulWidget {
   static RouteSettings routeSettings() {
@@ -188,7 +193,33 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
             name: tcontext.meta.version,
             // karing-v2: show the real package version so each CI
             // workflow run's incremented build number is visible.
-            text: await AppUtils.getPackgetVersion(),
+            // 点击查看更新、选择要更新的版本（aa 2026-12-23）。
+            // 有新版发布时版本号前面显示“更新”二字提示
+            // （aa 2026-12-23）。
+            text: await () async {
+              final version = await AppUtils.getPackgetVersion();
+              return NoticeManager.hasNewVersion(version)
+                  ? "更新 $version"
+                  : version;
+            }(),
+            onPush: () async {
+              await onTapCheckUpdate();
+            },
+          ),
+        ),
+        // karing-v2：项目地址移入关于项，显示地址、点击跳转
+        // （aa 2026-12-23）。
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "项目地址",
+            text: "https://github.com/mangguo88/kav2",
+            textWidthPercent: 0.62,
+            onPush: () async {
+              await UrlLauncherUtils.loadUrl(
+                "https://github.com/mangguo88/kav2",
+                mode: LaunchMode.externalApplication,
+              );
+            },
           ),
         ),
         GroupItemOptions(
@@ -302,6 +333,122 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
     groupOptions.add(GroupItem(options: options));
 
     return groupOptions;
+  }
+
+
+  // karing-v2：点版本行查看更新（aa 2026-12-23）：查自己仓库
+  // kav2 的 Releases 列表，选一个版本点开去下载更新；还没有
+  // Release 或查不到时提示，并可直接去 Releases 页。
+  Future<void> onTapCheckUpdate() async {
+    DialogUtils.showLoadingDialog(context, text: "正在检查更新…");
+    List<Map<String, String>> releases = [];
+    try {
+      const apiUrl =
+          "https://api.github.com/repos/mangguo88/kav2/releases?per_page=10";
+      for (var port in await VPNService.getPortsByPrefer(false)) {
+        final response = await HttpUtils.httpGetRequest(
+          apiUrl,
+          port,
+          {"Accept": "application/vnd.github+json"},
+          const Duration(seconds: 10),
+          "KAV2",
+          null,
+        );
+        if (response.error != null) {
+          continue;
+        }
+        final decoded = jsonDecode(response.data ?? "");
+        if (decoded is List) {
+          for (var item in decoded) {
+            if (item is Map) {
+              final tag = (item["tag_name"] ?? "").toString();
+              final name = (item["name"] ?? "").toString();
+              final url = (item["html_url"] ?? "").toString();
+              if (tag.isNotEmpty && url.isNotEmpty) {
+                releases.add({
+                  "label": name.isNotEmpty && name != tag
+                      ? "$tag  $name"
+                      : tag,
+                  "url": url,
+                });
+              }
+            }
+          }
+        }
+        break;
+      }
+    } catch (err, _) {
+      Log.w("AboutScreen.onTapCheckUpdate exception ${err.toString()}");
+    }
+    if (!mounted) {
+      return;
+    }
+    Navigator.pop(context);
+    final current = await AppUtils.getPackgetVersion();
+    if (!mounted) {
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text("查看更新"),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text("当前版本：$current"),
+                const SizedBox(height: 12),
+                if (releases.isEmpty)
+                  const Text("暂未查到已发布的版本，可以去项目地址查看。")
+                else ...[
+                  const Text("选择要更新的版本："),
+                  const SizedBox(height: 8),
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: releases.length,
+                      itemBuilder: (context, index) {
+                        return ListTile(
+                          dense: true,
+                          title: Text(releases[index]["label"]!),
+                          trailing: const Icon(Icons.open_in_new, size: 18),
+                          onTap: () async {
+                            Navigator.pop(context);
+                            await UrlLauncherUtils.loadUrl(
+                              releases[index]["url"]!,
+                              mode: LaunchMode.externalApplication,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(context);
+                await UrlLauncherUtils.loadUrl(
+                  "https://github.com/mangguo88/kav2/releases",
+                  mode: LaunchMode.externalApplication,
+                );
+              },
+              child: const Text("前往项目地址"),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text("关闭"),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void onTapDevOptions() async {

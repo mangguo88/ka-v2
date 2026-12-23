@@ -2814,9 +2814,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           // cover the proxy icon (aa 2026-12-13).
           offset: const Offset(48, 0),
           onSelected: (value) {
-            if (value == "v2") {
-              _setRuleType(true);
-            } else if (value == "ka") {
+            // karing-v2：切换分流规则弹选择面板自己选，不自动帮选好
+            // （aa 2026-12-23）。点具体方案才切换，点标题不切换。
+            if (value == "ka") {
               _setRuleType(false);
             } else if (value == "ka-global") {
               _setRuleType(false, mode: Mode.global);
@@ -2827,42 +2827,42 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           itemBuilder: (context) {
             final ruleSets = SettingManager.getConfig().ruleSets;
             final schemes = V2rayRoutingSchemes.loadSync();
+            final isGlobal =
+                SettingManager.getConfig().proxyMode ==
+                SettingConfig.proxyModeGlobal;
             return [
               PopupMenuItem(
-                value: "v2",
+                enabled: false,
                 child: Text(
                   "v2规则${ruleSets.enableV2rayRouting ? " ✓" : ""}",
+                ),
+              ),
+              for (final scheme in schemes.schemes)
+                PopupMenuItem(
+                  value: "scheme:${scheme.id}",
+                  child: Text(
+                    "${scheme.name}${ruleSets.enableV2rayRouting && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
+                  ),
+                ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                enabled: false,
+                child: Text(
+                  "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
                 ),
               ),
               PopupMenuItem(
                 value: "ka",
                 child: Text(
-                  "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
+                  "预设分组分流${ruleSets.enableKaringDiversion && !isGlobal ? " ✓" : ""}",
                 ),
               ),
-              const PopupMenuDivider(),
-              if (ruleSets.enableV2rayRouting)
-                for (final scheme in schemes.schemes)
-                  PopupMenuItem(
-                    value: "scheme:${scheme.id}",
-                    child: Text(
-                      "${scheme.name}${scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
-                    ),
-                  )
-              else ...[
-                PopupMenuItem(
-                  value: "ka",
-                  child: Text(
-                    "预设分组分流${SettingManager.getConfig().proxyMode != SettingConfig.proxyModeGlobal ? " ✓" : ""}",
-                  ),
+              PopupMenuItem(
+                value: "ka-global",
+                child: Text(
+                  "全局代理${ruleSets.enableKaringDiversion && isGlobal ? " ✓" : ""}",
                 ),
-                PopupMenuItem(
-                  value: "ka-global",
-                  child: Text(
-                    "全局代理${SettingManager.getConfig().proxyMode == SettingConfig.proxyModeGlobal ? " ✓" : ""}",
-                  ),
-                ),
-              ],
+              ),
             ];
           },
           // karing-v2：竖排时图标在上、全部字竖着排、箭头在下
@@ -3585,7 +3585,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         child: Column(
           children: [
             IconButton(
-              icon: const Icon(Icons.chevron_left, size: 20),
+              icon: const Icon(
+                Icons.chevron_left,
+                size: 20,
+                color: ThemeDefine.kColorGreenBright,
+              ),
               tooltip: "展开",
               onPressed: () {
                 setState(() {
@@ -3651,20 +3655,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_right, size: 20),
+                icon: const Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: ThemeDefine.kColorGreenBright,
+                ),
                 tooltip: "折叠",
                 onPressed: () {
                   setState(() {
                     _rightPanelFolded = true;
-                  });
-                },
-              ),
-              IconButton(
-                icon: const Icon(Icons.close, size: 20),
-                tooltip: "关闭",
-                onPressed: () {
-                  setState(() {
-                    _showRightPanel = false;
                   });
                 },
               ),

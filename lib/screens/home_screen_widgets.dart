@@ -2052,6 +2052,7 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
                                             await Biz.startOrRestartIfDirtyVPN(
                                               context,
                                               "ServerSelectCard",
+                                              showConnecting: false,
                                             );
                                         if (!ok) {
                                           return;
@@ -2352,7 +2353,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
-    final ok = await Biz.startOrRestartIfDirtyVPN(context, "GroupPillsBar");
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "GroupPillsBar", showConnecting: false);
     if (!ok || !mounted) {
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
@@ -3309,7 +3310,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
       await Future.delayed(const Duration(milliseconds: 200));
     }
-    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
     if (ok) {
       await ServerManager.autoPickUrlTest();
     }
@@ -3398,13 +3399,16 @@ class ServerTableCardState extends State<ServerTableCard> {
         return;
       }
       setState(() {
-        if (finish && tag.isNotEmpty) {
+        // karing-v2：谁先测完谁先显示数值停转圈（aa 2026-12-23），
+        // 不等全部测完。单节点完成回调 tag 非空，立即移除该节点。
+        if (tag.isNotEmpty) {
           _testingTags.remove("$groupid|$tag");
+          if (_testingTag == "$groupid|$tag") {
+            _testingTag = "";
+          }
         }
         if (finish && groupid.isEmpty && tag.isEmpty) {
           _testingTags.clear();
-        }
-        if (finish && _testingTag == "$groupid|$tag") {
           _testingTag = "";
         }
       });
@@ -3614,7 +3618,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
-    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
     if (ok) {
       await ServerManager.autoPickUrlTest();
     }
@@ -3668,7 +3672,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
-    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
     if (ok) {
       await ServerManager.autoPickUrlTest();
     }
@@ -3731,7 +3735,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
-    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
     if (ok) {
       await ServerManager.autoPickUrlTest();
     }
@@ -5096,7 +5100,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
-    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard");
+    final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
     if (ok) {
       await ServerManager.autoPickUrlTest();
     }

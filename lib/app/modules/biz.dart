@@ -86,18 +86,24 @@ class Biz {
 
   static Future<bool> startOrRestartIfDirtyVPN(
     BuildContext context,
-    String from,
-  ) async {
+    String from, {
+    bool showConnecting = true,
+  }) async {
     if (!context.mounted) {
       return false;
     }
     final tcontext = Translations.of(context);
-    DialogUtils.showLoadingDialog(context, text: tcontext.meta.connecting);
+    // karing-v2：测延迟不弹“连接中”（aa 2026-12-23，这步多余）。
+    if (showConnecting) {
+      DialogUtils.showLoadingDialog(context, text: tcontext.meta.connecting);
+    }
     ReturnResultError? err = await Biz._startOrRestartIfDirtyVPN(from);
     if (!context.mounted) {
       return false;
     }
-    Navigator.pop(context);
+    if (showConnecting) {
+      Navigator.pop(context);
+    }
     if (err != null) {
       CommonDialog.handleStartError(context, err);
       return false;
