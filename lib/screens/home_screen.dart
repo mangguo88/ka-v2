@@ -3580,6 +3580,31 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     await TunCard.setEnabled(context, value, onValueChanged: onTunChanged);
   }
 
+  // karing-v2：右侧栏展开向右展开（aa 2026-12-24 纠正）：展开时
+  // 窗口向右变宽露出右侧栏，不占用左边表格面积；折叠时窗口
+  // 相应收回。最大化时窗口改不了宽，就在原窗口内展开。
+  Future<void> _resizeWindowForRightPanel(double deltaWidth) async {
+    if (!PlatformUtils.isPC()) {
+      return;
+    }
+    try {
+      if (await windowManager.isMaximized()) {
+        return;
+      }
+      final bounds = await windowManager.getBounds();
+      final double newWidth = max(
+        SettingConfigItemWindow.kMinWindowSize.width,
+        bounds.width + deltaWidth,
+      );
+      if (newWidth == bounds.width) {
+        return;
+      }
+      await windowManager.setBounds(
+        Rect.fromLTWH(bounds.left, bounds.top, newWidth, bounds.height),
+      );
+    } catch (_) {}
+  }
+
   /// karing-v2：右侧栏区域（aa 2026-12-19）：默认宽度缩小（240）、
   /// 拖左边线随意调宽并记住、折叠按钮收起成窄条再展开。
   /// karing-v2：拉宽渐进显示（aa 2026-12-23 纠正）：右侧栏不是到某个
@@ -3619,10 +3644,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   ),
                   tooltip: "展开",
                   onPressed: () {
+                    // 窗口向右变宽 (8+栏宽-36)，表格不被挤。
+                    final double deltaWidth = 8 + _rightPanelWidth! - 36;
                     setState(() {
                       _rightPanelFolded = false;
                       _rightPanelForceFull = true;
                     });
+                    unawaited(_resizeWindowForRightPanel(deltaWidth));
                   },
                 ),
               ],
@@ -3704,10 +3732,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
                 tooltip: "折叠",
                 onPressed: () {
+                  // 窗口相应收回展开时加的宽度，表格宽度不变。
+                  final double deltaWidth = 36 - (8 + _rightPanelWidth!);
                   setState(() {
                     _rightPanelFolded = true;
                     _rightPanelForceFull = false;
                   });
+                  unawaited(_resizeWindowForRightPanel(deltaWidth));
                 },
               ),
             ],
