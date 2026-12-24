@@ -108,6 +108,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   // karing-v2：右侧栏折叠开关与宽度（aa 2026-12-19：默认缩小、
   // 拖边线调宽记住、折叠按钮收起/展开）。
   bool _rightPanelFolded = false;
+  // karing-v2：点展开后右侧栏完整显示（aa 2026-12-24：展开自动
+  // 展示全部内容宽度，不要只露出一点）；折叠后恢复渐进显示。
+  bool _rightPanelForceFull = false;
   double? _rightPanelWidth;
   final ValueNotifier<List<ConnectionIn>> _connectionsNotifier =
       ValueNotifier<List<ConnectionIn>>([]);
@@ -3593,8 +3596,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final double totalWidth =
         _rightPanelFolded ? 36 : 8 + _rightPanelWidth!;
     final double tableFullWidth = (leftToolbar ? 64 : 0) + 751;
-    final double revealWidth =
-        (windowWidth - tableFullWidth).clamp(0, totalWidth);
+    final double revealWidth = (!_rightPanelFolded && _rightPanelForceFull)
+        ? totalWidth
+        : (windowWidth - tableFullWidth).clamp(0, totalWidth);
     if (revealWidth <= 0) {
       return const SizedBox.shrink();
     }
@@ -3617,6 +3621,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   onPressed: () {
                     setState(() {
                       _rightPanelFolded = false;
+                      _rightPanelForceFull = true;
                     });
                   },
                 ),
@@ -3701,6 +3706,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 onPressed: () {
                   setState(() {
                     _rightPanelFolded = true;
+                    _rightPanelForceFull = false;
                   });
                 },
               ),
