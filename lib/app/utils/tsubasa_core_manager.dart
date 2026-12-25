@@ -55,12 +55,19 @@ class TsubasaCoreManager {
     final look = (raw["look"] ?? "").toString();
     final sni = (raw["sni"] ?? "").toString();
     if (look.isNotEmpty) {
-      lines.addAll(["", "[obfs]", "enabled = true", "look = ${_tomlString(look)}"]);
-      if (sni.isNotEmpty) {
-        lines.add("look-name = ${_tomlString(sni)}");
-      }
+      // 官方格式：look/look-name 是顶层字段（所有 [section] 之前），
+      // 与 obfs 二选一，用 look 时 [obfs] enabled = false。
+      // 写进 [obfs] 段会报 unknown config key "obfs.look"。
+      lines.insertAll(5, [
+        "look = ${_tomlString(look)}",
+        if (sni.isNotEmpty) "look-name = ${_tomlString(sni)}",
+      ]);
+      lines.addAll(["", "[obfs]", "enabled = false"]);
     } else if (obfs.isNotEmpty && obfs != "off" && obfs != "false") {
       lines.addAll(["", "[obfs]", "enabled = true"]);
+      if (obfs != "true") {
+        lines.add("prefix = ${_tomlString(obfs)}");
+      }
     }
     return lines.join("\n");
   }

@@ -180,6 +180,9 @@ class GroupItemSwitch extends StatelessWidget {
               options.name,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
+              style: options.enabled
+                  ? null
+                  : const TextStyle(color: Colors.grey),
             ),
           ),
         ),
@@ -189,7 +192,7 @@ class GroupItemSwitch extends StatelessWidget {
             value: options.switchValue ?? false,
             activeThumbColor: Colors.white,
             activeTrackColor: ThemeDefine.kColorGreenBright,
-            onChanged: options.onSwitch == null
+            onChanged: !options.enabled || options.onSwitch == null
                 ? null
                 : (value) {
                     final statusText = value

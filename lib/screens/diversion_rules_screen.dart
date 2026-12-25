@@ -212,12 +212,14 @@ class DiversionRulesScreenState
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: "v2规则",
-            tips: "另一套路由方案（完美分流、V4-绕过大陆、V4-黑名单、V4-全局），在“路由方案”里选当前用哪一套。默认关。两种规则不同时开，打开这个就关掉 ka规则。",
+            tips: "另一套路由方案（完美分流、V4-绕过大陆、V4-黑名单、V4-全局），在“路由方案”里选当前用哪一套。默认关。三种规则不同时开，打开这个就关掉 ka规则和 tsubasa规则；tsubasa规则开着时这里变灰不能选。",
             switchValue: settingConfig.ruleSets.enableV2rayRouting,
+            enabled: !settingConfig.ruleSets.enableTsubasaRouting,
             onSwitch: (bool value) async {
               settingConfig.ruleSets.enableV2rayRouting = value;
               if (value) {
                 settingConfig.ruleSets.enableKaringDiversion = false;
+                settingConfig.ruleSets.enableTsubasaRouting = false;
               }
               SettingManager.setDirty(true);
               setState(() {});
@@ -251,12 +253,38 @@ class DiversionRulesScreenState
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: "ka规则",
-            tips: "Karing 原来的分流规则：预设网站分组（苹果服务、Google、哔哩哔哩、国内直连、国外穿墙等），按分组走直连、拦截或指定节点。默认开。两种规则不同时开，打开这个就关掉 v2规则。",
+            tips: "Karing 原来的分流规则：预设网站分组（苹果服务、Google、哔哩哔哩、国内直连、国外穿墙等），按分组走直连、拦截或指定节点。默认开。三种规则不同时开，打开这个就关掉 v2规则和 tsubasa规则；tsubasa规则开着时这里变灰不能选。",
             switchValue: settingConfig.ruleSets.enableKaringDiversion,
+            enabled: !settingConfig.ruleSets.enableTsubasaRouting,
             onSwitch: (bool value) async {
               settingConfig.ruleSets.enableKaringDiversion = value;
               if (value) {
                 settingConfig.ruleSets.enableV2rayRouting = false;
+                settingConfig.ruleSets.enableTsubasaRouting = false;
+              }
+              SettingManager.setDirty(true);
+              setState(() {});
+            },
+          ),
+        ),
+      ];
+      groupOptions.add(GroupItem(options: options));
+    }
+    {
+      // karing-v2: tsubasa规则（aa 2026-12-25）：与 v2/ka 互斥，
+      // 打开它 v2/ka 变灰不能选；关掉它 v2/ka 恢复可选。
+      // 分流由隧道客户端内部规则做（国内直连、国外进隧道）。
+      List<GroupItemOptions> options = [
+        GroupItemOptions(
+          switchOptions: GroupItemSwitchOptions(
+            name: "tsubasa规则",
+            tips: "tsubasa 隧道节点专用：分流由隧道客户端内部规则自动做（国内域名/IP 直连、国外进隧道，规则包自动更新），不使用 v2/ka 规则。打开后 v2规则、ka规则变灰不能选，关掉后恢复。第一期只支持 Windows，需选 tsubasa 节点启动。",
+            switchValue: settingConfig.ruleSets.enableTsubasaRouting,
+            onSwitch: (bool value) async {
+              settingConfig.ruleSets.enableTsubasaRouting = value;
+              if (value) {
+                settingConfig.ruleSets.enableV2rayRouting = false;
+                settingConfig.ruleSets.enableKaringDiversion = false;
               }
               SettingManager.setDirty(true);
               setState(() {});

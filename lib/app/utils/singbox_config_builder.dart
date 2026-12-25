@@ -2717,8 +2717,13 @@ class SingboxConfigBuilder {
         // 走直连时不写 detour（默认直连拨号，行为一致），走代理时才写 tagCurrent。
         // 注：tagCurrent 为 direct_out 的情况（无节点时）已被上一分支
         // route.final_ == direct_out 拦住，不会进 else 分支。
+        // tsubasa 当前节点在 sing-box 里是占位空 direct，detour 指它
+        // 同样 FATAL；不写 detour，流量经 yamabiko 原生 TUN 分流。
+        bool currentIsEmptyDirect = outbounds.any((o) =>
+            o is Map && o["tag"] == tagCurrent && o["type"] == "direct");
         if (route.final_ == kOutboundTagDirect ||
-            route.final_ == kOutboundTagBlock) {
+            route.final_ == kOutboundTagBlock ||
+            currentIsEmptyDirect) {
           server.detour = null;
         } else {
           server.detour = setting.dns.proxyResolveMode ==

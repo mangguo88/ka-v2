@@ -85,12 +85,15 @@ class GroupItemSwitchOptions {
     this.reddot,
     this.onSwitch,
     required this.switchValue,
+    this.enabled = true,
   });
 
   final String name;
   final String? tips;
   final bool? reddot;
   final bool? switchValue;
+  // karing-v2: false 时整行变灰、开关不能点（tsubasa规则选中时 v2/ka 灰）。
+  final bool enabled;
 
   Future<void> Function(bool)? onSwitch;
 }
