@@ -27,6 +27,7 @@ import 'package:kav2/app/utils/ruleset_codes_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/windows_system_proxy.dart';
 import 'package:kav2/app/utils/xray_config_builder.dart';
+import 'package:kav2/app/utils/tsubasa_core_manager.dart';
 import 'package:kav2/app/utils/xray_core_manager.dart';
 import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -686,6 +687,7 @@ class VPNService {
     await FlutterVpnService.stop();
     if (Platform.isWindows) {
       await XrayCoreManager.stop();
+      await TsubasaCoreManager.stop();
     }
 
     if (Platform.isWindows) {
@@ -1357,6 +1359,22 @@ class VPNService {
     // referenced by diversion rules) runs on a real Xray balancer,
     // not silently as urltest. One xray process, one socks inbound
     // per group, combined with a single Xray current node if any.
+    // karing-v2: tsubasa规则（aa 2026-12-25）：当前节点必须是
+    // tsubasa 节点，拉起原生隧道内部分流，不经 SOCKS；没选
+    // tsubasa规则就停掉旧隧道进程。
+    if (SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
+      if (!TsubasaCoreManager.isTsubasa(currentServer)) {
+        return ReturnResultError(
+            "已选 tsubasa规则，请先选一个 tsubasa 节点再启动",
+            report: false);
+      }
+      final tsubasaErr = await TsubasaCoreManager.startNative(currentServer);
+      if (tsubasaErr != null) {
+        return ReturnResultError(tsubasaErr, report: false);
+      }
+    } else if (Platform.isWindows) {
+      await TsubasaCoreManager.stop();
+    }
     final lbGroups = PolicyGroups.loadSync()
         .groups
         .where(PolicyGroups.isLoadBalance)

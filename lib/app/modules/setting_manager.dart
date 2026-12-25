@@ -1660,6 +1660,8 @@ class SettingConfigItemRuleSets {
   // B v2rayN 路由（默认关）。
   bool enableKaringDiversion = true;
   bool enableV2rayRouting = false;
+  // karing-v2: tsubasa规则（aa 2026-12-25），选中时 ka/v2 变灰。
+  bool enableTsubasaRouting = false;
   bool autoAppendRegionGeoSite = true;
   bool autoAppendRegionGeoIp = true;
   bool useRemoteGeoSite = false;
@@ -1676,6 +1678,7 @@ class SettingConfigItemRuleSets {
       'enable_acl': enableAcl,
       'enable_karing_diversion': enableKaringDiversion,
       'enable_v2ray_routing': enableV2rayRouting,
+      'enable_tsubasa_routing': enableTsubasaRouting,
       'auto_append_region_geosite': autoAppendRegionGeoSite,
       'auto_append_region_geoip': autoAppendRegionGeoIp,
       'use_remote_geosite': useRemoteGeoSite,
@@ -1699,6 +1702,7 @@ class SettingConfigItemRuleSets {
     enableAcl = map["enable_acl"] ?? true;
     enableKaringDiversion = map["enable_karing_diversion"] ?? true;
     enableV2rayRouting = map["enable_v2ray_routing"] ?? false;
+    enableTsubasaRouting = map["enable_tsubasa_routing"] ?? false;
     autoAppendRegionGeoSite = map["auto_append_region_geosite"] ?? true;
     autoAppendRegionGeoIp = map["auto_append_region_geoip"] ?? true;
     useRemoteGeoSite = map["use_remote_geosite"] ?? false;

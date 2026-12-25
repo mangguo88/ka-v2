@@ -2890,6 +2890,11 @@ class SingboxConfigBuilder {
     if (!canBuildOutbound(config)) {
       return null;
     }
+    // karing-v2: tsubasa 节点不进 sing-box（原生隧道内部分流），
+    // 这里只给占位 direct 让配置能生成，流量不经 SOCKS 串联。
+    if (config.type == "tsubasa") {
+      return {"type": "direct", "tag": config.tag};
+    }
     //singbox导入的,老的数据可能存在raw里的tag和config里的tag没有同步的情况,这里订正一下
     if (config.raw["tag"] != config.tag) {
       config.raw["tag"] = config.tag;

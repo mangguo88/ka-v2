@@ -438,6 +438,34 @@ class V2RayTxtUtils {
             ));
           }
           continue;
+        } else if (scheme == "tsubasa") {
+          // karing-v2: tsubasa://密码@服务器:端口?obfs=tls&ip=10.9.0.2/24#备注
+          // （aa 2026-12-25，官方链接格式，二次改写解析）
+          if (uri == null || uri.host.isEmpty) {
+            eu.unsupports.add(TransUnsupport(
+              context: proxy.toString(),
+              message: "tsubasa 链接解析失败",
+            ));
+            continue;
+          }
+          result.handled = true;
+          var name = uri.fragment.isNotEmpty
+              ? Uri.decodeComponent(uri.fragment).trim()
+              : uri.host;
+          ProxyConfig conf = ProxyConfig();
+          conf.fromJson({
+            "type": "tsubasa",
+            "tag": tagGen.gen(name),
+            "server": Uri.decodeComponent(uri.host),
+            "server_port": uri.port == 0 ? 15300 : uri.port,
+            "password": Uri.decodeComponent(uri.userInfo),
+            "obfs": uri.queryParameters["obfs"] ?? "",
+            "look": uri.queryParameters["look"] ?? "",
+            "sni": uri.queryParameters["sni"] ?? "",
+            "tun_addr": uri.queryParameters["ip"] ?? "",
+            "groupid": proxyItem.groupid,
+          });
+          proxyItem.servers.add(conf);
         } else {
           var parser = parsers[scheme];
           if (parser == null) {

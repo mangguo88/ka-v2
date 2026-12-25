@@ -2723,7 +2723,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // karing-v2: label shows selected rule type + scheme
       // (aa 2026-12-13), e.g. v2 / V4-绕过大陆.
       final ruleSetsLabel = SettingManager.getConfig().ruleSets;
-      final modeLabel = ruleSetsLabel.enableV2rayRouting
+      final modeLabel = ruleSetsLabel.enableTsubasaRouting
+          ? "tsubasa · 隧道分流"
+          : ruleSetsLabel.enableV2rayRouting
           ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
           : (SettingManager.getConfig().proxyMode ==
                     SettingConfig.proxyModeGlobal
@@ -2819,7 +2821,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           onSelected: (value) {
             // karing-v2：切换分流规则弹选择面板自己选，不自动帮选好
             // （aa 2026-12-23）。点具体方案才切换，点标题不切换。
-            if (value == "ka") {
+            if (value == "tsubasa") {
+              _setTsubasaRule();
+            } else if (value == "ka") {
               _setRuleType(false);
             } else if (value == "ka-global") {
               _setRuleType(false, mode: Mode.global);
@@ -2838,15 +2842,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               // （aa 2026-12-23）。标题行不再 enabled:false（那会
               // 变灰），点标题不切换、只关面板。
               PopupMenuItem(
+                enabled: !ruleSets.enableTsubasaRouting,
                 child: Text(
                   "v2规则${ruleSets.enableV2rayRouting ? " ✓" : ""}",
-                  style: ruleSets.enableV2rayRouting
+                  style: ruleSets.enableTsubasaRouting
+                      ? const TextStyle(color: Colors.grey)
+                      : ruleSets.enableV2rayRouting
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
               ),
               for (final scheme in schemes.schemes)
                 PopupMenuItem(
+                  enabled: !ruleSets.enableTsubasaRouting,
                   value: "scheme:${scheme.id}",
                   child: Text(
                     "${scheme.name}${ruleSets.enableV2rayRouting && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
@@ -2861,14 +2869,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
               const PopupMenuDivider(),
               PopupMenuItem(
+                enabled: !ruleSets.enableTsubasaRouting,
                 child: Text(
                   "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
-                  style: ruleSets.enableKaringDiversion
+                  style: ruleSets.enableTsubasaRouting
+                      ? const TextStyle(color: Colors.grey)
+                      : ruleSets.enableKaringDiversion
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
               ),
               PopupMenuItem(
+                enabled: !ruleSets.enableTsubasaRouting,
                 value: "ka",
                 child: Text(
                   "预设分组分流${ruleSets.enableKaringDiversion && !isGlobal ? " ✓" : ""}",
@@ -2878,10 +2890,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
               ),
               PopupMenuItem(
+                enabled: !ruleSets.enableTsubasaRouting,
                 value: "ka-global",
                 child: Text(
                   "全局代理${ruleSets.enableKaringDiversion && isGlobal ? " ✓" : ""}",
                   style: ruleSets.enableKaringDiversion && isGlobal
+                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                      : null,
+                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem(
+                value: "tsubasa",
+                child: Text(
+                  "tsubasa规则${ruleSets.enableTsubasaRouting ? " ✓" : ""}",
+                  style: ruleSets.enableTsubasaRouting
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
@@ -3523,8 +3546,23 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   // karing-v2: switch v2/ka rule type from mode menu, synced with
   // diversion settings; restart service so it takes effect at once.
+  Future<void> _setTsubasaRule() async {
+    final ruleSets = SettingManager.getConfig().ruleSets;
+    ruleSets.enableTsubasaRouting = true;
+    ruleSets.enableV2rayRouting = false;
+    ruleSets.enableKaringDiversion = false;
+    SettingManager.setDirty(true);
+    SettingManager.save();
+    setState(() {});
+    if (await VPNService.getStarted()) {
+      await stop();
+      await start("switch", syncProxy: false);
+    }
+  }
+
   Future<void> _setRuleType(bool v2, {Mode mode = Mode.rule}) async {
     final ruleSets = SettingManager.getConfig().ruleSets;
+    ruleSets.enableTsubasaRouting = false;
     ruleSets.enableV2rayRouting = v2;
     ruleSets.enableKaringDiversion = !v2;
     SettingManager.setDirty(true);
