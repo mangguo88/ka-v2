@@ -700,6 +700,10 @@ class VPNService {
   }
 
   static Future<void> setSystemProxy(bool enable) async {
+    // tsubasa原生TUN内部分流，系统代理会把流量截进sing-box占位出站，强制关。
+    if (enable && SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
+      enable = false;
+    }
     if (Platform.isAndroid) {
       // karing-v2: Android system proxy = proxy-only VPN (http_proxy,
       // no routes) when TUN is off; with TUN on it appends http proxy.
@@ -1372,6 +1376,7 @@ class VPNService {
       if (tsubasaErr != null) {
         return ReturnResultError(tsubasaErr, report: false);
       }
+      await setSystemProxy(false);
     } else if (Platform.isWindows) {
       await TsubasaCoreManager.stop();
     }
