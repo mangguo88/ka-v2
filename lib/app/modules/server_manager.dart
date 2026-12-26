@@ -1258,7 +1258,12 @@ class ServerManager {
       return ReturnResultError("no server to test");
     }
     if (item.testLatency.isNotEmpty) {
-      return ReturnResultError("already testing");
+      if (_testingOutboundServerLatency.isEmpty) {
+        item.testLatency.clear();
+        item.testLatencyIndepends.clear();
+      } else {
+        return ReturnResultError("already testing");
+      }
     }
     for (var server in item.servers) {
       if (item.testLatency.contains(server.tag)) {
@@ -1296,7 +1301,11 @@ class ServerManager {
       return ReturnResultError("no server to test");
     }
     if (item.testLatencyIndepends.contains(tag)) {
-      return ReturnResultError("already testing");
+      if (!_testingOutboundServerLatency.containsKey("$groupid|$tag")) {
+        item.testLatencyIndepends.remove(tag);
+      } else {
+        return ReturnResultError("already testing");
+      }
     }
 
     // Check if this specific subscription is updating
@@ -1488,7 +1497,8 @@ class ServerManager {
     for (int times = 0; times < tryTimes; ++times) {
       if (config.type == "tsubasa") {
         final ms = await TsubasaCoreManager.testLatency(
-            config, settings.urlTest, settings.urlTestTimeout);
+                config, settings.urlTest, settings.urlTestTimeout)
+            .timeout(const Duration(seconds: 20), onTimeout: () => null);
         result = ms == null
             ? ReturnResult(error: ReturnResultError("tsubasa 测延迟失败"))
             : ReturnResult(data: ms.toString());

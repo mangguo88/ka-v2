@@ -2761,7 +2761,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       final modeLabel = _currentServer.type == "tsubasa" &&
               ruleSetsLabel.enableTsubasaRouting
           ? "tsubasa · 隧道分流"
-          : ruleSetsLabel.enableV2rayRouting
+          : ruleSetsLabel.lastNonTsubasaV2
           ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
           : (SettingManager.getConfig().proxyMode ==
                     SettingConfig.proxyModeGlobal
@@ -2873,14 +2873,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             final isGlobal =
                 SettingManager.getConfig().proxyMode ==
                 SettingConfig.proxyModeGlobal;
+            // karing-v2: only the rule in use is green+checked,
+            // others black (aa 2026-12-26); switches all stay on.
+            final activeTsubasa =
+                _currentServer.type == "tsubasa" &&
+                ruleSets.enableTsubasaRouting;
+            final activeV2 = !activeTsubasa && ruleSets.lastNonTsubasaV2;
+            final activeKa = !activeTsubasa && !activeV2;
             return [
               // karing-v2：分流选中谁谁变绿色，未选正常色不灰
               // （aa 2026-12-23）。标题行不再 enabled:false（那会
               // 变灰），点标题不切换、只关面板。
               PopupMenuItem(
                 child: Text(
-                  "v2规则${ruleSets.enableV2rayRouting ? " ✓" : ""}",
-                  style: ruleSets.enableV2rayRouting
+                  "v2规则${activeV2 ? " ✓" : ""}",
+                  style: activeV2
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
@@ -2889,9 +2896,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 PopupMenuItem(
                     value: "scheme:${scheme.id}",
                   child: Text(
-                    "${scheme.name}${ruleSets.enableV2rayRouting && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
+                    "${scheme.name}${activeV2 && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
                     style:
-                        ruleSets.enableV2rayRouting &&
+                        activeV2 &&
                             scheme.id == schemes.currentScheme.id
                         ? const TextStyle(
                             color: ThemeDefine.kColorGreenBright,
@@ -2902,8 +2909,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               const PopupMenuDivider(),
               PopupMenuItem(
                 child: Text(
-                  "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
-                  style: ruleSets.enableKaringDiversion
+                  "ka规则${activeKa ? " ✓" : ""}",
+                  style: activeKa
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
@@ -2911,8 +2918,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               PopupMenuItem(
                 value: "ka",
                 child: Text(
-                  "预设分组分流${ruleSets.enableKaringDiversion && !isGlobal ? " ✓" : ""}",
-                  style: ruleSets.enableKaringDiversion && !isGlobal
+                  "预设分组分流${activeKa && !isGlobal ? " ✓" : ""}",
+                  style: activeKa && !isGlobal
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
@@ -2920,8 +2927,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               PopupMenuItem(
                 value: "ka-global",
                 child: Text(
-                  "全局代理${ruleSets.enableKaringDiversion && isGlobal ? " ✓" : ""}",
-                  style: ruleSets.enableKaringDiversion && isGlobal
+                  "全局代理${activeKa && isGlobal ? " ✓" : ""}",
+                  style: activeKa && isGlobal
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
@@ -2930,8 +2937,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               PopupMenuItem(
                 value: "tsubasa",
                 child: Text(
-                  "tsubasa规则${ruleSets.enableTsubasaRouting ? " ✓" : ""}",
-                  style: ruleSets.enableTsubasaRouting
+                  "tsubasa规则${activeTsubasa ? " ✓" : ""}",
+                  style: activeTsubasa
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),

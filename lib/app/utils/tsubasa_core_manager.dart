@@ -151,6 +151,11 @@ class TsubasaCoreManager {
     _currentTag = "";
     if (process != null) {
       process.kill();
+      // 等进程真退出、虚拟网卡路由清掉，再让 sing-box 节点接管，
+      // 否则残留 TUN 路由会截住 sing-box 流量连不上网。
+      try {
+        await process.exitCode.timeout(const Duration(seconds: 3));
+      } catch (_) {}
     }
   }
 
@@ -185,6 +190,9 @@ class TsubasaCoreManager {
       final rows = decoded is List ? decoded : [decoded];
       (int, int, String)? best;
       var bestScore = -1;
+      (int, int, String)? physical;
+      var physicalScore = -1;
+      String? virtualName;
       for (final row in rows) {
         if (row is! Map) continue;
         final name = (row["Name"] ?? "").toString();
@@ -198,11 +206,21 @@ class TsubasaCoreManager {
             lower.contains("wintun") ||
             lower.contains("tsubasa") ||
             lower.contains("tun");
+        if (virtual) virtualName = name;
         final score = (virtual ? 1 << 40 : 0) + up + down;
         if (score > bestScore) {
           bestScore = score;
           best = (up, down, name);
         }
+        if (!virtual && up + down > physicalScore) {
+          physicalScore = up + down;
+          physical = (up, down, name);
+        }
+      }
+      // wintun 网卡（如 yamabiko0）驱动常不报计数、恒为 0，
+      // 这时用物理网卡增量兜底，名字仍显示虚拟网卡。
+      if (best != null && best.$1 + best.$2 == 0 && physical != null) {
+        best = (physical.$1, physical.$2, virtualName ?? physical.$3);
       }
       _nicCache = best;
       return best;
@@ -237,8 +255,13 @@ class TsubasaCoreManager {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return null;
     final timeout = Duration(seconds: timeoutSec.clamp(3, 15));
-    if (_process != null && _currentTag == server.tag) {
-      return _httpDelayDirect(uri, timeout);
+    if (_process != null) {
+      // 隧道在跑：直连请求经 TUN 计时；失败再用 TLS 握手计时兜底，
+      // 不再拉第二个 yamabiko（会与原生 TUN 冲突导致 -1/卡住）。
+      final direct = await _httpDelayDirect(uri, timeout)
+          .timeout(timeout + const Duration(seconds: 2), onTimeout: () => null);
+      if (direct != null) return direct;
+      return _tlsDelay(uri.host, timeout);
     }
     final exe = exePath();
     if (!await File(exe).exists()) return null;
@@ -288,7 +311,9 @@ class TsubasaCoreManager {
   }
 
   static Future<int?> _httpDelayDirect(Uri uri, Duration timeout) async {
-    final client = HttpClient()..connectionTimeout = timeout;
+    final client = HttpClient()
+      ..connectionTimeout = timeout
+      ..findProxy = (_) => "DIRECT";
     final sw = Stopwatch()..start();
     try {
       final req = await client.getUrl(uri).timeout(timeout);
@@ -300,6 +325,20 @@ class TsubasaCoreManager {
       return null;
     } finally {
       client.close(force: true);
+    }
+  }
+
+  static Future<int?> _tlsDelay(String host, Duration timeout) async {
+    final sw = Stopwatch()..start();
+    try {
+      final socket = await SecureSocket.connect(host, 443, timeout: timeout)
+          .timeout(timeout);
+      sw.stop();
+      socket.destroy();
+      return sw.elapsedMilliseconds;
+    } catch (err) {
+      Log.w("tsubasa tls delay: $err");
+      return null;
     }
   }
 

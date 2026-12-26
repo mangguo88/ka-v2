@@ -1604,7 +1604,7 @@ class SingboxConfigBuilder {
     // 某个节点健康检查失败自动切到其他健康节点（不严格按排的顺序）。
     // 复测间隔与主自动选择组同一套（自动选择关着时写 "-1s"，
     // 即不自动复测）；不在出站列表里的节点不编入。
-    if (setting.ruleSets.enableV2rayRouting) {
+    if (setting.ruleSets.enableV2rayRouting && setting.ruleSets.lastNonTsubasaV2) {
       var v2raySchemes = V2rayRoutingSchemes.loadSync();
       var v2rayScheme = v2raySchemes.currentScheme;
       for (int i = 0; i < v2rayScheme.rules.length; ++i) {
@@ -1926,7 +1926,7 @@ class SingboxConfigBuilder {
       // 同一套路；没有数据的那条规则集不编入，条件被掏空的规则整条
       // 跳过）；端口范围编 port_range；network / inbound 照抄；
       // domain 栏里的 "domain:" 前缀去掉再编（sing-box 只要裸域名）。
-      if (setting.ruleSets.enableV2rayRouting) {
+      if (setting.ruleSets.enableV2rayRouting && setting.ruleSets.lastNonTsubasaV2) {
         var schemes = V2rayRoutingSchemes.loadSync();
         var scheme = schemes.currentScheme;
         for (int ruleIndex = 0;
@@ -2195,7 +2195,7 @@ class SingboxConfigBuilder {
         if (isIspGroup) {
           return !setting.ruleSets.disableISPDiversionGroup;
         }
-        return setting.ruleSets.enableKaringDiversion;
+        return setting.ruleSets.enableKaringDiversion && !setting.ruleSets.lastNonTsubasaV2;
       }).toList();
       for (var item in diversionGroupsToApply) {
         DiversionRulesGroup rg = item.item1;

@@ -212,7 +212,7 @@ class DiversionRulesScreenState
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: "v2规则",
-            tips: "另一套路由方案（完美分流、V4-绕过大陆、V4-黑名单、V4-全局），在“路由方案”里选当前用哪一套。默认开。三个开关全部打开都能用，不变灰。",
+            tips: "另一套路由方案（完美分流、V4-绕过大陆、V4-黑名单、V4-全局），在“v2路由方案”里选当前用哪一套。默认开。三个开关全部打开都能用，不变灰。",
             switchValue: settingConfig.ruleSets.enableV2rayRouting,
             onSwitch: (bool value) async {
               if (value) {
@@ -227,7 +227,7 @@ class DiversionRulesScreenState
         ),
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
-            name: "路由方案",
+            name: "v2路由方案",
             text: V2rayRoutingSchemes.loadSync().currentScheme.name,
             textWidthPercent: 0.4,
             onPush: () async {
@@ -265,6 +265,18 @@ class DiversionRulesScreenState
             },
           ),
         ),
+        // karing-v2：规则配置属于 ka规则设置，与 ka规则同一栏（aa 2026-12-26）。
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "ka规则配置",
+            text: _kaRuleConfigExpanded ? "收起" : "展开",
+            onPush: () async {
+              setState(() {
+                _kaRuleConfigExpanded = !_kaRuleConfigExpanded;
+              });
+            },
+          ),
+        ),
       ];
       groupOptions.add(GroupItem(options: options));
     }
@@ -282,25 +294,6 @@ class DiversionRulesScreenState
               settingConfig.ruleSets.enableTsubasaRouting = value;
               SettingManager.setDirty(true);
               setState(() {});
-            },
-          ),
-        ),
-      ];
-      groupOptions.add(GroupItem(options: options));
-    }
-    {
-      // karing-v2：第 51 点：ka规则的设置收进“规则配置”里，默认折叠；
-      // 点它展开/收起。下面 4 项（自定义分流组、GeoSite、GeoIP、
-      // final）只有展开时才列出来。
-      List<GroupItemOptions> options = [
-        GroupItemOptions(
-          pushOptions: GroupItemPushOptions(
-            name: "规则配置",
-            text: _kaRuleConfigExpanded ? "收起" : "展开",
-            onPush: () async {
-              setState(() {
-                _kaRuleConfigExpanded = !_kaRuleConfigExpanded;
-              });
             },
           ),
         ),
