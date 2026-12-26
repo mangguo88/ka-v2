@@ -231,12 +231,13 @@ class TsubasaCoreManager {
   }
 
   static String buildSocksToml(Map<String, dynamic> raw, int socksPort) {
-    // tun-addr 必须保留：SOCKS 模式的用户态协议栈也要隧道地址，
-    // 删掉 yamabiko 起不来/连不通，测延迟恒 -1（aa 2026-12-26）。
-    // 只去掉 adapter 模式与分流段，socks-listen 在场即代理模式。
+    // 官方示例：socks-listen 是替代 tun-addr 的（in its place），
+    // 两者同在会走 adapter 建网卡、抢流量且需管理员权限。
+    // 去掉 tun-addr、adapter 模式与分流段，只留代理模式。
     final lines = buildToml(raw)
         .split("\n")
         .where((l) =>
+            !l.startsWith("tun-addr") &&
             !l.startsWith("mode =") &&
             l.trim() != "[route]" &&
             !l.startsWith("domestic"))
@@ -315,12 +316,20 @@ class TsubasaCoreManager {
       }
       // SOCKS 口先监听、隧道会话后建立，第一次连接常失败，
       // 间隔重试几次，成功一次即返回真数值。
-      for (var attempt = 0; attempt < 3 && !exited; attempt++) {
+      int? warmup;
+      for (var attempt = 0; attempt < 4 && !exited; attempt++) {
         final ms = await _httpDelayViaSocks(
             socksPort, uri, const Duration(seconds: 6));
-        if (ms != null) return ms;
+        if (ms != null) {
+          // 第一次含隧道会话建立，只作预热；第二次才是真延迟。
+          if (warmup != null) return ms;
+          warmup = ms;
+          continue;
+        }
+        if (warmup != null) return warmup;
         await Future.delayed(const Duration(seconds: 1));
       }
+      if (warmup != null) return warmup;
       Log.w("tsubasa socks delay failed: $stderrTail");
       return null;
     } catch (err) {
@@ -391,16 +400,19 @@ class TsubasaCoreManager {
               ? 16
               : (await reader.read(1, timeout)).first;
       await reader.read(addrLen + 2, timeout);
-      Socket stream = socket;
-      reader.detach();
+      // SOCKS CONNECT 成功即隧道已连到目标。不能取消监听再做 TLS：
+      // Dart Socket 是单订阅流，listen 后再 secure/first 必抛
+      // Bad state，这正是测延迟恒 -1 的根因（aa 2026-12-26）。
+      // https 测速地址量到连接建立为止；http 再发 GET 读首字节，
+      // 全程用同一个 reader，不二次监听。
       if (uri.scheme == "https") {
-        stream = await SecureSocket.secure(socket, host: uri.host)
-            .timeout(timeout);
+        sw.stop();
+        return sw.elapsedMilliseconds;
       }
       final pathQ = uri.path.isEmpty ? "/" : uri.path;
-      stream.write(
+      socket.write(
           "GET $pathQ HTTP/1.1\r\nHost: ${uri.host}\r\nConnection: close\r\n\r\n");
-      final first = await stream.first.timeout(timeout);
+      final first = await reader.read(1, timeout);
       sw.stop();
       if (first.isEmpty) return null;
       return sw.elapsedMilliseconds;
