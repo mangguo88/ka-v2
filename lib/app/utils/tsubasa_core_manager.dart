@@ -231,10 +231,12 @@ class TsubasaCoreManager {
   }
 
   static String buildSocksToml(Map<String, dynamic> raw, int socksPort) {
+    // tun-addr 必须保留：SOCKS 模式的用户态协议栈也要隧道地址，
+    // 删掉 yamabiko 起不来/连不通，测延迟恒 -1（aa 2026-12-26）。
+    // 只去掉 adapter 模式与分流段，socks-listen 在场即代理模式。
     final lines = buildToml(raw)
         .split("\n")
         .where((l) =>
-            !l.startsWith("tun-addr") &&
             !l.startsWith("mode =") &&
             l.trim() != "[route]" &&
             !l.startsWith("domestic"))
@@ -283,13 +285,20 @@ class TsubasaCoreManager {
     try {
       process = await Process.start(exe, ["-config", configPath],
           workingDirectory: PathUtils.exeDir());
-      process.stderr.transform(utf8.decoder).listen((d) => Log.w("yamabiko-latency: $d"));
+      var stderrTail = "";
+      process.stderr.transform(utf8.decoder).listen((d) {
+        stderrTail = stderrTail + d;
+        if (stderrTail.length > 2000) {
+          stderrTail = stderrTail.substring(stderrTail.length - 2000);
+        }
+        Log.w("yamabiko-latency: $d");
+      });
       process.stdout.transform(utf8.decoder).listen((_) {});
       var exited = false;
       process.exitCode.then((_) => exited = true);
-      // 等 SOCKS 口监听（最多约 5 秒）。
+      // 等 SOCKS 口监听（最多约 8 秒）。
       var listening = false;
-      for (var i = 0; i < 50 && !exited; i++) {
+      for (var i = 0; i < 80 && !exited; i++) {
         try {
           final s = await Socket.connect("127.0.0.1", socksPort,
               timeout: const Duration(milliseconds: 200));
@@ -300,8 +309,20 @@ class TsubasaCoreManager {
           await Future.delayed(const Duration(milliseconds: 100));
         }
       }
-      if (!listening) return null;
-      return await _httpDelayViaSocks(socksPort, uri, timeout);
+      if (!listening) {
+        Log.w("tsubasa socks not listening exited=$exited: $stderrTail");
+        return null;
+      }
+      // SOCKS 口先监听、隧道会话后建立，第一次连接常失败，
+      // 间隔重试几次，成功一次即返回真数值。
+      for (var attempt = 0; attempt < 3 && !exited; attempt++) {
+        final ms = await _httpDelayViaSocks(
+            socksPort, uri, const Duration(seconds: 6));
+        if (ms != null) return ms;
+        await Future.delayed(const Duration(seconds: 1));
+      }
+      Log.w("tsubasa socks delay failed: $stderrTail");
+      return null;
     } catch (err) {
       Log.w("tsubasa testLatency: $err");
       return null;
