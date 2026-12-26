@@ -30,6 +30,7 @@ import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/singbox_dns.dart';
 import 'package:kav2/app/utils/singbox_outbound.dart';
 import 'package:kav2/app/utils/tag_gen.dart';
+import 'package:kav2/app/utils/tsubasa_core_manager.dart';
 import 'package:kav2/app/utils/zip_utils.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:path/path.dart' as path;
@@ -1260,14 +1261,10 @@ class ServerManager {
       return ReturnResultError("already testing");
     }
     for (var server in item.servers) {
-      if (server.type == "tsubasa") continue;
       if (item.testLatency.contains(server.tag)) {
         continue;
       }
       item.testLatency.add(server.tag);
-    }
-    if (item.testLatency.isEmpty) {
-      return ReturnResultError("tsubasa 节点暂不支持测延迟");
     }
     _onEventTestOutboundLatency.forEach((key, valueCallback) {
       valueCallback("", "", true, false);
@@ -1310,10 +1307,6 @@ class ServerManager {
     for (var server in item.servers) {
       if (server.tag != tag) {
         continue;
-      }
-      if (server.type == "tsubasa") {
-        item.testLatencyIndepends.remove(tag);
-        return ReturnResultError("tsubasa 节点暂不支持测延迟");
       }
       item.testLatencyIndepends.add(server.tag);
     }
@@ -1480,14 +1473,6 @@ class ServerManager {
       return ReturnResultError("invalid tag");
     }
 
-    if (config.type == "tsubasa") {
-      _testingOutboundServerLatency.remove("$groupid|$tag");
-      _onEventTestOutboundLatency.forEach((key, valueCallback) {
-        valueCallback(groupid, tag, false, false);
-      });
-      schedulerTestLatency();
-      return ReturnResultError("tsubasa 节点暂不支持测延迟");
-    }
     String disableKey = ServerUse.getDisableKey(config);
     if (_use.disable.contains(disableKey)) {
       _testingOutboundServerLatency.remove("$groupid|$tag");
@@ -1501,16 +1486,26 @@ class ServerManager {
     late ReturnResult<String> result;
     int tryTimes = item.testLatencyAutoRemove ? 3 : 1;
     for (int times = 0; times < tryTimes; ++times) {
-      result = await ClashApi.getDelay(
-        settings.proxy.controlPort,
-        tag,
-        settings.urlTestTimeout,
-        url: settings.urlTest,
-      );
+      if (config.type == "tsubasa") {
+        final ms = await TsubasaCoreManager.testLatency(
+            config, settings.urlTest, settings.urlTestTimeout);
+        result = ms == null
+            ? ReturnResult(error: ReturnResultError("tsubasa 测延迟失败"))
+            : ReturnResult(data: ms.toString());
+      } else {
+        result = await ClashApi.getDelay(
+          settings.proxy.controlPort,
+          tag,
+          settings.urlTestTimeout,
+          url: settings.urlTest,
+        );
+      }
       if (result.error == null) {
         // karing-v2：冷测预热（aa 2026-12-20），第一次含 DNS+握手+TLS
         // 偏高，成功后再测一次取较小值，更接近 v2rayN 的数值。
-        var second = await ClashApi.getDelay(
+        var second = config.type == "tsubasa"
+            ? result
+            : await ClashApi.getDelay(
           settings.proxy.controlPort,
           tag,
           settings.urlTestTimeout,
@@ -1525,7 +1520,7 @@ class ServerManager {
             result = second;
           }
         }
-        if (settings.latencyCheckResoveIP) {
+        if (settings.latencyCheckResoveIP && config.type != "tsubasa") {
           ReturnResult<HttpRequestResponse> httpresult =
               await ClashApi.getHttpRequestByProxy(
                 settings.proxy.controlPort,

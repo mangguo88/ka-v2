@@ -114,6 +114,7 @@ class TsubasaCoreManager {
     }
     _process = process;
     _currentTag = server.tag;
+    _resetNic();
     _stderrTail = "";
     process.stderr.transform(utf8.decoder).listen((data) {
       _stderrTail = _stderrTail + data;
@@ -144,6 +145,7 @@ class TsubasaCoreManager {
   }
 
   static Future<void> stop() async {
+    _resetNic();
     final process = _process;
     _process = null;
     _currentTag = "";
@@ -151,4 +153,242 @@ class TsubasaCoreManager {
       process.kill();
     }
   }
+
+  // ---- 测延迟（真接通）与流量计数（aa 2026-12-26）----
+  static Map<String, List<int>> _nicBaseline = {};
+  static DateTime? _nicAt;
+  static (int, int, String)? _nicCache;
+
+  static void _resetNic() {
+    _nicBaseline = {};
+    _nicAt = null;
+    _nicCache = null;
+  }
+
+  /// 读 Windows 网卡计数，返回隧道启动以来 (上行, 下行, 网卡名)。
+  /// 优先名字像虚拟网卡的，找不到取增量最大的那块。
+  static Future<(int, int, String)?> trafficCounters() async {
+    if (!Platform.isWindows || _process == null) return null;
+    final now = DateTime.now();
+    if (_nicAt != null &&
+        now.difference(_nicAt!) < const Duration(milliseconds: 900)) {
+      return _nicCache;
+    }
+    _nicAt = now;
+    try {
+      final result = await Process.run("powershell", [
+        "-NoProfile",
+        "-Command",
+        "Get-NetAdapterStatistics | Select-Object Name,ReceivedBytes,SentBytes | ConvertTo-Json -Compress",
+      ]).timeout(const Duration(seconds: 5));
+      final decoded = jsonDecode(result.stdout.toString().trim());
+      final rows = decoded is List ? decoded : [decoded];
+      (int, int, String)? best;
+      var bestScore = -1;
+      for (final row in rows) {
+        if (row is! Map) continue;
+        final name = (row["Name"] ?? "").toString();
+        final recv = (row["ReceivedBytes"] as num?)?.toInt() ?? 0;
+        final sent = (row["SentBytes"] as num?)?.toInt() ?? 0;
+        final base = _nicBaseline.putIfAbsent(name, () => [sent, recv]);
+        final up = (sent - base[0]).clamp(0, 1 << 62);
+        final down = (recv - base[1]).clamp(0, 1 << 62);
+        final lower = name.toLowerCase();
+        final virtual = lower.contains("yamabiko") ||
+            lower.contains("wintun") ||
+            lower.contains("tsubasa") ||
+            lower.contains("tun");
+        final score = (virtual ? 1 << 40 : 0) + up + down;
+        if (score > bestScore) {
+          bestScore = score;
+          best = (up, down, name);
+        }
+      }
+      _nicCache = best;
+      return best;
+    } catch (err) {
+      Log.w("tsubasa trafficCounters: $err");
+      return _nicCache;
+    }
+  }
+
+  static String buildSocksToml(Map<String, dynamic> raw, int socksPort) {
+    final lines = buildToml(raw)
+        .split("\n")
+        .where((l) =>
+            !l.startsWith("tun-addr") &&
+            !l.startsWith("mode =") &&
+            l.trim() != "[route]" &&
+            !l.startsWith("domestic"))
+        .toList();
+    // socks-listen 是顶层字段，插在第一个 [section] 之前。
+    final idx = lines.indexWhere((l) => l.trim().startsWith("["));
+    lines.insert(idx < 0 ? lines.length : idx,
+        'socks-listen = "127.0.0.1:$socksPort"');
+    return lines.join("\n");
+  }
+
+  /// 真测延迟：隧道已在跑就直接请求测速地址（流量进 TUN）；
+  /// 没跑就临时拉起 yamabiko SOCKS 模式，经隧道请求后关掉。
+  /// 成功返回毫秒，失败返回 null。
+  static Future<int?> testLatency(
+      ProxyConfig server, String url, int timeoutSec) async {
+    if (!Platform.isWindows) return null;
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return null;
+    final timeout = Duration(seconds: timeoutSec.clamp(3, 15));
+    if (_process != null && _currentTag == server.tag) {
+      return _httpDelayDirect(uri, timeout);
+    }
+    final exe = exePath();
+    if (!await File(exe).exists()) return null;
+    final raw = server.raw is Map
+        ? (server.raw as Map).map((k, v) => MapEntry(k.toString(), v))
+        : <String, dynamic>{};
+    if ((raw["server"] ?? "").toString().isEmpty ||
+        (raw["password"] ?? "").toString().isEmpty) {
+      return null;
+    }
+    final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final socksPort = probe.port;
+    await probe.close();
+    final profileDir = await PathUtils.profileDir();
+    final configPath = path.join(profileDir, "yamabiko-latency.toml");
+    await File(configPath)
+        .writeAsString(buildSocksToml(raw, socksPort), flush: true);
+    Process? process;
+    try {
+      process = await Process.start(exe, ["-config", configPath],
+          workingDirectory: PathUtils.exeDir());
+      process.stderr.transform(utf8.decoder).listen((d) => Log.w("yamabiko-latency: $d"));
+      process.stdout.transform(utf8.decoder).listen((_) {});
+      var exited = false;
+      process.exitCode.then((_) => exited = true);
+      // 等 SOCKS 口监听（最多约 5 秒）。
+      var listening = false;
+      for (var i = 0; i < 50 && !exited; i++) {
+        try {
+          final s = await Socket.connect("127.0.0.1", socksPort,
+              timeout: const Duration(milliseconds: 200));
+          await s.close();
+          listening = true;
+          break;
+        } catch (_) {
+          await Future.delayed(const Duration(milliseconds: 100));
+        }
+      }
+      if (!listening) return null;
+      return await _httpDelayViaSocks(socksPort, uri, timeout);
+    } catch (err) {
+      Log.w("tsubasa testLatency: $err");
+      return null;
+    } finally {
+      process?.kill();
+    }
+  }
+
+  static Future<int?> _httpDelayDirect(Uri uri, Duration timeout) async {
+    final client = HttpClient()..connectionTimeout = timeout;
+    final sw = Stopwatch()..start();
+    try {
+      final req = await client.getUrl(uri).timeout(timeout);
+      final resp = await req.close().timeout(timeout);
+      await resp.drain<void>().timeout(timeout);
+      sw.stop();
+      return sw.elapsedMilliseconds;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static Future<int?> _httpDelayViaSocks(
+      int socksPort, Uri uri, Duration timeout) async {
+    final sw = Stopwatch()..start();
+    Socket? socket;
+    try {
+      socket = await Socket.connect("127.0.0.1", socksPort, timeout: timeout);
+      final reader = _SocketReader(socket);
+      // SOCKS5 无认证握手。
+      socket.add([5, 1, 0]);
+      final hello = await reader.read(2, timeout);
+      if (hello.length < 2 || hello[1] != 0) return null;
+      final hostBytes = utf8.encode(uri.host);
+      final port = uri.hasPort
+          ? uri.port
+          : (uri.scheme == "https" ? 443 : 80);
+      socket.add([
+        5, 1, 0, 3, hostBytes.length, ...hostBytes,
+        (port >> 8) & 0xff, port & 0xff,
+      ]);
+      final head = await reader.read(4, timeout);
+      if (head.length < 4 || head[1] != 0) return null;
+      final atyp = head[3];
+      final addrLen = atyp == 1
+          ? 4
+          : atyp == 4
+              ? 16
+              : (await reader.read(1, timeout)).first;
+      await reader.read(addrLen + 2, timeout);
+      Socket stream = socket;
+      reader.detach();
+      if (uri.scheme == "https") {
+        stream = await SecureSocket.secure(socket, host: uri.host)
+            .timeout(timeout);
+      }
+      final pathQ = uri.path.isEmpty ? "/" : uri.path;
+      stream.write(
+          "GET $pathQ HTTP/1.1\r\nHost: ${uri.host}\r\nConnection: close\r\n\r\n");
+      final first = await stream.first.timeout(timeout);
+      sw.stop();
+      if (first.isEmpty) return null;
+      return sw.elapsedMilliseconds;
+    } catch (err) {
+      Log.w("tsubasa socks delay: $err");
+      return null;
+    } finally {
+      socket?.destroy();
+    }
+  }
+}
+
+class _SocketReader {
+  _SocketReader(Socket socket) {
+    _sub = socket.listen((data) {
+      _buf.addAll(data);
+      _wake();
+    }, onError: (_) => _wake(), onDone: () {
+      _done = true;
+      _wake();
+    });
+  }
+  final List<int> _buf = [];
+  late final StreamSubscription<List<int>> _sub;
+  Completer<void>? _waiter;
+  bool _done = false;
+
+  void _wake() {
+    final w = _waiter;
+    _waiter = null;
+    w?.complete();
+  }
+
+  Future<List<int>> read(int n, Duration timeout) async {
+    final deadline = DateTime.now().add(timeout);
+    while (_buf.length < n && !_done) {
+      final left = deadline.difference(DateTime.now());
+      if (left.isNegative) break;
+      _waiter = Completer<void>();
+      await _waiter!.future.timeout(left, onTimeout: () {});
+    }
+    final take = _buf.take(n).toList();
+    _buf.removeRange(0, take.length);
+    return take;
+  }
+
+  void detach() {
+    _sub.cancel();
+  }
+
 }

@@ -701,7 +701,9 @@ class VPNService {
 
   static Future<void> setSystemProxy(bool enable) async {
     // tsubasa原生TUN内部分流，系统代理会把流量截进sing-box占位出站，强制关。
-    if (enable && SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
+    if (enable &&
+        _current.type == "tsubasa" &&
+        SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
       enable = false;
     }
     if (Platform.isAndroid) {
@@ -1366,10 +1368,10 @@ class VPNService {
     // karing-v2: tsubasa规则（aa 2026-12-25）：当前节点必须是
     // tsubasa 节点，拉起原生隧道内部分流，不经 SOCKS；没选
     // tsubasa规则就停掉旧隧道进程。
-    if (SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
-      if (!TsubasaCoreManager.isTsubasa(currentServer)) {
+    if (TsubasaCoreManager.isTsubasa(currentServer)) {
+      if (!SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
         return ReturnResultError(
-            "已选 tsubasa规则，请先选一个 tsubasa 节点再启动",
+            "tsubasa规则开关已关，请打开后再启动 tsubasa 节点",
             report: false);
       }
       final tsubasaErr = await TsubasaCoreManager.startNative(currentServer);

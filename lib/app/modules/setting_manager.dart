@@ -1659,9 +1659,30 @@ class SettingConfigItemRuleSets {
   // karing-v2：第 40 点 v2rayN 路由两个开关：A Karing 分流（默认开）、
   // B v2rayN 路由（默认关）。
   bool enableKaringDiversion = true;
-  bool enableV2rayRouting = false;
+  bool enableV2rayRouting = true;
   // karing-v2: tsubasa规则（aa 2026-12-25），选中时 ka/v2 变灰。
-  bool enableTsubasaRouting = false;
+  bool enableTsubasaRouting = true;
+  // karing-v2: tsubasa 前上次用的 ka/v2，选回 sing-box 节点自动恢复。
+  bool lastNonTsubasaV2 = false;
+
+  // aa 2026-12-26：三个开关全部默认打开、都能点不灰，不互斥关；
+  // 生效哪套按当前节点类型（tsubasa 节点走隧道分流，sing-box
+  // 节点走 v2+ka），开关只管这套规则启不启用。
+  void applyTsubasaRouting() {
+    enableTsubasaRouting = true;
+  }
+
+  void applyNonTsubasaRouting(bool v2) {
+    if (v2) {
+      enableV2rayRouting = true;
+    } else {
+      enableKaringDiversion = true;
+    }
+    lastNonTsubasaV2 = v2;
+  }
+
+  void restoreNonTsubasaRouting() =>
+      applyNonTsubasaRouting(lastNonTsubasaV2);
   bool autoAppendRegionGeoSite = true;
   bool autoAppendRegionGeoIp = true;
   bool useRemoteGeoSite = false;
@@ -1679,6 +1700,8 @@ class SettingConfigItemRuleSets {
       'enable_karing_diversion': enableKaringDiversion,
       'enable_v2ray_routing': enableV2rayRouting,
       'enable_tsubasa_routing': enableTsubasaRouting,
+      'last_non_tsubasa_v2': lastNonTsubasaV2,
+      'rule_switches_all_on_v1': true,
       'auto_append_region_geosite': autoAppendRegionGeoSite,
       'auto_append_region_geoip': autoAppendRegionGeoIp,
       'use_remote_geosite': useRemoteGeoSite,
@@ -1701,8 +1724,16 @@ class SettingConfigItemRuleSets {
     enableGeoIp = map["enable_geoip"] ?? true;
     enableAcl = map["enable_acl"] ?? true;
     enableKaringDiversion = map["enable_karing_diversion"] ?? true;
-    enableV2rayRouting = map["enable_v2ray_routing"] ?? false;
-    enableTsubasaRouting = map["enable_tsubasa_routing"] ?? false;
+    enableV2rayRouting = map["enable_v2ray_routing"] ?? true;
+    enableTsubasaRouting = map["enable_tsubasa_routing"] ?? true;
+    // aa 2026-12-26：升级后三个开关先全部打开一次，之后手动关的
+    // 选择正常保存。
+    if (map["rule_switches_all_on_v1"] != true) {
+      enableKaringDiversion = true;
+      enableV2rayRouting = true;
+      enableTsubasaRouting = true;
+    }
+    lastNonTsubasaV2 = map["last_non_tsubasa_v2"] ?? enableV2rayRouting;
     autoAppendRegionGeoSite = map["auto_append_region_geosite"] ?? true;
     autoAppendRegionGeoIp = map["auto_append_region_geoip"] ?? true;
     useRemoteGeoSite = map["use_remote_geosite"] ?? false;

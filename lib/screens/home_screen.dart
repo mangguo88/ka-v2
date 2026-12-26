@@ -48,6 +48,7 @@ import 'package:kav2/app/utils/routing_scheme_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/stacktrace_utils.dart';
 import 'package:kav2/app/utils/system_scheme_utils.dart';
+import 'package:kav2/app/utils/tsubasa_core_manager.dart';
 import 'package:kav2/app/utils/url_launcher_utils.dart';
 import 'package:kav2/app/utils/vpn_action_handler.dart';
 import 'package:kav2/i18n/strings.g.dart';
@@ -727,6 +728,30 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       var obj = jsonDecode(connections);
       con.fromJson(obj, true);
     } catch (err) {}
+    // karing-v2: tsubasa 原生 TUN 流量不经 sing-box，底部/右侧改读
+    // 虚拟网卡计数（aa 2026-12-26）。
+    if (TsubasaCoreManager.isRunning) {
+      final counters = await TsubasaCoreManager.trafficCounters();
+      if (counters != null) {
+        final (up, down, nicName) = counters;
+        con.uploadTotal = up;
+        con.downloadTotal = down;
+        con.uploadTotalDirect = 0;
+        con.downloadTotalDirect = 0;
+        con.connectionsInCount = 1;
+        final item = ConnectionIn()
+          ..id = "tsubasa-tunnel"
+          ..upload = up
+          ..download = down
+          ..rule = "tsubasa规则"
+          ..chains = ["tsubasa"];
+        item.metadata.host = "tsubasa 隧道";
+        item.metadata.destinationPort = "";
+        item.metadata.processPath = nicName;
+        item.metadata.protocol = "tun";
+        con.connectionsIn = [item];
+      }
+    }
     _connectionsNotifier.value = con.connectionsIn;
     if (con.startTime != null) {
       final startDurationNotify = DateTime.now()
@@ -1960,6 +1985,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // 节点才连接）。测延迟中途双击，清掉 test-only 标记，测完不再
     // 断开服务。
     Biz.isTestOnlyServiceStart = false;
+    // karing-v2: 选 tsubasa 节点自动切 tsubasa规则，选 sing-box 节点
+    // 自动切回上次 ka/v2 并恢复可选（aa 2026-12-26）。
+    final ruleSets = SettingManager.getConfig().ruleSets;
+    if (server.type == "tsubasa") {
+      ruleSets.applyTsubasaRouting();
+    } else {
+      ruleSets.restoreNonTsubasaRouting();
+    }
+    SettingManager.setDirty(true);
+    SettingManager.save();
     if (!_currentServer.isSame(server) || ServerManager.getDirty()) {
       _currentServer = server;
       // karing-v2：换了当前节点后表格跟随新节点所在分组。
@@ -2723,7 +2758,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // karing-v2: label shows selected rule type + scheme
       // (aa 2026-12-13), e.g. v2 / V4-绕过大陆.
       final ruleSetsLabel = SettingManager.getConfig().ruleSets;
-      final modeLabel = ruleSetsLabel.enableTsubasaRouting
+      final modeLabel = _currentServer.type == "tsubasa" &&
+              ruleSetsLabel.enableTsubasaRouting
           ? "tsubasa · 隧道分流"
           : ruleSetsLabel.enableV2rayRouting
           ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
@@ -2842,20 +2878,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               // （aa 2026-12-23）。标题行不再 enabled:false（那会
               // 变灰），点标题不切换、只关面板。
               PopupMenuItem(
-                enabled: !ruleSets.enableTsubasaRouting,
                 child: Text(
                   "v2规则${ruleSets.enableV2rayRouting ? " ✓" : ""}",
-                  style: ruleSets.enableTsubasaRouting
-                      ? const TextStyle(color: Colors.grey)
-                      : ruleSets.enableV2rayRouting
+                  style: ruleSets.enableV2rayRouting
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
               ),
               for (final scheme in schemes.schemes)
                 PopupMenuItem(
-                  enabled: !ruleSets.enableTsubasaRouting,
-                  value: "scheme:${scheme.id}",
+                    value: "scheme:${scheme.id}",
                   child: Text(
                     "${scheme.name}${ruleSets.enableV2rayRouting && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
                     style:
@@ -2869,18 +2901,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
               const PopupMenuDivider(),
               PopupMenuItem(
-                enabled: !ruleSets.enableTsubasaRouting,
                 child: Text(
                   "ka规则${ruleSets.enableKaringDiversion ? " ✓" : ""}",
-                  style: ruleSets.enableTsubasaRouting
-                      ? const TextStyle(color: Colors.grey)
-                      : ruleSets.enableKaringDiversion
+                  style: ruleSets.enableKaringDiversion
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
                 ),
               ),
               PopupMenuItem(
-                enabled: !ruleSets.enableTsubasaRouting,
                 value: "ka",
                 child: Text(
                   "预设分组分流${ruleSets.enableKaringDiversion && !isGlobal ? " ✓" : ""}",
@@ -2890,7 +2918,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
               ),
               PopupMenuItem(
-                enabled: !ruleSets.enableTsubasaRouting,
                 value: "ka-global",
                 child: Text(
                   "全局代理${ruleSets.enableKaringDiversion && isGlobal ? " ✓" : ""}",
@@ -3548,9 +3575,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   // diversion settings; restart service so it takes effect at once.
   Future<void> _setTsubasaRule() async {
     final ruleSets = SettingManager.getConfig().ruleSets;
-    ruleSets.enableTsubasaRouting = true;
-    ruleSets.enableV2rayRouting = false;
-    ruleSets.enableKaringDiversion = false;
+    ruleSets.applyTsubasaRouting();
     SettingManager.setDirty(true);
     SettingManager.save();
     setState(() {});
@@ -3562,9 +3587,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   Future<void> _setRuleType(bool v2, {Mode mode = Mode.rule}) async {
     final ruleSets = SettingManager.getConfig().ruleSets;
-    ruleSets.enableTsubasaRouting = false;
-    ruleSets.enableV2rayRouting = v2;
-    ruleSets.enableKaringDiversion = !v2;
+    ruleSets.applyNonTsubasaRouting(v2);
     SettingManager.setDirty(true);
     SettingManager.save();
     await _setOutboundMode(mode);
