@@ -1133,15 +1133,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         }
       }
     }
-    if (PlatformUtils.isPC()) {
-      if (SettingManager.getConfig().autoConnectAfterLaunch) {
-        var state = await VPNService.getState();
-        if (state == FlutterVpnServiceState.invalid ||
-            state == FlutterVpnServiceState.disconnected) {
-          await start("launch");
-        }
-      }
-    } else if (Platform.isAndroid) {
+    // karing-v2 (aa 2026-12-26): opening KAV2 must not take over
+    // traffic from other proxy apps; no auto-connect on launch
+    // even if autoConnectAfterLaunch was saved on. Only the user
+    // starting a node captures traffic.
+    if (Platform.isAndroid) {
       String? command = await MainChannel.call("getCommand", {});
       if (command == "connect") {
         ReturnResultError? err = await start("launch");

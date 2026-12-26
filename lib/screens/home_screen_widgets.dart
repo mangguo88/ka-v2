@@ -2048,6 +2048,13 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
                                     tag.isEmpty || groupid.isEmpty
                                     ? null
                                     : () async {
+                                        // karing-v2 (aa 2026-12-26): latency
+                                        // test must not take over traffic.
+                                        final wasStarted =
+                                            await VPNService.getStarted();
+                                        if (!wasStarted) {
+                                          Biz.isTestOnlyServiceStart = true;
+                                        }
                                         bool ok =
                                             await Biz.startOrRestartIfDirtyVPN(
                                               context,
@@ -2055,6 +2062,10 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
                                               showConnecting: false,
                                             );
                                         if (!ok) {
+                                          if (!wasStarted) {
+                                            Biz.isTestOnlyServiceStart =
+                                                false;
+                                          }
                                           return;
                                         }
                                         _testingTag = "$groupid|$tag";
@@ -2360,9 +2371,6 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       }
       return;
     }
-    if (!wasStarted) {
-      await VPNService.setSystemProxy(false);
-    }
     final groups = groupid == ThemeDefine.kAllGroupsId
         ? ServerManager.getConfig().items
         : [ServerManager.getByGroupId(groupid)].nonNulls.toList();
@@ -2401,7 +2409,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     if (err != null) {
       if (Biz.isTestOnlyServiceStart) {
         Biz.isTestOnlyServiceStart = false;
-        VPNService.stop();
+        VPNService.stop(clearSystemProxy: false);
       }
       DialogUtils.showAlertDialog(
         context,
@@ -3295,7 +3303,9 @@ class ServerTableCardState extends State<ServerTableCard> {
   void _stopTestOnlyService() {
     if (Biz.isTestOnlyServiceStart) {
       Biz.isTestOnlyServiceStart = false;
-      VPNService.stop();
+      // karing-v2 (aa 2026-12-26): test-only stop must not touch
+      // the system proxy; another proxy app may own it.
+      VPNService.stop(clearSystemProxy: false);
     }
   }
 
@@ -3628,9 +3638,6 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
       return;
     }
-    if (!wasStarted) {
-      await VPNService.setSystemProxy(false);
-    }
     _clearLatency([server]);
     if (!await _ensureServiceForTest()) {
       _stopTestOnlyService();
@@ -3681,9 +3688,6 @@ class ServerTableCardState extends State<ServerTableCard> {
         Biz.isTestOnlyServiceStart = false;
       }
       return;
-    }
-    if (!wasStarted) {
-      await VPNService.setSystemProxy(false);
     }
     setState(() {
       _setTestingAll(true);
@@ -3744,9 +3748,6 @@ class ServerTableCardState extends State<ServerTableCard> {
         Biz.isTestOnlyServiceStart = false;
       }
       return;
-    }
-    if (!wasStarted) {
-      await VPNService.setSystemProxy(false);
     }
     setState(() {
       _setTestingAll(true);
@@ -5109,9 +5110,6 @@ class ServerTableCardState extends State<ServerTableCard> {
         Biz.isTestOnlyServiceStart = false;
       }
       return;
-    }
-    if (!wasStarted) {
-      await VPNService.setSystemProxy(false);
     }
     _clearLatency(normalServers);
     if (!await _ensureServiceForTest()) {

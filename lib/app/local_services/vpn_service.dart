@@ -62,6 +62,12 @@ class VPNService {
   static Timer? _healthTimer;
   static int _healthFailures = 0;
   static bool _inWatchdogRestart = false;
+  // karing-v2 (aa 2026-12-26): service started only to test latency
+  // must not take over traffic: no TUN inbound, no system-proxy
+  // change, no tsubasa native tunnel, no watchdog restart. Only a
+  // user-started node captures traffic. Biz.isTestOnlyServiceStart
+  // delegates here so config generation sees the same flag.
+  static bool testOnlyServiceStart = false;
 
   // karing-v2 (aa 2026-12-19): only a real core process exit (or an
   // Android native disconnect) may trigger the watchdog. Explicit
@@ -70,6 +76,9 @@ class VPNService {
   // core is alive. Debounce: wait, then re-check the core is really
   // down before restarting; at most one restart per 30s, max 3.
   static void _scheduleWatchdogRestart(Map<String, String> params) {
+    if (testOnlyServiceStart) {
+      return;
+    }
     final reason = params['reason'] ?? '';
     if (reason == 'user_stop') {
       // Android notification/revoke manual stop: user intent off.
@@ -140,7 +149,8 @@ class VPNService {
         // The disconnected handler cleaned the system proxy; put it
         // back the same way restart() does, else the browser stops
         // being captured after a watchdog restart.
-        if (Platform.isWindows &&
+        if (!testOnlyServiceStart &&
+            Platform.isWindows &&
             SettingManager.getConfig().proxy.autoSetSystemProxy) {
           await setSystemProxy(
             SettingManager.getConfig().proxyMode !=
@@ -463,9 +473,10 @@ class VPNService {
       // TUN off: proxy-only capture so shield start networks without
       // TUN; TUN on: capture flag only for global (system proxy rule).
       SettingManager.getConfig().tun.appendHttpProxy =
-          !SettingManager.getConfig().tun.enable ||
-          SettingManager.getConfig().proxyMode ==
-              SettingConfig.proxyModeGlobal;
+          !testOnlyServiceStart &&
+          (!SettingManager.getConfig().tun.enable ||
+              SettingManager.getConfig().proxyMode ==
+                  SettingConfig.proxyModeGlobal);
     }
     bool reinstall = await _prepareConfig();
     if (reinstall) {
@@ -546,7 +557,7 @@ class VPNService {
     // 规则/绕过大陆/直连模式下重载也不碰系统代理。
     // aa 2026-12-14: system proxy = TUN on AND global routing rule;
     // anything else closes ours. Proxy switch does not control it.
-    if (Platform.isWindows) {
+    if (Platform.isWindows && !testOnlyServiceStart) {
       // karing-v2: like v2rayN auto-config, system proxy captures
       // traffic whenever running (split rules then decide direct
       // vs node); only direct mode leaves it off (aa 2026-12-16).
@@ -565,7 +576,7 @@ class VPNService {
     try {
       final err = await _startInner(timeout);
       if (err == null) {
-        _wantRunning = true;
+        _wantRunning = !testOnlyServiceStart;
         if (!_inWatchdogRestart) {
           _watchdogTries = 0;
         }
@@ -788,6 +799,11 @@ class VPNService {
   }
 
   static Future<bool> getTunMode() async {
+    // karing-v2 (aa 2026-12-26): latency-test-only start never
+    // captures via TUN, whatever the saved TUN/global settings.
+    if (testOnlyServiceStart) {
+      return false;
+    }
     // karing-v2: TUN only in global mode, all platforms incl. Windows
     // (aa 2026-12-16). Split mode never captures via TUN; Android
     // keeps proxy-only VPN carrying http_proxy for split rules.
@@ -1368,7 +1384,8 @@ class VPNService {
     // karing-v2: tsubasa规则（aa 2026-12-25）：当前节点必须是
     // tsubasa 节点，拉起原生隧道内部分流，不经 SOCKS；没选
     // tsubasa规则就停掉旧隧道进程。
-    if (TsubasaCoreManager.isTsubasa(currentServer)) {
+    if (TsubasaCoreManager.isTsubasa(currentServer) &&
+        !testOnlyServiceStart) {
       if (!SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
         return ReturnResultError(
             "tsubasa规则开关已关，请打开后再启动 tsubasa 节点",
@@ -1379,7 +1396,7 @@ class VPNService {
         return ReturnResultError(tsubasaErr, report: false);
       }
       await setSystemProxy(false);
-    } else if (Platform.isWindows) {
+    } else if (Platform.isWindows && !testOnlyServiceStart) {
       await TsubasaCoreManager.stop();
     }
     final lbGroups = PolicyGroups.loadSync()
@@ -1577,6 +1594,11 @@ class VPNService {
         experimental["clash_api"] = clashapi;
         experimental["cache_file"] = cachefile;
 
+        if (testOnlyServiceStart) {
+          inbounds = inbounds
+              .where((inbound) => inbound["type"] != "tun")
+              .toList();
+        }
         for (var inbound in inbounds) {
           if (inbound["type"] == "tun") {
             inbound["interface_name"] =

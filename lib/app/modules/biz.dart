@@ -31,7 +31,10 @@ class Biz {
   // 表在启动服务前设 true，测完断开服务时设 false；首页据此不把
   // “已连接”、图标转动当成用户已连接来显示。用户双击节点连接时也
   // 要清掉它（测延迟中途双击，测完就不再断开）。
-  static bool isTestOnlyServiceStart = false;
+  static bool get isTestOnlyServiceStart =>
+      VPNService.testOnlyServiceStart;
+  static set isTestOnlyServiceStart(bool value) =>
+      VPNService.testOnlyServiceStart = value;
 
   static Future<void> init(bool launchAtStartup) async {
     //await PersistStorage.init();
