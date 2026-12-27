@@ -63,12 +63,40 @@ class TsubasaCoreManager {
       // 临时实例用 .4（见 buildSocksToml），互不抢路由。
       tunAddr = "10.9.0.3/24";
     }
+    // karing-v2 (aa 2026-12-27, ryty1/tsuxray 0.4.3 对照): 链接里
+    // 的 x-transport/fec/cc/streams/hop/paths 以前导入时全被丢掉，
+    // 配置只剩 fec 开关，等于单路径 UDP 裸跑，油管速度只有人家
+    // 零头。按对方真机验证过的取值补齐：多通道上限 4、FEC
+    // gen=8+target+harq、streams.tcp 开 udp 关、auto 映射
+    // faketcp-auto（UDP 优先、被封回退 faketcp）。旧节点 raw 里
+    // 没存这些参数时用同一套默认值，不用重新导入。
+    bool flag(String key, bool fallback) {
+      final v = (raw[key] ?? "").toString().toLowerCase();
+      if (v.isEmpty) return fallback;
+      return v == "1" || v == "true" || v == "on" || v == "yes";
+    }
+
+    var transport =
+        (raw["transport"] ?? raw["x-transport"] ?? "auto").toString().toLowerCase();
+    if (transport == "auto") transport = "faketcp-auto";
+    if (transport == "tcp") transport = "faketcp";
+    if (!["udp", "faketcp", "faketcp-auto"].contains(transport)) {
+      transport = "faketcp-auto";
+    }
+    final paths =
+        (int.tryParse((raw["paths"] ?? "").toString()) ?? 4).clamp(1, 4);
+    final hop = (raw["hop"] ?? "").toString().trim();
+    final hopOk = hop == "0" ||
+        RegExp(r"^[0-9]+(\.[0-9]+)?(ms|s|m|h)$").hasMatch(hop);
     final lines = <String>[
       "# 由 KAV2 生成（tsubasa规则，隧道内部分流）",
       "password = ${_tomlString(password)}",
       "exits = [${_tomlString("kav2=$server:$port")}]",
       "tun-addr = ${_tomlString(tunAddr)}",
       'mode = "adapter"',
+      "transport = ${_tomlString(transport)}",
+      "paths = $paths",
+      if (hopOk) "hop = ${_tomlString(hop)}",
       // DNS 明确走隧道（官方默认同值，写死防本地网络解析器污染/
       // sing-box fakeip 残留把浏览器解析带偏）。
       'dns = ["1.1.1.1", "8.8.8.8"]',
@@ -77,7 +105,19 @@ class TsubasaCoreManager {
       'domestic = "cn"',
       "",
       "[fec]",
-      "enabled = true",
+      "enabled = ${flag("fec", true)}",
+      "gen = 8",
+      "harq = true",
+      "target = 0.0005",
+      "",
+      "[cc]",
+      // cc=auto 按实测丢包决定（对方实现），桌面端暂无丢包数据
+      // 时保持关，与 cc=0 一致；cc=1 才开 Copa。
+      "enabled = ${flag("cc", false)}",
+      "",
+      "[streams]",
+      "tcp = ${flag("streams", true)}",
+      "udp = false",
     ];
     final obfs = (raw["obfs"] ?? "").toString();
     final look = (raw["look"] ?? "").toString();
@@ -93,7 +133,10 @@ class TsubasaCoreManager {
       lines.addAll(["", "[obfs]", "enabled = false"]);
     } else if (obfs.isNotEmpty && obfs != "off" && obfs != "false") {
       lines.addAll(["", "[obfs]", "enabled = true"]);
-      if (obfs != "true") {
+      // obfs=tls 只表示混淆开：不写 prefix，核心按线路选前缀
+      // （UDP 无前缀、faketcp 才是 TLS 头），写死 tls 是可被
+      // 一条规则识别的指纹（ryty1/tsuxray 0.4.3 对照）。
+      if (obfs != "true" && obfs != "tls") {
         lines.add("prefix = ${_tomlString(obfs)}");
       }
     }

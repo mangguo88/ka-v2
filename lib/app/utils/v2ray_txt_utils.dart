@@ -461,8 +461,22 @@ class V2RayTxtUtils {
             "password": Uri.decodeComponent(uri.userInfo),
             "obfs": uri.queryParameters["obfs"] ?? "",
             "look": uri.queryParameters["look"] ?? "",
-            "sni": uri.queryParameters["sni"] ?? "",
+            "sni": uri.queryParameters["sni"] ??
+                uri.queryParameters["look-name"] ??
+                "",
             "tun_addr": uri.queryParameters["ip"] ?? "",
+            // karing-v2 (aa 2026-12-27): 速度参数别再丢——传输/
+            // FEC/CC/streams/端口跳跃/多通道/hello 全部存下，
+            // 生成 yamabiko.toml 时写回核心（见 TsubasaCoreManager）。
+            "transport": uri.queryParameters["transport"] ??
+                uri.queryParameters["x-transport"] ??
+                "",
+            "fec": uri.queryParameters["fec"] ?? "",
+            "cc": uri.queryParameters["cc"] ?? "",
+            "streams": uri.queryParameters["streams"] ?? "",
+            "hop": uri.queryParameters["hop"] ?? "",
+            "paths": uri.queryParameters["paths"] ?? "",
+            "hello": uri.queryParameters["hello"] ?? "",
             "groupid": proxyItem.groupid,
           });
           proxyItem.servers.add(conf);
