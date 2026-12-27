@@ -839,6 +839,17 @@ class VPNService {
     if (testOnlyServiceStart) {
       return false;
     }
+    // karing-v2 (aa 2026-12-27): tsubasa native TUN owns capture
+    // and routing. sing-box must never also build its TUN inbound
+    // (saved global+TUN settings made two adapters fight over the
+    // default route; traffic entered sing-box and died on the
+    // placeholder direct outbound, browser showed no internet
+    // while the tunnel looked connected with ~0 traffic).
+    if (Platform.isWindows &&
+        _current.type == "tsubasa" &&
+        SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
+      return false;
+    }
     // karing-v2: TUN only in global mode, all platforms incl. Windows
     // (aa 2026-12-16). Split mode never captures via TUN; Android
     // keeps proxy-only VPN carrying http_proxy for split rules.
@@ -1245,6 +1256,10 @@ class VPNService {
       String? hostAddress,
       String secret,
       String savePath) async {
+    // karing-v2 (aa 2026-12-27): record current before building
+    // the config; getTunMode()/setSystemProxy() read _current
+    // during generation and must see this node, not the previous.
+    _current = currentServer;
     dynamic selectOutbound;
 
     Map<String, List<String>> testGroupTags = {};
@@ -1629,7 +1644,12 @@ class VPNService {
         experimental["clash_api"] = clashapi;
         experimental["cache_file"] = cachefile;
 
-        if (testOnlyServiceStart) {
+        if (testOnlyServiceStart ||
+            (Platform.isWindows &&
+                _current.type == "tsubasa" &&
+                SettingManager.getConfig()
+                    .ruleSets
+                    .enableTsubasaRouting)) {
           inbounds = inbounds
               .where((inbound) => inbound["type"] != "tun")
               .toList();
