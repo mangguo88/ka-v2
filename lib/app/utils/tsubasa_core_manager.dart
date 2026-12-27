@@ -36,7 +36,14 @@ class TsubasaCoreManager {
     var tunAddr = (raw["tun_addr"] ?? "").toString();
     if (tunAddr.isEmpty || tunAddr.endsWith("/24") && tunAddr.contains(".0/")) {
       // 链接给的是网段时官方客户端会自选地址；手写配置需要具体地址。
-      tunAddr = "10.9.0.2/24";
+      // karing-v2 (aa 2026-12-27): 不要用默认 10.9.0.2。测延迟临时
+      // SOCKS 实例和手机端默认都占 .2，服务端 hub 按内层地址分发
+      // 回包，同地址时后握手/已退出的旧会话抢走回包路由：TCP
+      // streams 由出口开连接还能通，DNS 等 UDP 回包无应答，浏览器
+      // 显示无互联网而延迟/隧道计数都正常（官方 README 明说同
+      // 地址时 DNS gets no answers）。原生隧道固定用 .3，测延迟
+      // 临时实例用 .4（见 buildSocksToml），互不抢路由。
+      tunAddr = "10.9.0.3/24";
     }
     final lines = <String>[
       "# 由 KAV2 生成（tsubasa规则，隧道内部分流）",
@@ -44,6 +51,9 @@ class TsubasaCoreManager {
       "exits = [${_tomlString("kav2=$server:$port")}]",
       "tun-addr = ${_tomlString(tunAddr)}",
       'mode = "adapter"',
+      // DNS 明确走隧道（官方默认同值，写死防本地网络解析器污染/
+      // sing-box fakeip 残留把浏览器解析带偏）。
+      'dns = ["1.1.1.1", "8.8.8.8"]',
       "",
       "[route]",
       'domestic = "cn"',
@@ -231,21 +241,27 @@ class TsubasaCoreManager {
   }
 
   static String buildSocksToml(Map<String, dynamic> raw, int socksPort) {
-    // 官方示例：socks-listen 是替代 tun-addr 的（in its place），
-    // 两者同在会走 adapter 建网卡、抢流量且需管理员权限。
-    // 去掉 tun-addr、adapter 模式与分流段，只留代理模式。
+    // 官方示例：socks-listen 在 tun-addr 之处用则不建网卡、不需
+    // 管理员；tun-addr 可留作内层地址（"write one if another
+    // device on the server has that"）。去掉 adapter 模式与分流
+    // 段，只留代理模式；内层地址改 .4，与原生隧道 .3 和默认 .2
+    // 都不同，测延迟的临时会话退出后不抢原生隧道的回包路由
+    // （同地址时 DNS 无应答，aa 2026-12-27 真机无网根因）。
     final lines = buildToml(raw)
         .split("\n")
         .where((l) =>
             !l.startsWith("tun-addr") &&
             !l.startsWith("mode =") &&
+            !l.startsWith("dns =") &&
             l.trim() != "[route]" &&
             !l.startsWith("domestic"))
         .toList();
-    // socks-listen 是顶层字段，插在第一个 [section] 之前。
+    // socks-listen/tun-addr 是顶层字段，插在第一个 [section] 之前。
     final idx = lines.indexWhere((l) => l.trim().startsWith("["));
-    lines.insert(idx < 0 ? lines.length : idx,
-        'socks-listen = "127.0.0.1:$socksPort"');
+    lines.insertAll(idx < 0 ? lines.length : idx, [
+      'socks-listen = "127.0.0.1:$socksPort"',
+      'tun-addr = "10.9.0.4/24"',
+    ]);
     return lines.join("\n");
   }
 
