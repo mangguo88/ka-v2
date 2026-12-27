@@ -48,6 +48,17 @@ jobs:
           Copy-Item "$env:TEMP\xray-core\geoip.dat" -Destination "build/windows/x64/runner/Release/geoip.dat" -Force
           Copy-Item "$env:TEMP\xray-core\geosite.dat" -Destination "build/windows/x64/runner/Release/geosite.dat" -Force
           Get-Item "build/windows/x64/runner/Release/xray.exe" | Select-Object Name, Length
+      - name: Add yamabiko.exe and wintun.dll from official yamabiko 312.25 release
+        shell: pwsh
+        run: |
+          $zip = "$env:TEMP\yamabiko-win.zip"
+          Invoke-WebRequest -Uri "https://github.com/AFK-in-RL/yamabiko/releases/download/v312.25/yamabiko-312.25-windows-amd64.zip" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:TEMP\yamabiko" -Force
+          $exe = Get-ChildItem "$env:TEMP\yamabiko" -Recurse -Filter yamabiko.exe | Select-Object -First 1
+          $dll = Get-ChildItem "$env:TEMP\yamabiko" -Recurse -Filter wintun.dll | Select-Object -First 1
+          Copy-Item $exe.FullName -Destination "build/windows/x64/runner/Release/yamabiko.exe" -Force
+          Copy-Item $dll.FullName -Destination "build/windows/x64/runner/Release/wintun.dll" -Force
+          Get-Item "build/windows/x64/runner/Release/yamabiko.exe", "build/windows/x64/runner/Release/wintun.dll" | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: kav2-windows
