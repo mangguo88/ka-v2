@@ -4245,8 +4245,8 @@ class _ShieldIcon extends StatefulWidget {
   });
 
   final bool connected;
-  // karing-v2 (aa 2026-12-27): starting/stopping. Dashed ring and
-  // shield both rotate from the tap, not only once connected.
+  // karing-v2 (aa 2026-12-27): starting/stopping. Only the outer
+  // dashed ring rotates from the tap; the shield icon stays still.
   final bool working;
   final double size;
 
@@ -4315,13 +4315,10 @@ class _ShieldIconState extends State<_ShieldIcon>
               painter: _DashedRingPainter(),
             ),
           ),
-          // While starting/stopping the shield itself rotates too
-          // (aa 2026-12-27); connected keeps it still inside the
-          // rotating dashed ring, as before.
-          if (widget.working)
-            RotationTransition(turns: _controller, child: shield)
-          else
-            shield,
+          // aa 2026-12-27: only the outer dashed ring rotates,
+          // during connecting and while connected; the shield
+          // icon inside never rotates.
+          shield,
         ],
       ),
     );
