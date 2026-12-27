@@ -2706,6 +2706,42 @@ class SingboxConfigBuilder {
       });
     }
 
+    // karing-v2 (aa 2026-12-27): 当前节点是 tsubasa（sing-box 里
+    // 是指向本地 yamabiko SOCKS 10820 的 socks 出站）时，代理
+    // DNS 固定走隧道：服务器固定为 DoH 1.1.1.1/8.8.8.8（与
+    // yamabiko.toml 的 dns 同值），detour 固定指当前出站，不受
+    // 用户 DNS 设置与 proxyResolveMode=direct 影响。SOCKS 串联
+    // 下分流在 sing-box 做、域名可能在 yamabiko 侧解析，两边
+    // DNS 不一致会分流错位（国内绕远路/国外直连打不开），固定
+    // 同一组 DNS 且都经隧道解析才一致。直连 DNS（国内域名）
+    // 不动，仍走本地/223.5.5.5。
+    bool currentIsTsubasaSocks = outbounds.any((o) =>
+        o is Map &&
+        o["tag"] == tagCurrent &&
+        o["type"] == "socks" &&
+        o["server"] == "127.0.0.1" &&
+        o["server_port"] == 10820);
+    if (currentIsTsubasaSocks &&
+        route.final_ != kOutboundTagDirect &&
+        route.final_ != kOutboundTagBlock) {
+      dnsOptions.servers.removeWhere((s) =>
+          s.tag == kDnsTagProxy || s.tag.startsWith("$kDnsTagProxy-"));
+      const fixedProxyDns = [
+        "https://1.1.1.1/dns-query",
+        "https://8.8.8.8/dns-query",
+      ];
+      for (var i = 0; i < fixedProxyDns.length; i++) {
+        final entry = SingboxDNSServerOptions.parseAddress(
+          fixedProxyDns[i],
+          tag: i == 0 ? kDnsTagProxy : "$kDnsTagProxy-${i + 1}",
+          detour: tagCurrent,
+        );
+        if (entry != null) {
+          dnsOptions.servers.add(entry);
+        }
+      }
+    }
+
     // 代理 DNS 服务器的 detour：按最终出站定（dns() 里设的 WARP detour
     // 会被这里覆盖，与原来行为一致）。
     // 注意：每组地址会展开成多个条目（第一条保留原 tag，其余加 -2/-3 后缀），
@@ -2717,8 +2753,9 @@ class SingboxConfigBuilder {
         // 走直连时不写 detour（默认直连拨号，行为一致），走代理时才写 tagCurrent。
         // 注：tagCurrent 为 direct_out 的情况（无节点时）已被上一分支
         // route.final_ == direct_out 拦住，不会进 else 分支。
-        // tsubasa 当前节点在 sing-box 里是占位空 direct，detour 指它
-        // 同样 FATAL；不写 detour，流量经 yamabiko 原生 TUN 分流。
+        // tsubasa 当前节点在 sing-box 里是指向 yamabiko 的 socks
+        // 出站（2026-12-27 改架构，不再是占位空 direct），detour
+        // 指它就是 DNS 经隧道解析，固定如此（见上 currentIsTsubasaSocks）。
         bool currentIsEmptyDirect = outbounds.any((o) =>
             o is Map && o["tag"] == tagCurrent && o["type"] == "direct");
         if (route.final_ == kOutboundTagDirect ||
@@ -2727,7 +2764,8 @@ class SingboxConfigBuilder {
           server.detour = null;
         } else {
           server.detour = setting.dns.proxyResolveMode ==
-                  SettingConfigItemDNSProxyResolveMode.direct
+                      SettingConfigItemDNSProxyResolveMode.direct &&
+                  !currentIsTsubasaSocks
               ? null
               : tagCurrent;
         }

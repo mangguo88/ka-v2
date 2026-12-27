@@ -406,12 +406,15 @@ class TsubasaCoreManager {
     // 段，只留代理模式；内层地址改 .4，与原生隧道 .3 和默认 .2
     // 都不同，测延迟的临时会话退出后不抢原生隧道的回包路由
     // （同地址时 DNS 无应答，aa 2026-12-27 真机无网根因）。
+    // dns 行保留不删（aa 2026-12-27 固定隧道 DNS）：SOCKS 收到
+    // 域名时由 yamabiko 在隧道内解析，固定 1.1.1.1/8.8.8.8 与
+    // sing-box 代理 DNS 同值，两边解析一致，不被本地解析器污染
+    // 导致分流错位（国内绕远路/国外直连打不开）。
     final lines = buildToml(raw)
         .split("\n")
         .where((l) =>
             !l.startsWith("tun-addr") &&
             !l.startsWith("mode =") &&
-            !l.startsWith("dns =") &&
             l.trim() != "[route]" &&
             !l.startsWith("domestic"))
         .toList();
