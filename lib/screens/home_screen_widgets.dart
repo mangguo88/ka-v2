@@ -21,6 +21,7 @@ import 'package:kav2/app/runtime/return_result.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/region_flag_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/utils/tsubasa_core_manager.dart';
 import 'package:kav2/app/utils/v2ray_txt_utils.dart';
 import 'package:kav2/app/utils/xray_config_builder.dart';
 import 'package:kav2/app/utils/xray_core_manager.dart';
@@ -47,6 +48,43 @@ import 'package:tuple/tuple.dart';
 import 'package:uuid/uuid.dart';
 import 'package:vpn_service/state.dart';
 import 'package:vpn_service/vpn_service.dart';
+
+// karing-v2 (aa 2026-12-27): tsubasa latency never needs the
+// sing-box service (running tunnel: direct request; not running:
+// temporary yamabiko SOCKS instance). Starting sing-box test-only
+// first was most of the 3-4s wait. No service start, no system
+// proxy, no TUN: other proxy apps keep flowing.
+final Set<String> _tsubasaTestingKeys = {};
+
+Future<void> testTsubasaServersDirect(
+  List<ProxyConfig> servers,
+  void Function(ProxyConfig server) onDone,
+) async {
+  // Two temporary instances share inner address .4; never run the
+  // same node twice at once (double click / overlapping entries).
+  final todo = servers
+      .where((s) => _tsubasaTestingKeys.add("${s.groupid}|${s.tag}"))
+      .toList();
+  if (todo.isEmpty) {
+    return;
+  }
+  final settings = SettingManager.getConfig();
+  try {
+    await Future.wait(todo.map((server) async {
+      try {
+        final ms = await TsubasaCoreManager.testLatency(
+                server, settings.urlTest, settings.urlTestTimeout)
+            .timeout(const Duration(seconds: 20), onTimeout: () => null);
+        ServerManager.updateByDelay(ms?.toString() ?? "-1", server);
+      } finally {
+        _tsubasaTestingKeys.remove("${server.groupid}|${server.tag}");
+        onDone(server);
+      }
+    }));
+  } finally {
+    ServerManager.setDirty(true);
+  }
+}
 
 abstract class SwitchCard extends StatefulWidget {
   const SwitchCard({
@@ -2048,6 +2086,25 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
                                     tag.isEmpty || groupid.isEmpty
                                     ? null
                                     : () async {
+                                        // karing-v2 (aa 2026-12-27):
+                                        // tsubasa tests directly, no
+                                        // service start (was 3-4s wait).
+                                        final directServer = ServerManager
+                                            .getByGroupId(groupid)
+                                            ?.getByTag(tag);
+                                        if (directServer != null &&
+                                            directServer.type == "tsubasa") {
+                                          directServer.latency = "";
+                                          _testingTag = "$groupid|$tag";
+                                          setState(() {});
+                                          await testTsubasaServersDirect(
+                                              [directServer], (_) {});
+                                          _testingTag = "";
+                                          if (mounted) {
+                                            setState(() {});
+                                          }
+                                          return;
+                                        }
                                         // karing-v2 (aa 2026-12-26): latency
                                         // test must not take over traffic.
                                         final wasStarted =
@@ -2360,6 +2417,31 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
   // karing-v2: test this group's latency from the group menu
   // (aa 2026-12-13, Android double-tap and Windows right-click).
   Future<void> _testGroupLatency(String groupid) async {
+    // karing-v2 (aa 2026-12-27): all-tsubasa group needs no service.
+    final directGroups = groupid == ThemeDefine.kAllGroupsId
+        ? ServerManager.getConfig().items
+        : [ServerManager.getByGroupId(groupid)].nonNulls.toList();
+    final directServers = directGroups
+        .where((g) =>
+            g.enable &&
+            !g.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix))
+        .expand((g) => g.servers)
+        .toList();
+    if (directServers.isNotEmpty &&
+        directServers.every((s) => s.type == "tsubasa")) {
+      for (final server in directServers) {
+        server.latency = "";
+      }
+      if (mounted) {
+        setState(() {});
+      }
+      await testTsubasaServersDirect(directServers, (_) {
+        if (mounted) {
+          setState(() {});
+        }
+      });
+      return;
+    }
     final wasStarted = await VPNService.getStarted();
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
@@ -3314,11 +3396,11 @@ class ServerTableCardState extends State<ServerTableCard> {
   // showed "service is not running"). Wait for connected state, and
   // restart once if it never came up.
   Future<bool> _ensureServiceForTest() async {
-    for (int i = 0; i < 25; i++) {
+    for (int i = 0; i < 100; i++) {
       if (await VPNService.getStarted()) {
         return true;
       }
-      await Future.delayed(const Duration(milliseconds: 200));
+      await Future.delayed(const Duration(milliseconds: 50));
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
     if (ok) {
@@ -3327,11 +3409,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!ok) {
       return false;
     }
-    for (int i = 0; i < 25; i++) {
+    for (int i = 0; i < 100; i++) {
       if (await VPNService.getStarted()) {
         return true;
       }
-      await Future.delayed(const Duration(milliseconds: 200));
+      await Future.delayed(const Duration(milliseconds: 50));
     }
     return await VPNService.getStarted();
   }
@@ -3600,7 +3682,40 @@ class ServerTableCardState extends State<ServerTableCard> {
     return "—";
   }
 
+  // karing-v2 (aa 2026-12-27): tsubasa latency never needs the
+  // sing-box service (running tunnel: direct request; not running:
+  // temporary yamabiko SOCKS instance). Starting sing-box test-only
+  // first was most of the 3-4s wait and touched nothing useful.
+  // Test directly instead: no service start, no system proxy, no
+  // TUN, other proxy apps keep flowing.
+  Future<void> _testTsubasaDirect(List<ProxyConfig> servers) async {
+    _clearLatency(servers);
+    setState(() {
+      _testingTag = servers.length == 1
+          ? "${servers.first.groupid}|${servers.first.tag}"
+          : "";
+    });
+    await testTsubasaServersDirect(servers, (server) {
+      _testingTags.remove("${server.groupid}|${server.tag}");
+      if (mounted) {
+        setState(() {});
+      }
+    });
+    for (final server in servers) {
+      _testingTags.remove("${server.groupid}|${server.tag}");
+    }
+    if (!mounted) {
+      return;
+    }
+    _testingTag = "";
+    setState(() {});
+  }
+
   Future<void> _testOne(ProxyConfig server) async {
+    if (server.type == "tsubasa") {
+      await _testTsubasaDirect([server]);
+      return;
+    }
     // karing-v2: Xray 节点单测走临时 xray 实例本地入口计时，
     // 不启动主服务、不碰系统代理（aa 2026-12-17 第一期）。
     if (XrayCoreManager.useXray(server)) {
@@ -3671,6 +3786,25 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Future<void> _testAll() async {
+    // karing-v2 (aa 2026-12-27): all-tsubasa test needs no service.
+    final allServers = ServerManager.getConfig()
+        .items
+        .where((g) => g.enable)
+        .expand((g) => g.servers)
+        .toList();
+    if (allServers.isNotEmpty &&
+        allServers.every((s) => s.type == "tsubasa")) {
+      setState(() {
+        _setTestingAll(true);
+      });
+      await _testTsubasaDirect(allServers);
+      if (mounted) {
+        setState(() {
+          _setTestingAll(false);
+        });
+      }
+      return;
+    }
     // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
@@ -3731,6 +3865,20 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// 测当前分组延迟：只测当前显示分组的节点（顶栏“测当前分组延迟”按钮）。
   Future<void> _testCurrentGroup() async {
+    // karing-v2 (aa 2026-12-27): all-tsubasa group needs no service.
+    if (_orderedServers.isNotEmpty &&
+        _orderedServers.every((s) => s.type == "tsubasa")) {
+      setState(() {
+        _setTestingAll(true);
+      });
+      await _testTsubasaDirect(List.of(_orderedServers));
+      if (mounted) {
+        setState(() {
+          _setTestingAll(false);
+        });
+      }
+      return;
+    }
     // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰

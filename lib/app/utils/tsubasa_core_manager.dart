@@ -126,15 +126,28 @@ class TsubasaCoreManager {
     _currentTag = server.tag;
     _resetNic();
     _stderrTail = "";
+    // karing-v2 (aa 2026-12-27): do not wait a fixed 3s here; that
+    // alone made every tsubasa start feel 3-4s slow. Return as soon
+    // as the core prints its first log line (it is up and building
+    // the adapter; sing-box startup after this covers the rest), or
+    // after a short early-exit window. Config/admin failures exit
+    // almost immediately and are still reported with stderr.
+    final firstOutput = Completer<void>();
+    void noteOutput() {
+      if (!firstOutput.isCompleted) firstOutput.complete();
+    }
+
     process.stderr.transform(utf8.decoder).listen((data) {
       _stderrTail = _stderrTail + data;
       if (_stderrTail.length > 4000) {
         _stderrTail = _stderrTail.substring(_stderrTail.length - 4000);
       }
       Log.w("yamabiko: $data");
+      noteOutput();
     });
     process.stdout.transform(utf8.decoder).listen((data) {
       Log.d("yamabiko: $data");
+      noteOutput();
     });
     var exited = false;
     process.exitCode.then((_) {
@@ -143,13 +156,14 @@ class TsubasaCoreManager {
         _process = null;
         _currentTag = "";
       }
+      noteOutput();
     });
-    // 原生 TUN 建网卡需要一点时间；进程先退就把原因报出来。
-    for (var i = 0; i < 30; i++) {
-      await Future.delayed(const Duration(milliseconds: 100));
-      if (exited) {
-        return "yamabiko.exe 启动后退出：${_stderrTail.trim()}（原生隧道需要管理员权限，请以管理员身份运行 KAV2，并确认服务端已开 -streams）";
-      }
+    await firstOutput.future
+        .timeout(const Duration(milliseconds: 800), onTimeout: () {});
+    if (exited) {
+      // Let stderr flush so the reason is not empty.
+      await Future.delayed(const Duration(milliseconds: 50));
+      return "yamabiko.exe 启动后退出：${_stderrTail.trim()}（原生隧道需要管理员权限，请以管理员身份运行 KAV2，并确认服务端已开 -streams）";
     }
     return null;
   }
@@ -313,17 +327,18 @@ class TsubasaCoreManager {
       process.stdout.transform(utf8.decoder).listen((_) {});
       var exited = false;
       process.exitCode.then((_) => exited = true);
-      // 等 SOCKS 口监听（最多约 8 秒）。
+      // 等 SOCKS 口监听（最多约 4 秒）。aa 2026-12-27：轮询粒度
+      // 从 200+100ms 缩到 50+25ms，口一开立刻测，不白等。
       var listening = false;
       for (var i = 0; i < 80 && !exited; i++) {
         try {
           final s = await Socket.connect("127.0.0.1", socksPort,
-              timeout: const Duration(milliseconds: 200));
+              timeout: const Duration(milliseconds: 50));
           await s.close();
           listening = true;
           break;
         } catch (_) {
-          await Future.delayed(const Duration(milliseconds: 100));
+          await Future.delayed(const Duration(milliseconds: 25));
         }
       }
       if (!listening) {
@@ -343,7 +358,9 @@ class TsubasaCoreManager {
           continue;
         }
         if (warmup != null) return warmup;
-        await Future.delayed(const Duration(seconds: 1));
+        // aa 2026-12-27: session usually establishes within a few
+        // hundred ms; a fixed 1s retry sleep was pure waiting.
+        await Future.delayed(const Duration(milliseconds: 200));
       }
       if (warmup != null) return warmup;
       Log.w("tsubasa socks delay failed: $stderrTail");
@@ -358,7 +375,7 @@ class TsubasaCoreManager {
       if (process != null) {
         process.kill();
         try {
-          await process.exitCode.timeout(const Duration(seconds: 3));
+          await process.exitCode.timeout(const Duration(seconds: 1));
         } catch (_) {}
       }
     }

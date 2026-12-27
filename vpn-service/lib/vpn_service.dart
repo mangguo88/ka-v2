@@ -744,7 +744,9 @@ class FlutterVpnService {
         _fireState(FlutterVpnServiceState.connected);
         return VpnServiceWaitResult(VpnServiceWaitType.done, null);
       }
-      await Future.delayed(const Duration(milliseconds: 200));
+      // aa 2026-12-27: 50ms poll granularity, core-ready is
+      // noticed sooner instead of up to 200ms late.
+      await Future.delayed(const Duration(milliseconds: 50));
     }
     // karing-v2：超时也要把刚拉起的进程杀掉，不留孤儿进程占着
     // 10808/3057——否则下次启动会撞上“端口被占”再报 bind FATAL。
