@@ -123,6 +123,13 @@ class FlutterVpnService {
   static num _prevUploadTotal = 0;
   static num _prevDownloadTotal = 0;
   static DateTime? _prevTrafficAt;
+  // karing-v2 (aa 2026-12-27): direct totals must be cumulative.
+  // Clash /connections only lists live connections, so summing
+  // direct chains each snapshot drops when a direct connection
+  // closes; home then computes proxy = total-diff - direct-diff
+  // and frequently clamps to 0 while traffic is flowing. Keep
+  // per-connection maxima so direct totals never go backwards.
+  static final Map<String, List<num>> _directConnMax = {};
   static DateTime? _serviceStartTime;
   static void Function(FlutterVpnServiceState state, Map<String, String> params)?
       _stateCallback;
@@ -779,6 +786,7 @@ class FlutterVpnService {
       _prevUploadTotal = 0;
       _prevDownloadTotal = 0;
       _prevTrafficAt = null;
+      _directConnMax.clear();
       _serviceStartTime = null;
       _fireState(FlutterVpnServiceState.disconnected, const {'reason': 'stop'});
       return;
@@ -881,13 +889,28 @@ class FlutterVpnService {
           final down = (item['download'] as num?) ?? 0;
           final up = (item['upload'] as num?) ?? 0;
           if (isDirect) {
-            downloadDirect += down;
-            uploadDirect += up;
+            final id = (item['id'] ?? '').toString();
+            if (id.isNotEmpty) {
+              final prev = _directConnMax[id];
+              if (prev == null) {
+                _directConnMax[id] = [up, down];
+              } else {
+                if (up > prev[0]) prev[0] = up;
+                if (down > prev[1]) prev[1] = down;
+              }
+            } else {
+              downloadDirect += down;
+              uploadDirect += up;
+            }
           }
           if (chains is List && chains.isNotEmpty) {
             outTags.add(chains.last.toString());
           }
         }
+      }
+      for (final v in _directConnMax.values) {
+        uploadDirect += v[0];
+        downloadDirect += v[1];
       }
       final now = DateTime.now();
       num downloadSpeed = 0;

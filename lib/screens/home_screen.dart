@@ -722,6 +722,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   Future<void> _updateConnections() async {
     String connections = await FlutterVpnService.clashiApiConnections(true);
+    // karing-v2 (aa 2026-12-27): a failed snapshot returns '' and
+    // used to be parsed as all-zero totals, flashing proxy 0 B/s
+    // and resetting the diff baseline while traffic flowed.
+    // Keep the last real display instead.
+    if (connections.isEmpty) {
+      return;
+    }
     Connections con = Connections();
     try {
       var obj = jsonDecode(connections);

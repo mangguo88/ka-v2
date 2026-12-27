@@ -94,6 +94,38 @@ ka 规则是自定义分流组：苹果服务、Google Play、Google、哔哩哔
 
 策略组配置在设置页单独成项。Core 类型 sing_box，策略组类型可选最低延迟 / 故障转移 / 最稳定，自动挑健康节点。子配置项一从订阅分组中自动添加（别名正则过滤），子配置项二从自建节点选择，子配置项预览实时看生效节点。策略组会创建成功会自动在节点面板显示，可以当当前出站使用。
 
+### tsubasa 节点（Windows）
+
+tsubasa 是一种自建隧道协议，特点是多端口、多路径并行传输，配合 FEC 前向纠错补包，在丢包线路上也能保持速度。KAV2 已支持导入和使用 tsubasa 节点，目前第一期只支持 Windows，安卓暂未支持。
+
+官方项目地址：
+
+- 官方桌面客户端 yamabiko：https://github.com/AFK-in-RL/yamabiko
+- 第三方安卓客户端 tsuxray（服务端一键部署脚本也出自这里）：https://github.com/bigcow666/tsuxray
+
+**部署服务端**（需要一台支持 TUN 的 VPS，root 登录后执行 tsuxray 一键脚本，菜单里选安装、只装服务端）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bigcow666/tsuxray/main/s.sh | bash
+```
+
+部署时注意：
+
+- 选多端口（默认 8 个），多路径是它的速度来源，只开单端口会慢很多
+- 伪装 look 保持默认 QUIC，不要关成裸连
+- 在 VPS 服务商后台的安全组 / 防火墙里放行整个 UDP 端口范围和首端口的 TCP，只放第一个端口会连不上或只剩一条路
+- 装完脚本会打印一条 `tsubasa://` 开头的节点链接，整条复制保存；以后看链接、换密码、换端口、看状态，再跑一遍脚本进菜单选对应项即可，不用重装
+
+**在 KAV2 里使用：**
+
+1. 从剪贴板导入上面那条 `tsubasa://` 链接，节点会出现在节点面板里
+2. 选中 tsubasa 节点会自动切到 tsubasa 规则；切回普通节点会自动切回上次用的 ka / v2 规则
+3. 点盾牌启动即可，不需要管理员权限；国内网站走直连、国外网站进隧道，分流由 ka / v2 规则决定
+4. 测延迟走隧道真往返，显示的是真实延迟；只打开软件或只测延迟不会抢其他代理软件的流量
+5. Windows 包里已带官方隧道核心 yamabiko.exe 和 wintun.dll，覆盖解压新版时不要删这两个文件
+
+说明：tsubasa 核心采用 PolyForm Noncommercial 非商业许可（source-available，不是开源许可证），仅供个人学习交流使用，不得用于商业用途。
+
 ## 下载与构建
 
 - 下载：到仓库 Actions 页下载最新一次全绿构建的 Windows / Android 包
