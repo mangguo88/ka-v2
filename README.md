@@ -96,25 +96,11 @@ ka 规则是自定义分流组：苹果服务、Google Play、Google、哔哩哔
 
 ### tsubasa 节点（Windows）
 
-tsubasa 是一种自建隧道协议，特点是多端口、多路径并行传输，配合 FEC 前向纠错补包，在丢包线路上也能保持速度。KAV2 已支持导入和使用 tsubasa 节点，目前第一期只支持 Windows，安卓暂未支持。
+tsubasa 是一种自建隧道协议，特点是多端口、多路径并行传输，配合 FEC 前向纠错补包，在丢包线路上也能保持速度。KAV2 已支持导入和使用 tsubasa 节点。
 
-官方项目地址：
-
-- 官方桌面客户端 yamabiko：https://github.com/AFK-in-RL/yamabiko
-- 第三方安卓客户端 tsuxray（服务端一键部署脚本也出自这里）：https://github.com/bigcow666/tsuxray
-
-**部署服务端**（需要一台支持 TUN 的 VPS，root 登录后执行 tsuxray 一键脚本，菜单里选安装、只装服务端）：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/bigcow666/tsuxray/main/s.sh | bash
-```
-
-部署时注意：
-
-- 选多端口（默认 8 个），多路径是它的速度来源，只开单端口会慢很多
-- 伪装 look 保持默认 QUIC，不要关成裸连
-- 在 VPS 服务商后台的安全组 / 防火墙里放行整个 UDP 端口范围和首端口的 TCP，只放第一个端口会连不上或只剩一条路
-- 装完脚本会打印一条 `tsubasa://` 开头的节点链接，整条复制保存；以后看链接、换密码、换端口、看状态，再跑一遍脚本进菜单选对应项即可，不用重装
+搭建、使用地址：
+https://github.com/mangguo88/singbox-tools
+https://singbox.lele88.pp.ua/
 
 **在 KAV2 里使用：**
 
@@ -139,7 +125,7 @@ curl -fsSL https://raw.githubusercontent.com/bigcow666/tsuxray/main/s.sh | bash
 本项目基于开源项目 karing 与 v2rayN 等多款代理软件借鉴修改后进行二次开发而来。karing 与 v2rayN 及其他代理软件的相关知识产权（包括但不限于商标权、著作权）归其各自权利人所有。本项目尊重并承认上述权利，不主张对 karing、v2rayN 及它代理软件原有知识产权的任何权利。
 
 二、使用范围
-本项目仅供技术交流与学习研究使用，不设置任何收费规则，不开展任何商业活动，不以营利为目的。
+本项目仅供技术交流与学习研究使用，不得用于非法活动。
 
 三、政策更新与停止分享
 本项目可能因法律法规、行业标准或业务变化等原因，不定期更新本声明，或停止分享本项目，恕不另行通知。请定期查阅本声明，以了解最新内容。
