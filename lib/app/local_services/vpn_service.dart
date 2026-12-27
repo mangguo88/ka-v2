@@ -557,6 +557,12 @@ class VPNService {
     // 规则/绕过大陆/直连模式下重载也不碰系统代理。
     // aa 2026-12-14: system proxy = TUN on AND global routing rule;
     // anything else closes ours. Proxy switch does not control it.
+    // karing-v2 (aa 2026-12-27): reload/restart must also revive
+    // a dead tsubasa native tunnel (see _ensureTsubasaNative).
+    final tsubasaErr = await _ensureTsubasaNative();
+    if (tsubasaErr != null) {
+      return tsubasaErr;
+    }
     if (Platform.isWindows && !testOnlyServiceStart) {
       // karing-v2: like v2rayN auto-config, system proxy captures
       // traffic whenever running (split rules then decide direct
@@ -571,10 +577,33 @@ class VPNService {
     return null;
   }
 
+  // karing-v2 (aa 2026-12-27): a user-started tsubasa node must
+  // have its native tunnel actually running. Paths that skip
+  // setServer (watchdog restart) or raced a test-only stop could
+  // leave sing-box green with the tunnel dead and no traffic.
+  // Revive it here; test-only starts never launch it.
+  static Future<ReturnResultError?> _ensureTsubasaNative() async {
+    if (testOnlyServiceStart ||
+        !Platform.isWindows ||
+        _current.type != "tsubasa" ||
+        !SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
+      return null;
+    }
+    if (!TsubasaCoreManager.isRunning) {
+      final err = await TsubasaCoreManager.startNative(_current);
+      if (err != null) {
+        return ReturnResultError(err, report: false);
+      }
+    }
+    await setSystemProxy(false);
+    return null;
+  }
+
   static Future<ReturnResultError?> start(Duration timeout) async {
     _operationInProgress = true;
     try {
-      final err = await _startInner(timeout);
+      var err = await _startInner(timeout);
+      err ??= await _ensureTsubasaNative();
       if (err == null) {
         _wantRunning = !testOnlyServiceStart;
         if (!_inWatchdogRestart) {
@@ -683,7 +712,8 @@ class VPNService {
   // isOurProxyEnabled 按地址+端口认“自己的代理”时会把 v2ray 的
   // 代理也认成自己的、顺手清掉，系统代理一关 v2ray 就断了。
   // 启动时 KAV2 本来就没连过，没资格动代理；只杀进程、不清代理。
-  static Future<void> stop({bool clearSystemProxy = true}) async {
+  static Future<void> stop(
+      {bool clearSystemProxy = true, bool stopTsubasa = true}) async {
     _wantRunning = false;
     _watchdogTimer?.cancel();
     _watchdogTries = 0;
@@ -698,7 +728,12 @@ class VPNService {
     await FlutterVpnService.stop();
     if (Platform.isWindows) {
       await XrayCoreManager.stop();
-      await TsubasaCoreManager.stop();
+      // karing-v2 (aa 2026-12-27): test-only cleanup passes
+      // stopTsubasa:false; it never launched the native tunnel,
+      // so it must not kill a user-started one.
+      if (stopTsubasa) {
+        await TsubasaCoreManager.stop();
+      }
     }
 
     if (Platform.isWindows) {

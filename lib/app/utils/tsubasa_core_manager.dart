@@ -336,7 +336,15 @@ class TsubasaCoreManager {
       Log.w("tsubasa testLatency: $err");
       return null;
     } finally {
-      process?.kill();
+      // karing-v2 (aa 2026-12-27): wait for the temporary SOCKS
+      // instance to really exit before returning, so its session
+      // cannot race/kick the native tunnel started right after.
+      if (process != null) {
+        process.kill();
+        try {
+          await process.exitCode.timeout(const Duration(seconds: 3));
+        } catch (_) {}
+      }
     }
   }
 

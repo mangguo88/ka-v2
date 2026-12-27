@@ -2079,12 +2079,25 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   // icon in the function bar.
   Future<ReturnResultError?> onTapToggle(String from) async {
     bool started = await VPNService.getStarted();
+    // karing-v2 (aa 2026-12-27): shield click is user intent to
+    // connect. If the service is only running for a latency test,
+    // do not stop it and do not leave the test-only flag on (that
+    // skipped launching the tsubasa native tunnel while sing-box
+    // showed green with no traffic): clear the flag and reload as
+    // a real start so the tunnel/system proxy are set up.
+    if (started && Biz.isTestOnlyServiceStart) {
+      Biz.isTestOnlyServiceStart = false;
+      SettingManager.getConfig().proxy.proxySwitchOn = true;
+      SettingManager.save();
+      return await setServerAndReload(from);
+    }
     if (started) {
       SettingManager.getConfig().proxy.proxySwitchOn = false;
       SettingManager.save();
       await stop();
       return null;
     } else {
+      Biz.isTestOnlyServiceStart = false;
       return await start(from);
     }
   }

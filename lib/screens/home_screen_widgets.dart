@@ -2409,7 +2409,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     if (err != null) {
       if (Biz.isTestOnlyServiceStart) {
         Biz.isTestOnlyServiceStart = false;
-        VPNService.stop(clearSystemProxy: false);
+        VPNService.stop(clearSystemProxy: false, stopTsubasa: false);
       }
       DialogUtils.showAlertDialog(
         context,
@@ -3305,7 +3305,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       Biz.isTestOnlyServiceStart = false;
       // karing-v2 (aa 2026-12-26): test-only stop must not touch
       // the system proxy; another proxy app may own it.
-      VPNService.stop(clearSystemProxy: false);
+      VPNService.stop(clearSystemProxy: false, stopTsubasa: false);
     }
   }
 
