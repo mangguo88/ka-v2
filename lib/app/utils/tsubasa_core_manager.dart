@@ -372,6 +372,45 @@ class TsubasaCoreManager {
     }
   }
 
+  /// 最小 TLS ClientHello（带 SNI），只为让目标服务器回包测往返，
+  /// 不做完整握手。服务器回 ServerHello 或 alert 都算到达。
+  static List<int> _tlsClientHello(String host) {
+    final hostBytes = utf8.encode(host);
+    List<int> u16(int v) => [(v >> 8) & 0xff, v & 0xff];
+    // server_name 扩展
+    final sni = <int>[
+      0, 0, ...u16(hostBytes.length + 5), ...u16(hostBytes.length + 3),
+      0, ...u16(hostBytes.length), ...hostBytes,
+    ];
+    // supported_groups: x25519, secp256r1, secp384r1
+    final groups = <int>[0, 10, 0, 8, 0, 6, 0, 29, 0, 23, 0, 24];
+    // ec_point_formats: uncompressed
+    final formats = <int>[0, 11, 0, 2, 1, 0];
+    // signature_algorithms
+    final sigalgs = <int>[
+      0, 13, 0, 18, 0, 16, 4, 3, 8, 4, 4, 1, 5, 3, 8, 5, 5, 1, 8, 6, 6, 1,
+    ];
+    final extensions = <int>[...sni, ...groups, ...formats, ...sigalgs];
+    final ciphers = <int>[
+      0xc0, 0x2b, 0xc0, 0x2f, 0xc0, 0x2c, 0xc0, 0x30, 0xcc, 0xa9, 0xcc,
+      0xa8, 0xc0, 0x13, 0xc0, 0x14, 0x00, 0x9c, 0x00, 0x9d, 0x00, 0x2f,
+      0x00, 0x35,
+    ];
+    final body = <int>[
+      0x03, 0x03, // TLS 1.2
+      ...List<int>.generate(32, (i) => (i * 37 + 11) & 0xff), // random
+      0, // session id 长度
+      ...u16(ciphers.length), ...ciphers,
+      1, 0, // compression: null
+      ...u16(extensions.length), ...extensions,
+    ];
+    final handshake = <int>[
+      1, (body.length >> 16) & 0xff, (body.length >> 8) & 0xff,
+      body.length & 0xff, ...body,
+    ];
+    return <int>[0x16, 0x03, 0x01, ...u16(handshake.length), ...handshake];
+  }
+
   static Future<int?> _httpDelayViaSocks(
       int socksPort, Uri uri, Duration timeout) async {
     final sw = Stopwatch()..start();
@@ -400,13 +439,22 @@ class TsubasaCoreManager {
               ? 16
               : (await reader.read(1, timeout)).first;
       await reader.read(addrLen + 2, timeout);
-      // SOCKS CONNECT 成功即隧道已连到目标。不能取消监听再做 TLS：
-      // Dart Socket 是单订阅流，listen 后再 secure/first 必抛
-      // Bad state，这正是测延迟恒 -1 的根因（aa 2026-12-26）。
-      // https 测速地址量到连接建立为止；http 再发 GET 读首字节，
-      // 全程用同一个 reader，不二次监听。
+      // 不能取消监听再做 TLS：Dart Socket 是单订阅流，listen 后再
+      // secure/first 必抛 Bad state，这正是测延迟恒 -1 的根因
+      // （aa 2026-12-26）。也不能量到 SOCKS CONNECT 成功就停表：
+      // yamabiko 先回成功再异步拨目标，量到的只是本地握手
+      // （aa 真机 12ms，不是到目标的真往返）。https 改为手发
+      // TLS ClientHello 经隧道到目标、等服务器回包首字节才停表；
+      // http 发 GET 读首字节。全程用同一个 reader，不二次监听。
       if (uri.scheme == "https") {
+        socket.add(_tlsClientHello(uri.host));
+        final first = await reader.read(1, timeout);
         sw.stop();
+        // 0x16=ServerHello、0x15=TLS alert，都证明数据经隧道
+        // 到了目标服务器并返回，是真往返。
+        if (first.isEmpty || (first.first != 0x16 && first.first != 0x15)) {
+          return null;
+        }
         return sw.elapsedMilliseconds;
       }
       final pathQ = uri.path.isEmpty ? "/" : uri.path;
