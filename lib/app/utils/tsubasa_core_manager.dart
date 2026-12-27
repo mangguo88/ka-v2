@@ -17,9 +17,25 @@ class TsubasaCoreManager {
   static Process? _process;
   static String _currentTag = "";
   static String _stderrTail = "";
+  // karing-v2 (aa 2026-12-27): last unexpected native-tunnel exit,
+  // shown in the right panel instead of a bare "no connections" so
+  // a screenshot carries the reason. Cleared on a clean start.
+  static String _lastExitInfo = "";
+  static String _diagLogPath = "";
 
   static bool get isRunning => _process != null;
   static String get currentTag => _currentTag;
+  static String get lastExitInfo => _lastExitInfo;
+
+  static void _diag(String line) {
+    Log.w("yamabiko-diag: $line");
+    if (_diagLogPath.isEmpty) return;
+    try {
+      File(_diagLogPath).writeAsStringSync(
+          "${DateTime.now().toIso8601String()} $line\n",
+          mode: FileMode.append);
+    } catch (_) {}
+  }
 
   static bool isTsubasa(ProxyConfig server) => server.type == "tsubasa";
 
@@ -107,11 +123,19 @@ class TsubasaCoreManager {
     }
     final profileDir = await PathUtils.profileDir();
     final configPath = path.join(profileDir, "yamabiko.toml");
+    // Diagnostic log beside the generated config (aa 2026-12-27):
+    // every native start truncates it, core output and exit events
+    // are appended, so one file shows why traffic never entered.
+    _diagLogPath = path.join(profileDir, "yamabiko.log");
+    try {
+      await File(_diagLogPath).writeAsString("");
+    } catch (_) {}
     try {
       await File(configPath).writeAsString(buildToml(raw), flush: true);
     } catch (err) {
       return "写 tsubasa 配置失败：$err";
     }
+    _diag("startNative tag=${server.tag} exe=$exe config=$configPath");
     Process process;
     try {
       process = await Process.start(
@@ -143,28 +167,50 @@ class TsubasaCoreManager {
         _stderrTail = _stderrTail.substring(_stderrTail.length - 4000);
       }
       Log.w("yamabiko: $data");
+      _diag("stderr: ${data.trim()}");
       noteOutput();
     });
     process.stdout.transform(utf8.decoder).listen((data) {
       Log.d("yamabiko: $data");
+      _diag("stdout: ${data.trim()}");
       noteOutput();
     });
     var exited = false;
-    process.exitCode.then((_) {
+    var exitCodeValue = -1;
+    process.exitCode.then((code) {
       exited = true;
+      exitCodeValue = code;
       if (identical(_process, process)) {
         _process = null;
         _currentTag = "";
+        // Unexpected exit after a reported-good start used to be
+        // silent: sing-box stayed green, connection count 0, no
+        // traffic, no reason anywhere (aa 2026-12-27). Record it.
+        _lastExitInfo =
+            "yamabiko 已退出 code=$code ${_stderrTail.trim()}".trim();
+        _diag("exit code=$code stderr=${_stderrTail.trim()}");
       }
       noteOutput();
     });
     await firstOutput.future
         .timeout(const Duration(milliseconds: 800), onTimeout: () {});
+    // karing-v2 (aa 2026-12-27): first log line is not proof of a
+    // good start. A core that fails to build the adapter (no admin
+    // rights, adapter conflict) prints its error first and exits
+    // right after; returning on that line raced the exit handler
+    // and reported success with the tunnel dead. Give it a short
+    // grace window to die in, still far under the old fixed 3s.
+    if (!exited) {
+      await Future.delayed(const Duration(milliseconds: 600));
+    }
     if (exited) {
       // Let stderr flush so the reason is not empty.
       await Future.delayed(const Duration(milliseconds: 50));
+      _diag("startNative failed exit=$exitCodeValue");
       return "yamabiko.exe 启动后退出：${_stderrTail.trim()}（原生隧道需要管理员权限，请以管理员身份运行 KAV2，并确认服务端已开 -streams）";
     }
+    _lastExitInfo = "";
+    _diag("startNative ok pid=${process.pid}");
     return null;
   }
 
@@ -173,6 +219,10 @@ class TsubasaCoreManager {
     final process = _process;
     _process = null;
     _currentTag = "";
+    _lastExitInfo = "";
+    if (process != null) {
+      _diag("stop pid=${process.pid}");
+    }
     if (process != null) {
       process.kill();
       // 等进程真退出、虚拟网卡路由清掉，再让 sing-box 节点接管，

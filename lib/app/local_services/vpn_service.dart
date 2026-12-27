@@ -61,6 +61,7 @@ class VPNService {
   static DateTime? _lastWatchdogRestartAt;
   static Timer? _healthTimer;
   static int _healthFailures = 0;
+  static int _tsubasaReviveTries = 0;
   static bool _inWatchdogRestart = false;
   // karing-v2 (aa 2026-12-26): service started only to test latency
   // must not take over traffic: no TUN inbound, no system-proxy
@@ -233,6 +234,34 @@ class VPNService {
           _healthFailures = 0;
           return;
         }
+        // karing-v2 (aa 2026-12-27): sing-box green is not enough
+        // for a tsubasa node. If the native tunnel died after start
+        // (adapter failure a few seconds in), nothing revived it
+        // and no traffic ever entered it. Revive here, capped so a
+        // hard failure (no admin rights) does not loop forever;
+        // the exit reason stays visible in the right panel/log.
+        if (Platform.isWindows &&
+            !testOnlyServiceStart &&
+            _current.type == "tsubasa" &&
+            SettingManager.getConfig().ruleSets.enableTsubasaRouting &&
+            !TsubasaCoreManager.isRunning) {
+          if (_tsubasaReviveTries < 3) {
+            _tsubasaReviveTries++;
+            Log.w("VPNService health: tsubasa tunnel dead, "
+                "revive try $_tsubasaReviveTries/3 "
+                "last=${TsubasaCoreManager.lastExitInfo}");
+            final err = await _ensureTsubasaNative();
+            if (err == null && TsubasaCoreManager.isRunning) {
+              _tsubasaReviveTries = 0;
+              Log.w("VPNService health: tsubasa tunnel revived");
+            } else {
+              Log.w("VPNService health: tsubasa revive failed "
+                  "${err?.message ?? TsubasaCoreManager.lastExitInfo}");
+            }
+          }
+          return;
+        }
+        _tsubasaReviveTries = 0;
         if (await FlutterVpnService.probeClashApiAlive()) {
           _healthFailures = 0;
           return;
@@ -606,6 +635,7 @@ class VPNService {
       err ??= await _ensureTsubasaNative();
       if (err == null) {
         _wantRunning = !testOnlyServiceStart;
+        _tsubasaReviveTries = 0;
         if (!_inWatchdogRestart) {
           _watchdogTries = 0;
         }

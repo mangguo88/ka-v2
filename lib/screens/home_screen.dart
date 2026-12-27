@@ -75,7 +75,6 @@ import 'package:kav2/screens/themes.dart';
 import 'package:kav2/screens/webview_helper.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/num.dart';
-import 'package:kav2/screens/widgets/rotation.dart';
 import 'package:kav2/screens/widgets/sheet.dart';
 import 'package:path/path.dart' as path;
 import 'package:permission_handler/permission_handler.dart';
@@ -751,6 +750,22 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         item.metadata.protocol = "tun";
         con.connectionsIn = [item];
       }
+    } else if (_currentServer.type == "tsubasa" &&
+        _state == FlutterVpnServiceState.connected &&
+        !Biz.isTestOnlyServiceStart &&
+        TsubasaCoreManager.lastExitInfo.isNotEmpty) {
+      // karing-v2 (aa 2026-12-27): service green but native tunnel
+      // dead used to show a bare "暂无连接" with no reason. Show
+      // why the tunnel exited so a screenshot is diagnostic.
+      final item = ConnectionIn()
+        ..id = "tsubasa-tunnel-dead"
+        ..rule = "tsubasa 隧道未运行"
+        ..rulePayload = TsubasaCoreManager.lastExitInfo
+        ..chains = ["tsubasa"];
+      item.metadata.host = "tsubasa 隧道未运行";
+      item.metadata.destinationPort = "";
+      item.metadata.protocol = "tun";
+      con.connectionsIn = [item];
     }
     _connectionsNotifier.value = con.connectionsIn;
     if (con.startTime != null) {
@@ -2014,23 +2029,43 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 电脑代理一开就变成全局上网了。系统代理只由“连接后自动设置
       // 系统代理”开关（start()/restart() 里按开关决定）或顶栏代理
       // 开关手动控制，双击不绕过开关直接开）。
-      if (_state == FlutterVpnServiceState.connected) {
-        SettingManager.getConfig().proxy.proxySwitchOn = true;
-        SettingManager.save();
-        await setServerAndReload("ServerTableCard");
-      } else if (_state == FlutterVpnServiceState.disconnected ||
-          _state == FlutterVpnServiceState.invalid) {
-        await start("ServerTableCard");
-      } else {
-        // 连接/断开进行中：节点已换，先提示用户稍候，不静默丢单。
-        await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
+      // karing-v2 (aa 2026-12-27): same instant shield feedback on
+      // double-click start as on the shield tap.
+      if (mounted) {
+        setState(() {
+          _working = true;
+        });
+      }
+      try {
+        if (_state == FlutterVpnServiceState.connected) {
+          SettingManager.getConfig().proxy.proxySwitchOn = true;
+          SettingManager.save();
+          await setServerAndReload("ServerTableCard");
+        } else if (_state == FlutterVpnServiceState.disconnected ||
+            _state == FlutterVpnServiceState.invalid) {
+          await start("ServerTableCard");
+        } else {
+          // 连接/断开进行中：节点已换，先提示用户稍候，不静默丢单。
+          await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
+        }
+      } finally {
+        _working = false;
       }
     } else {
       _currentServer = server;
       // karing-v2：双击已是当前的节点、未连接时同样启动代理。
       if (_state == FlutterVpnServiceState.disconnected ||
           _state == FlutterVpnServiceState.invalid) {
-        await start("ServerTableCard");
+        if (mounted) {
+          setState(() {
+            _working = true;
+          });
+        }
+        try {
+          await start("ServerTableCard");
+        } finally {
+          _working = false;
+        }
       } else if (_state != FlutterVpnServiceState.connected) {
         await DialogUtils.showAlertDialog(context, "正在连接/断开中，请稍候再试");
       }
@@ -3467,25 +3502,26 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     onPressed: working
                         ? null
                         : () async {
-                            _working = true;
+                            // karing-v2 (aa 2026-12-27): feedback
+                            // the instant the shield is tapped.
+                            // _working was set without setState, so
+                            // nothing repainted until the whole
+                            // start finished seconds later.
+                            setState(() {
+                              _working = true;
+                            });
                             await onTapToggle("switch");
-                            _working = false;
-                            setState(() {});
+                            if (mounted) {
+                              setState(() {
+                                _working = false;
+                              });
+                            }
                           },
-                    icon: working
-                        ? RepaintBoundary(
-                            child: Rotation(
-                              child: Icon(
-                                CupertinoIcons.checkmark_shield,
-                                size: shieldSize,
-                                color: Colors.red,
-                              ),
-                            ),
-                          )
-                        : _ShieldIcon(
-                            connected: connected,
-                            size: shieldSize,
-                          ),
+                    icon: _ShieldIcon(
+                      connected: connected,
+                      working: working,
+                      size: shieldSize,
+                    ),
                   ),
                 ),
               ),
@@ -4202,9 +4238,16 @@ class _BrandIconState extends State<_BrandIcon>
 /// is connected, so it is clear at a glance that the node is on and
 /// usable; red x shield when off.
 class _ShieldIcon extends StatefulWidget {
-  const _ShieldIcon({required this.connected, required this.size});
+  const _ShieldIcon({
+    required this.connected,
+    required this.size,
+    this.working = false,
+  });
 
   final bool connected;
+  // karing-v2 (aa 2026-12-27): starting/stopping. Dashed ring and
+  // shield both rotate from the tap, not only once connected.
+  final bool working;
   final double size;
 
   @override
@@ -4218,10 +4261,12 @@ class _ShieldIconState extends State<_ShieldIcon>
     vsync: this,
   );
 
+  bool get _spinning => widget.connected || widget.working;
+
   @override
   void initState() {
     super.initState();
-    if (widget.connected) {
+    if (_spinning) {
       _controller.repeat();
     }
   }
@@ -4229,9 +4274,9 @@ class _ShieldIconState extends State<_ShieldIcon>
   @override
   void didUpdateWidget(_ShieldIcon oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.connected && !_controller.isAnimating) {
+    if (_spinning && !_controller.isAnimating) {
       _controller.repeat();
-    } else if (!widget.connected && _controller.isAnimating) {
+    } else if (!_spinning && _controller.isAnimating) {
       _controller.reset();
     }
   }
@@ -4244,13 +4289,18 @@ class _ShieldIconState extends State<_ShieldIcon>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.connected) {
+    if (!widget.connected && !widget.working) {
       return Icon(
         CupertinoIcons.xmark_shield,
         size: widget.size,
         color: Colors.red,
       );
     }
+    final shield = Icon(
+      CupertinoIcons.checkmark_shield,
+      size: widget.size,
+      color: Colors.green,
+    );
     return SizedBox(
       width: widget.size + 10,
       height: widget.size + 10,
@@ -4265,11 +4315,13 @@ class _ShieldIconState extends State<_ShieldIcon>
               painter: _DashedRingPainter(),
             ),
           ),
-          Icon(
-            CupertinoIcons.checkmark_shield,
-            size: widget.size,
-            color: Colors.green,
-          ),
+          // While starting/stopping the shield itself rotates too
+          // (aa 2026-12-27); connected keeps it still inside the
+          // rotating dashed ring, as before.
+          if (widget.working)
+            RotationTransition(turns: _controller, child: shield)
+          else
+            shield,
         ],
       ),
     );
