@@ -619,12 +619,11 @@ class VPNService {
       return null;
     }
     if (!TsubasaCoreManager.isRunning) {
-      final err = await TsubasaCoreManager.startNative(_current);
+      final err = await TsubasaCoreManager.startSocks(_current);
       if (err != null) {
         return ReturnResultError(err, report: false);
       }
     }
-    await setSystemProxy(false);
     return null;
   }
 
@@ -776,12 +775,9 @@ class VPNService {
   }
 
   static Future<void> setSystemProxy(bool enable) async {
-    // tsubasa原生TUN内部分流，系统代理会把流量截进sing-box占位出站，强制关。
-    if (enable &&
-        _current.type == "tsubasa" &&
-        SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
-      enable = false;
-    }
+    // karing-v2 (aa 2026-12-27): tsubasa now runs as a local SOCKS
+    // outbound inside sing-box, so system proxy must stay ON like
+    // any other node; forcing it off left the browser uncaptured.
     if (Platform.isAndroid) {
       // karing-v2: Android system proxy = proxy-only VPN (http_proxy,
       // no routes) when TUN is off; with TUN on it appends http proxy.
@@ -869,17 +865,9 @@ class VPNService {
     if (testOnlyServiceStart) {
       return false;
     }
-    // karing-v2 (aa 2026-12-27): tsubasa native TUN owns capture
-    // and routing. sing-box must never also build its TUN inbound
-    // (saved global+TUN settings made two adapters fight over the
-    // default route; traffic entered sing-box and died on the
-    // placeholder direct outbound, browser showed no internet
-    // while the tunnel looked connected with ~0 traffic).
-    if (Platform.isWindows &&
-        _current.type == "tsubasa" &&
-        SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
-      return false;
-    }
+    // karing-v2 (aa 2026-12-27): tsubasa is a SOCKS outbound now,
+    // sing-box TUN (global mode) captures and routes into it like
+    // any node; no second adapter fights for the default route.
     // karing-v2: TUN only in global mode, all platforms incl. Windows
     // (aa 2026-12-16). Split mode never captures via TUN; Android
     // keeps proxy-only VPN carrying http_proxy for split rules.
@@ -1461,9 +1449,9 @@ class VPNService {
     // referenced by diversion rules) runs on a real Xray balancer,
     // not silently as urltest. One xray process, one socks inbound
     // per group, combined with a single Xray current node if any.
-    // karing-v2: tsubasa规则（aa 2026-12-25）：当前节点必须是
-    // tsubasa 节点，拉起原生隧道内部分流，不经 SOCKS；没选
-    // tsubasa规则就停掉旧隧道进程。
+    // karing-v2: tsubasa规则（aa 2026-12-25，2026-12-27 改架构）：
+    // 当前节点是 tsubasa 时拉起 yamabiko SOCKS 模式常驻，sing-box
+    // 出站指向它分流；原生 TUN 需管理员且抢路由已弃用。
     if (TsubasaCoreManager.isTsubasa(currentServer) &&
         !testOnlyServiceStart) {
       if (!SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
@@ -1471,11 +1459,10 @@ class VPNService {
             "tsubasa规则开关已关，请打开后再启动 tsubasa 节点",
             report: false);
       }
-      final tsubasaErr = await TsubasaCoreManager.startNative(currentServer);
+      final tsubasaErr = await TsubasaCoreManager.startSocks(currentServer);
       if (tsubasaErr != null) {
         return ReturnResultError(tsubasaErr, report: false);
       }
-      await setSystemProxy(false);
     } else if (Platform.isWindows && !testOnlyServiceStart) {
       await TsubasaCoreManager.stop();
     }
@@ -1674,12 +1661,7 @@ class VPNService {
         experimental["clash_api"] = clashapi;
         experimental["cache_file"] = cachefile;
 
-        if (testOnlyServiceStart ||
-            (Platform.isWindows &&
-                _current.type == "tsubasa" &&
-                SettingManager.getConfig()
-                    .ruleSets
-                    .enableTsubasaRouting)) {
+        if (testOnlyServiceStart) {
           inbounds = inbounds
               .where((inbound) => inbound["type"] != "tun")
               .toList();

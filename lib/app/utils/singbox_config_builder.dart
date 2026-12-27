@@ -2895,10 +2895,20 @@ class SingboxConfigBuilder {
     if (!canBuildOutbound(config)) {
       return null;
     }
-    // karing-v2: tsubasa 节点不进 sing-box（原生隧道内部分流），
-    // 这里只给占位 direct 让配置能生成，流量不经 SOCKS 串联。
+    // karing-v2 (aa 2026-12-27): tsubasa 改走本地 SOCKS 通道。
+    // 原生 adapter/TUN 模式需要管理员权限建网卡、抢默认路由，
+    // 与 sing-box TUN/系统代理互相截流，真机反复出现显示已连接
+    // 但无流量无网络。yamabiko 的 socks-listen 模式不需管理员、
+    // 不建网卡，测延迟已实测经它真往返通；sing-box 把该走节点
+    // 的流量转给它，国内直连/国外进隧道仍由 ka/v2 分流规则定。
     if (config.type == "tsubasa") {
-      return {"type": "direct", "tag": config.tag};
+      return {
+        "type": "socks",
+        "tag": config.tag,
+        "server": "127.0.0.1",
+        "server_port": 10820,
+        "version": "5",
+      };
     }
     //singbox导入的,老的数据可能存在raw里的tag和config里的tag没有同步的情况,这里订正一下
     if (config.raw["tag"] != config.tag) {

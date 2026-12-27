@@ -24,6 +24,8 @@ class TsubasaCoreManager {
   static String _diagLogPath = "";
 
   static bool get isRunning => _process != null;
+  // Local SOCKS port sing-box dials for the tsubasa outbound.
+  static const int socksPort = 10820;
   static String get currentTag => _currentTag;
   static String get lastExitInfo => _lastExitInfo;
 
@@ -214,6 +216,95 @@ class TsubasaCoreManager {
     return null;
   }
 
+  /// karing-v2 (aa 2026-12-27): run yamabiko in socks-listen mode
+  /// as the permanent tsubasa channel. No adapter, no admin rights,
+  /// no default-route fight: sing-box captures (system proxy / TUN
+  /// in global mode), splits domestic-direct vs tunnel by ka/v2
+  /// rules, and dials this SOCKS outbound for tunnel traffic. The
+  /// latency probe already proved this path end to end. Returns
+  /// null on success, a Chinese reason on failure.
+  static Future<String?> startSocks(ProxyConfig server) async {
+    if (!Platform.isWindows) {
+      return "tsubasa规则第一期只支持 Windows，安卓请先用 ka/v2 规则";
+    }
+    if (_process != null && _currentTag == server.tag) {
+      return null;
+    }
+    await stop();
+    final exe = exePath();
+    if (!await File(exe).exists()) {
+      return "找不到 yamabiko.exe：请把官方 yamabiko 程序放到 KAV2 程序目录下再启动 tsubasa 节点";
+    }
+    final raw = server.raw is Map
+        ? (server.raw as Map).map((k, v) => MapEntry(k.toString(), v))
+        : <String, dynamic>{};
+    if ((raw["server"] ?? "").toString().isEmpty ||
+        (raw["password"] ?? "").toString().isEmpty) {
+      return "tsubasa 节点不完整：缺少服务器地址或密码，请重新导入 tsubasa:// 链接";
+    }
+    final profileDir = await PathUtils.profileDir();
+    final configPath = path.join(profileDir, "yamabiko.toml");
+    _diagLogPath = path.join(profileDir, "yamabiko.log");
+    try {
+      await File(_diagLogPath).writeAsString("");
+      await File(configPath)
+          .writeAsString(buildSocksToml(raw, socksPort), flush: true);
+    } catch (err) {
+      return "写 tsubasa 配置失败：$err";
+    }
+    _diag("startSocks tag=${server.tag} port=$socksPort");
+    Process process;
+    try {
+      process = await Process.start(exe, ["-config", configPath],
+          workingDirectory: PathUtils.exeDir());
+    } catch (err) {
+      return "启动 yamabiko.exe 失败：$err";
+    }
+    _process = process;
+    _currentTag = server.tag;
+    _stderrTail = "";
+    process.stderr.transform(utf8.decoder).listen((data) {
+      _stderrTail = _stderrTail + data;
+      if (_stderrTail.length > 4000) {
+        _stderrTail = _stderrTail.substring(_stderrTail.length - 4000);
+      }
+      Log.w("yamabiko: $data");
+      _diag("stderr: ${data.trim()}");
+    });
+    process.stdout.transform(utf8.decoder).listen((data) {
+      Log.d("yamabiko: $data");
+      _diag("stdout: ${data.trim()}");
+    });
+    var exited = false;
+    process.exitCode.then((code) {
+      exited = true;
+      if (identical(_process, process)) {
+        _process = null;
+        _currentTag = "";
+        _lastExitInfo =
+            "yamabiko 已退出 code=$code ${_stderrTail.trim()}".trim();
+        _diag("exit code=$code stderr=${_stderrTail.trim()}");
+      }
+    });
+    // Wait until the SOCKS port actually listens (or the core dies):
+    // sing-box must not go green dialing a dead outbound.
+    for (var i = 0; i < 100 && !exited; i++) {
+      try {
+        final s = await Socket.connect("127.0.0.1", socksPort,
+            timeout: const Duration(milliseconds: 50));
+        await s.close();
+        _lastExitInfo = "";
+        _diag("startSocks ok pid=${process.pid}");
+        return null;
+      } catch (_) {
+        await Future.delayed(const Duration(milliseconds: 50));
+      }
+    }
+    await Future.delayed(const Duration(milliseconds: 50));
+    _diag("startSocks failed exited=$exited stderr=${_stderrTail.trim()}");
+    return "yamabiko 启动失败：${_stderrTail.trim()}";
+  }
+
   static Future<void> stop() async {
     _resetNic();
     final process = _process;
@@ -247,6 +338,10 @@ class TsubasaCoreManager {
   /// 读 Windows 网卡计数，返回隧道启动以来 (上行, 下行, 网卡名)。
   /// 优先名字像虚拟网卡的，找不到取增量最大的那块。
   static Future<(int, int, String)?> trafficCounters() async {
+    // SOCKS architecture: traffic flows through sing-box, its own
+    // connection/traffic counters are the real ones now.
+    return null;
+    // ignore: dead_code
     if (!Platform.isWindows || _process == null) return null;
     final now = DateTime.now();
     if (_nicAt != null &&
@@ -339,12 +434,8 @@ class TsubasaCoreManager {
     if (uri == null || uri.host.isEmpty) return null;
     final timeout = Duration(seconds: timeoutSec.clamp(3, 15));
     if (_process != null) {
-      // 隧道在跑：直连请求经 TUN 计时；失败再用 TLS 握手计时兜底，
-      // 不再拉第二个 yamabiko（会与原生 TUN 冲突导致 -1/卡住）。
-      final direct = await _httpDelayDirect(uri, timeout)
-          .timeout(timeout + const Duration(seconds: 2), onTimeout: () => null);
-      if (direct != null) return direct;
-      return _tlsDelay(uri.host, timeout);
+      // SOCKS 通道在跑：经它测真往返，不拉第二个 yamabiko。
+      return _httpDelayViaSocks(socksPort, uri, timeout);
     }
     final exe = exePath();
     if (!await File(exe).exists()) return null;
@@ -356,12 +447,12 @@ class TsubasaCoreManager {
       return null;
     }
     final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final socksPort = probe.port;
+    final probePort = probe.port;
     await probe.close();
     final profileDir = await PathUtils.profileDir();
     final configPath = path.join(profileDir, "yamabiko-latency.toml");
     await File(configPath)
-        .writeAsString(buildSocksToml(raw, socksPort), flush: true);
+        .writeAsString(buildSocksToml(raw, probePort), flush: true);
     Process? process;
     try {
       process = await Process.start(exe, ["-config", configPath],
@@ -382,7 +473,7 @@ class TsubasaCoreManager {
       var listening = false;
       for (var i = 0; i < 80 && !exited; i++) {
         try {
-          final s = await Socket.connect("127.0.0.1", socksPort,
+          final s = await Socket.connect("127.0.0.1", probePort,
               timeout: const Duration(milliseconds: 50));
           await s.close();
           listening = true;
@@ -400,7 +491,7 @@ class TsubasaCoreManager {
       int? warmup;
       for (var attempt = 0; attempt < 4 && !exited; attempt++) {
         final ms = await _httpDelayViaSocks(
-            socksPort, uri, const Duration(seconds: 6));
+            probePort, uri, const Duration(seconds: 6));
         if (ms != null) {
           // 第一次含隧道会话建立，只作预热；第二次才是真延迟。
           if (warmup != null) return ms;
@@ -431,37 +522,7 @@ class TsubasaCoreManager {
     }
   }
 
-  static Future<int?> _httpDelayDirect(Uri uri, Duration timeout) async {
-    final client = HttpClient()
-      ..connectionTimeout = timeout
-      ..findProxy = (_) => "DIRECT";
-    final sw = Stopwatch()..start();
-    try {
-      final req = await client.getUrl(uri).timeout(timeout);
-      final resp = await req.close().timeout(timeout);
-      await resp.drain<void>().timeout(timeout);
-      sw.stop();
-      return sw.elapsedMilliseconds;
-    } catch (_) {
-      return null;
-    } finally {
-      client.close(force: true);
-    }
-  }
 
-  static Future<int?> _tlsDelay(String host, Duration timeout) async {
-    final sw = Stopwatch()..start();
-    try {
-      final socket = await SecureSocket.connect(host, 443, timeout: timeout)
-          .timeout(timeout);
-      sw.stop();
-      socket.destroy();
-      return sw.elapsedMilliseconds;
-    } catch (err) {
-      Log.w("tsubasa tls delay: $err");
-      return null;
-    }
-  }
 
   /// 最小 TLS ClientHello（带 SNI），只为让目标服务器回包测往返，
   /// 不做完整握手。服务器回 ServerHello 或 alert 都算到达。
