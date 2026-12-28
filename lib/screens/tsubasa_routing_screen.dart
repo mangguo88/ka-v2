@@ -68,7 +68,7 @@ class _TsubasaRoutingScreenState
     super.dispose();
   }
 
-  Widget _section(String title, String hint, TextEditingController c) {
+  Widget _section(String title, String hint, TextEditingController c, String template) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
       child: Column(
@@ -94,9 +94,9 @@ class _TsubasaRoutingScreenState
             controller: c,
             minLines: 4,
             maxLines: 10,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              hintText: "每行一条",
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              hintText: template,
             ),
           ),
         ],
@@ -157,7 +157,7 @@ class _TsubasaRoutingScreenState
                                 padding:
                                     const EdgeInsets.fromLTRB(10, 0, 10, 0),
                                 child: Text(
-                                  "tsubasa 专属分流，单独存 tsubasa_routing.json。仅当前节点是 tsubasa 时生效，排在 ka/v2 规则之前，先匹配先赢；普通节点不受影响。保存后下次重连生效。\n写法：example.com 域名后缀；domain:example.com 完整域名；keyword:ads 关键字；geosite:cn / geoip:cn 规则集；1.2.3.4 或 1.2.3.0/24 IP/网段；# 开头是注释。",
+                                  "选 tsubasa 节点时：专属规则没填，默认用上一次的 ka/v2 分流规则并在左侧显示；填了，默认用 tsubasa 分流规则。两种情况都能在左侧面板改用其他分流规则。现在走本地 SOCKS 通道、分流由 sing-box 做，所以 tsubasa 节点也能用 ka/v2 规则。专属规则排在 ka/v2 之前，先匹配先赢，没命中继续按 ka/v2；手动选 ka/v2 时专属不叠加。仅 tsubasa 节点生效，保存后下次重连生效。\n写法：example.com 域名后缀；domain:example.com 完整域名；keyword:ads 关键字；geosite:cn / geoip:cn 规则集；1.2.3.4 或 1.2.3.0/24 IP/网段；# 开头是注释。",
                                   style: const TextStyle(
                                     fontSize:
                                         ThemeConfig.kFontSizeListSubItem,
@@ -191,9 +191,9 @@ class _TsubasaRoutingScreenState
                                   ],
                                 ),
                               ),
-                              _section("直连", "命中的域名/IP 不进隧道，走本地网络。", _direct),
-                              _section("进隧道", "命中的域名/IP 强制走 tsubasa 隧道。", _proxy),
-                              _section("拦截", "命中的域名/IP 直接拦截，不连接。", _block),
+                              _section("直连", "命中的域名/IP 不进隧道，走本地网络。", _direct, "# 示例：照着改，每行一条，# 开头不生效\nbaidu.com\ndomain:www.qq.com\ngeosite:cn\ngeoip:cn\n192.168.0.0/16"),
+                              _section("进隧道", "命中的域名/IP 强制走 tsubasa 隧道。", _proxy, "# 示例：照着改，每行一条，# 开头不生效\nyoutube.com\ndomain:www.google.com\nkeyword:google\ngeosite:google\n1.2.3.4"),
+                              _section("拦截", "命中的域名/IP 直接拦截，不连接。", _block, "# 示例：照着改，每行一条，# 开头不生效\ndoubleclick.net\ndomain:ads.example.com\nkeyword:ads\ngeosite:category-ads-all"),
                               Padding(
                                 padding:
                                     const EdgeInsets.fromLTRB(10, 16, 10, 20),

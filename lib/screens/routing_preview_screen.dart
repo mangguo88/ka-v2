@@ -106,7 +106,11 @@ class _RoutingPreviewScreenState
           var section = _PreviewSection();
           section.title = "tsubasa规则";
           bool currentIsTsubasa = VPNService.getCurrent().type == "tsubasa";
-          if (!setting.ruleSets.enableTsubasaRouting ||
+          if (setting.ruleSets.selectedRule != "tsubasa") {
+            var row = _PreviewRow();
+            row.name = "当前选的是 ka/v2 规则，专属不叠加";
+            section.rows.add(row);
+          } else if (!setting.ruleSets.enableTsubasaRouting ||
               !tsubasaRouting.enable) {
             var row = _PreviewRow();
             row.name = "开关已关，不生效";

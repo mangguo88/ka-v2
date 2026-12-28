@@ -151,7 +151,7 @@ class GroupItemSwitch extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
-        if ((options.tips != null) && options.tips!.isNotEmpty) ...[
+        if (!options.tipsAtEnd && (options.tips != null) && options.tips!.isNotEmpty) ...[
           InkWell(
             onTap: () {
               DialogUtils.showAlertDialog(context, options.tips!);
@@ -186,6 +186,18 @@ class GroupItemSwitch extends StatelessWidget {
             ),
           ),
         ),
+        if (options.tipsAtEnd && (options.tips != null) && options.tips!.isNotEmpty) ...[
+          InkWell(
+            onTap: () {
+              DialogUtils.showAlertDialog(context, options.tips!);
+            },
+            child: Tooltip(
+              message: options.tips,
+              child: const Icon(Icons.info_outlined, size: 26),
+            ),
+          ),
+          const SizedBox(width: 5),
+        ],
         SizedBox(
           width: 60,
           child: SquareSwitch(

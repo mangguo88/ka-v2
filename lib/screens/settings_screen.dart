@@ -706,6 +706,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             GroupItemOptions(
               switchOptions: GroupItemSwitchOptions(
                 name: tcontext.SettingsScreen.hideAfterLaunch,
+                tips: "打开后藏到托盘，点托盘图标再打开。",
+                tipsAtEnd: true,
                 switchValue: settingConfig.ui.hideAfterLaunch,
                 onSwitch: (bool value) async {
                   settingConfig.ui.hideAfterLaunch = value;
@@ -716,6 +718,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             GroupItemOptions(
               switchOptions: GroupItemSwitchOptions(
                 name: tcontext.SettingsScreen.autoConnectAfterLaunch,
+                tips: "现在打开软件不会自动连接、避免抢其他代理流量，要自己点盾牌，这个开关目前不生效。",
+                tipsAtEnd: true,
                 switchValue: settingConfig.autoConnectAfterLaunch,
                 onSwitch: (bool value) async {
                   settingConfig.autoConnectAfterLaunch = value;
@@ -726,6 +730,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             GroupItemOptions(
               switchOptions: GroupItemSwitchOptions(
                 name: tcontext.SettingsScreen.autoSetSystemProxy,
+                tips: "启动节点后自动把系统代理指向 KAV2，停节点自动关；关了要手动设。",
+                tipsAtEnd: true,
                 switchValue: settingConfig.proxy.autoSetSystemProxy,
                 onSwitch: (bool value) async {
                   settingConfig.proxy.autoSetSystemProxy = value;
@@ -737,6 +743,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               GroupItemOptions(
                 switchOptions: GroupItemSwitchOptions(
                   name: tcontext.SettingsScreen.bypassSystemProxy,
+                tips: "名单里的域名直连不进分流，关了名单不生效。",
+                tipsAtEnd: true,
                   switchValue: settingConfig.proxy.bypassSystemProxy,
                   onSwitch: (bool value) async {
                     settingConfig.proxy.bypassSystemProxy = value;
@@ -747,6 +755,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               GroupItemOptions(
                 pushOptions: GroupItemPushOptions(
                   name: tcontext.SettingsScreen.bypassSystemProxyDomain,
+                  tips: "点进去编辑名单，每行一个，上面开关打开才生效。",
+                  tipsAtEnd: true,
                   onPush: () async {
                     await Navigator.push(
                       context,
@@ -767,6 +777,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               GroupItemOptions(
                 switchOptions: GroupItemSwitchOptions(
                   name: tcontext.SettingsScreen.disconnectWhenQuit,
+                tips: "退出时自动停节点、关系统代理，恢复直连。",
+                tipsAtEnd: true,
                   switchValue: settingConfig.proxy.disconnectWhenQuit,
                   onSwitch: (bool value) async {
                     settingConfig.proxy.disconnectWhenQuit = value;
@@ -779,6 +791,8 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               GroupItemOptions(
                 switchOptions: GroupItemSwitchOptions(
                   name: tcontext.SettingsScreen.autoAddToFirewall,
+                tips: "给 KAV2 和核心加防火墙放行，打开需管理员权限。",
+                tipsAtEnd: true,
                   switchValue: settingConfig.proxy.autoAddToFirewall,
                   onSwitch: (bool value) async {
                     if (value) {

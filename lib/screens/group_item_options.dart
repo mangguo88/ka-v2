@@ -86,12 +86,14 @@ class GroupItemSwitchOptions {
     this.onSwitch,
     required this.switchValue,
     this.enabled = true,
+    this.tipsAtEnd = false,
   });
 
   final String name;
   final String? tips;
   final bool? reddot;
   final bool? switchValue;
+  final bool tipsAtEnd;
   // kav2: false 时整行变灰、开关不能点（tsubasa规则选中时 v2/ka 灰）。
   final bool enabled;
 

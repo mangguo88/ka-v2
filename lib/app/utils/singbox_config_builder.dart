@@ -1865,6 +1865,7 @@ class SingboxConfigBuilder {
             o["server_port"] == 10820);
         var tsubasaRouting = TsubasaRouting.loadSync();
         if (currentIsTsubasa &&
+            setting.ruleSets.selectedRule == "tsubasa" &&
             setting.ruleSets.enableTsubasaRouting &&
             tsubasaRouting.enable &&
             !tsubasaRouting.isEmpty) {

@@ -38,6 +38,7 @@ import 'package:kav2/app/utils/http_utils.dart';
 import 'package:kav2/app/utils/local_notifications_utils.dart';
 import 'package:kav2/app/utils/local_storage.dart';
 import 'package:kav2/app/utils/log.dart';
+import 'package:kav2/app/utils/tsubasa_routing_utils.dart';
 import 'package:kav2/app/utils/main_channel_utils.dart';
 import 'package:kav2/app/utils/move_to_background_utils.dart';
 import 'package:kav2/app/utils/network_utils.dart';
@@ -2008,7 +2009,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // 自动切回上次 ka/v2 并恢复可选（aa 2026-12-26）。
     final ruleSets = SettingManager.getConfig().ruleSets;
     if (server.type == "tsubasa") {
-      ruleSets.applyTsubasaRouting();
+      // kav2 (aa 2026-12-28): 专属填了默认 tsubasa 规则，
+      // 没填默认上一次 ka/v2 并显示出来。
+      var tr = TsubasaRouting.loadSync();
+      if (tr.enable && !tr.isEmpty) {
+        ruleSets.applyTsubasaRouting();
+      } else {
+        ruleSets.restoreNonTsubasaRouting();
+      }
     } else {
       ruleSets.restoreNonTsubasaRouting();
     }
@@ -2810,8 +2818,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // kav2: label shows selected rule type + scheme
       // (aa 2026-12-13), e.g. v2 / V4-绕过大陆.
       final ruleSetsLabel = SettingManager.getConfig().ruleSets;
-      final modeLabel = _currentServer.type == "tsubasa" &&
-              ruleSetsLabel.enableTsubasaRouting
+      final modeLabel = ruleSetsLabel.selectedRule == "tsubasa" 
           ? "tsubasa · 隧道分流"
           : ruleSetsLabel.lastNonTsubasaV2
           ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
@@ -2927,10 +2934,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 SettingConfig.proxyModeGlobal;
             // kav2: only the rule in use is green+checked,
             // others black (aa 2026-12-26); switches all stay on.
-            final activeTsubasa =
-                _currentServer.type == "tsubasa" &&
-                ruleSets.enableTsubasaRouting;
-            final activeV2 = !activeTsubasa && ruleSets.lastNonTsubasaV2;
+            final activeTsubasa = ruleSets.selectedRule == "tsubasa";
+            final activeV2 = ruleSets.selectedRule == "v2";
             final activeKa = !activeTsubasa && !activeV2;
             return [
               // kav2：分流选中谁谁变绿色，未选正常色不灰
@@ -2989,7 +2994,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               PopupMenuItem(
                 value: "tsubasa",
                 child: Text(
-                  "tsubasa规则${activeTsubasa ? " ✓" : ""}",
+                  "tsubasa规则${activeTsubasa ? " ✓" : (TsubasaRouting.loadSync().isEmpty ? "（未填）" : "")}",
                   style: activeTsubasa
                       ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                       : null,
@@ -3745,9 +3750,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final double totalWidth =
         _rightPanelFolded ? 36 : 8 + _rightPanelWidth!;
     final double tableFullWidth = (leftToolbar ? 64 : 0) + 751;
-    final double revealWidth = (!_rightPanelFolded && _rightPanelForceFull)
+    // kav2 (aa 2026-12-28): 折叠符号始终贴最右展示，
+    // 窗口放大缩小都不藏。
+    final double revealWidth = _rightPanelFolded
         ? totalWidth
-        : (windowWidth - tableFullWidth).clamp(0, totalWidth);
+        : (_rightPanelForceFull
+              ? totalWidth
+              : (windowWidth - tableFullWidth).clamp(0, totalWidth));
     if (revealWidth <= 0) {
       return const SizedBox.shrink();
     }

@@ -1664,12 +1664,15 @@ class SettingConfigItemRuleSets {
   bool enableTsubasaRouting = true;
   // kav2: tsubasa 前上次用的 ka/v2，选回 sing-box 节点自动恢复。
   bool lastNonTsubasaV2 = false;
+  // kav2 (aa 2026-12-28): 当前选中规则 tsubasa/v2/ka。
+  String selectedRule = "ka";
 
   // aa 2026-12-26：三个开关全部默认打开、都能点不灰，不互斥关；
   // 生效哪套按当前节点类型（tsubasa 节点走隧道分流，sing-box
   // 节点走 v2+ka），开关只管这套规则启不启用。
   void applyTsubasaRouting() {
     enableTsubasaRouting = true;
+    selectedRule = "tsubasa";
   }
 
   void applyNonTsubasaRouting(bool v2) {
@@ -1679,6 +1682,7 @@ class SettingConfigItemRuleSets {
       enableKaDiversion = true;
     }
     lastNonTsubasaV2 = v2;
+    selectedRule = v2 ? "v2" : "ka";
   }
 
   void restoreNonTsubasaRouting() =>
@@ -1701,6 +1705,7 @@ class SettingConfigItemRuleSets {
       'enable_v2ray_routing': enableV2rayRouting,
       'enable_tsubasa_routing': enableTsubasaRouting,
       'last_non_tsubasa_v2': lastNonTsubasaV2,
+      'selected_rule': selectedRule,
       'rule_switches_all_on_v1': true,
       'auto_append_region_geosite': autoAppendRegionGeoSite,
       'auto_append_region_geoip': autoAppendRegionGeoIp,
@@ -1734,6 +1739,9 @@ class SettingConfigItemRuleSets {
       enableTsubasaRouting = true;
     }
     lastNonTsubasaV2 = map["last_non_tsubasa_v2"] ?? enableV2rayRouting;
+    selectedRule = ["tsubasa", "v2", "ka"].contains(map["selected_rule"])
+        ? map["selected_rule"]
+        : (lastNonTsubasaV2 ? "v2" : "ka");
     autoAppendRegionGeoSite = map["auto_append_region_geosite"] ?? true;
     autoAppendRegionGeoIp = map["auto_append_region_geoip"] ?? true;
     useRemoteGeoSite = map["use_remote_geosite"] ?? false;
