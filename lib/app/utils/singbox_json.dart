@@ -5350,6 +5350,8 @@ class SingboxJsonOptions {
   // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
   SingboxJsonOutboundAnytlsOptions? anytls;
   SingboxJsonOutboundNaiveOptions? naive;
+  // karing-v2 (aa 2026-12-28)：tsubasa 等无专用结构的字段原样带出。
+  Map<String, dynamic>? extra;
 
   SingboxJsonOptions(
       {this.tag = "", this.type = "", this.server = "", this.server_port = 0});
@@ -5411,6 +5413,9 @@ class SingboxJsonOptions {
     }
     if (naive != null) {
       ret.addAll(naive!.toJson());
+    }
+    if (extra != null) {
+      ret.addAll(extra!);
     }
     return ret;
   }

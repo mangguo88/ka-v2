@@ -27,14 +27,19 @@ class ProxyConfig extends SingboxOutboundOptions {
 
   Map<String, dynamic> toJson() {
     if (raw != null) {
+      // karing-v2 (aa 2026-12-28 全面排查)：外层字段放 raw 之后。
+      // raw 里也存着 groupid/tag/latency 等同名键（导入/重载后
+      // 就有），原来 ...raw 在最后会把合并分组、改名、克隆清延迟
+      // 的新值盖回旧值，重启后节点 groupid 指向已删分组删不掉。
       return {
+        ...raw,
+        'tag': tag,
         'groupid': groupid,
         'attach': attach,
         'latency': latency,
         'latency_time': latencyTime,
         'outlet_ip': outletip,
         'outlet_region': outletregion,
-        ...raw
       };
     }
     return {

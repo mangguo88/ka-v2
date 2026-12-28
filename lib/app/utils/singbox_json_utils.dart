@@ -35,6 +35,11 @@ class SingboxJsonUtils {
       SingboxOutboundType.tor.name,
       SingboxOutboundType.ssh.name,
       SingboxOutboundType.shadowsocksr.name,
+      // karing-v2 (aa 2026-12-28 全面排查)：tsubasa/anytls/naive
+      // 以前不在白名单，sing-box JSON 订阅里被静默丢弃。
+      "tsubasa",
+      "anytls",
+      "naive",
     };
     var outbounds = json["outbounds"];
     try {

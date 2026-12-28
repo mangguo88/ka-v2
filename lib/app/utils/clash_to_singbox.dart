@@ -43,6 +43,7 @@ abstract final class ClashToSingbox {
         "fun": convertAnytls
       },
       "naive": {"type": SingboxOutboundType.naive.name, "fun": convertNaive},
+      "tsubasa": {"type": "tsubasa", "fun": convertTsubasa},
     };
     dynamic obj = typeMap[clash.type];
     if (obj == null) {
@@ -1003,4 +1004,28 @@ abstract final class ClashToSingbox {
     }
     return 0;
   }
+
+  static ReturnResultError? convertTsubasa(
+      ClashYamlOubboundOptions clash, SingboxJsonOptions singbox) {
+    final t = clash.tsubasa ?? {};
+    if ((t["password"] ?? "").toString().isEmpty) {
+      return ReturnResultError("tsubasa missing password");
+    }
+    singbox.extra = {
+      "password": t["password"],
+      "obfs": t["obfs"] ?? "",
+      "look": t["look"] ?? "",
+      "sni": t["sni"] ?? t["look-name"] ?? "",
+      "tun_addr": t["tun_addr"] ?? t["ip"] ?? "",
+      "transport": t["transport"] ?? t["x-transport"] ?? "",
+      "fec": t["fec"] ?? "",
+      "cc": t["cc"] ?? "",
+      "streams": t["streams"] ?? "",
+      "hop": t["hop"] ?? "",
+      "paths": t["paths"] ?? "",
+      "hello": t["hello"] ?? "",
+    };
+    return null;
+  }
 }
+

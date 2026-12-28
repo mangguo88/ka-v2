@@ -2188,6 +2188,7 @@ class GroupPillsBar extends StatefulWidget {
     required this.onGroupsChanged,
     this.onCreateServer,
     this.onPasteServersToGroup,
+    this.onImportTextToGroup,
   });
 
   final List<ServerConfigGroupItem> groups;
@@ -2205,6 +2206,7 @@ class GroupPillsBar extends StatefulWidget {
   /// karing-v2：从剪贴板导入分享链接到指定分组（aa 2026-12-07）：
   /// 分组菜单“创建节点”里的剪贴板导入。
   final void Function(String groupid)? onPasteServersToGroup;
+  final void Function(String groupid, String text)? onImportTextToGroup;
 
   /// 新建分组（表格头“新建分组”按钮与胶囊“+”共用）：弹输入框，
   /// 建一个空的新分组，建好后调 onCreated(新分组 id)。
@@ -2583,13 +2585,19 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
   /// karing-v2：扫码添加节点到指定分组（aa 2026-12-07）：打开扫码页，
   /// 扫到链接后解析进该分组。
   Future<void> _scanQrcodeToGroup(String groupid) async {
-    await Navigator.push(
+    // karing-v2 (aa 2026-12-28 全面排查)：以前扫完不接返回值，
+    // 扫到的链接直接丢弃；现在接住结果解析进该分组。
+    final result = await Navigator.push<QrcodeScanResult>(
       context,
       MaterialPageRoute(
         settings: AddProfileByScanQrcodeScanScreen.routeSettings(),
         builder: (context) => const AddProfileByScanQrcodeScanScreen(),
       ),
     );
+    final text = result?.qrcode?.trim() ?? "";
+    if (text.isNotEmpty && mounted) {
+      widget.onImportTextToGroup?.call(groupid, text);
+    }
     widget.onGroupsChanged();
   }
 
@@ -3343,6 +3351,10 @@ class ServerTableCardState extends State<ServerTableCard> {
   // Ctrl+C 用）分开记：当前节点是实心主题色底，多选节点是浅色主题色底，
   // 两者视觉不冲突；单击单行会清掉多选（标准行为）。
   final Set<String> _multiSelectedTags = {};
+  // karing-v2 (aa 2026-12-28 全面排查)：多选键用 groupid|tag，
+  // “所有”页两组同名节点不再串选/误删另一组。
+  static String _selKey(ProxyConfig server) =>
+      "${server.groupid}|${server.tag}";
   // karing-v2：框选/九宫格拖动共用——行/卡片的 GlobalKey（按 tag 索引），
   // 供框选命中测试和九宫格拖动落点判断用；只建可见项的 key。
   final Map<String, GlobalKey> _itemKeys = {};
@@ -3596,14 +3608,14 @@ class ServerTableCardState extends State<ServerTableCard> {
     final effectiveServers = hideInvalid
         ? freshServers.where((s) => !_isInvalidServer(s)).toList()
         : freshServers;
-    final newTags = effectiveServers.map((e) => e.tag).toSet();
-    final oldTags = _orderedServers.map((e) => e.tag).toSet();
+    final newTags = effectiveServers.map(_selKey).toSet();
+    final oldTags = _orderedServers.map(_selKey).toSet();
     if (newTags.length == oldTags.length &&
         newTags.containsAll(oldTags)) {
       return;
     }
     final byTag = <String, ProxyConfig>{
-      for (final s in effectiveServers) s.tag: s,
+      for (final s in effectiveServers) _selKey(s): s,
     };
     // karing-v2：分组换了/节点集合变了，顺序是新列表的原始顺序，
     // 不再是按延迟排过的，排序图标恢复未激活、恢复原样的快照作废。
@@ -3611,14 +3623,16 @@ class ServerTableCardState extends State<ServerTableCard> {
     _originalOrder = [];
     _orderedServers = [
       ..._orderedServers
-          .where((s) => byTag.containsKey(s.tag))
-          .map((s) => byTag[s.tag]!),
-      ...effectiveServers.where((s) => !oldTags.contains(s.tag)),
+          .where((s) => byTag.containsKey(_selKey(s)))
+          .map((s) => byTag[_selKey(s)]!),
+      ...effectiveServers
+          .where((s) => !_orderedServers.any((o) => _selKey(o) == _selKey(s))),
     ];
     // karing-v2：多选集合跟着剪枝——切分组/删节点后不在当前页的
     // tag 自动掉出多选，不留僵尸选中；行/卡片的 key 也一起剪掉。
-    _multiSelectedTags.retainAll(newTags);
-    _itemKeys.removeWhere((tag, _) => !newTags.contains(tag));
+    _multiSelectedTags.retainAll(effectiveServers.map(_selKey).toSet());
+    _itemKeys.removeWhere(
+        (tag, _) => !effectiveServers.any((e) => e.tag == tag));
   }
 
   void _saveWidths() {
@@ -3963,7 +3977,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     setState(() {
       _multiSelectedTags
         ..clear()
-        ..addAll(_orderedServers.map((e) => e.tag));
+        ..addAll(_orderedServers.map(_selKey));
     });
   }
 
@@ -4081,7 +4095,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     for (final server in _orderedServers) {
       final rect = _itemRect(server.tag);
       if (rect != null && globalRect.overlaps(rect)) {
-        selected.add(server.tag);
+        selected.add(_selKey(server));
       }
     }
     _multiSelectedTags
@@ -4304,7 +4318,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     if (_multiSelectedTags.isNotEmpty) {
       final selected = _orderedServers
-          .where((e) => _multiSelectedTags.contains(e.tag))
+          .where((e) => _multiSelectedTags.contains(_selKey(e)))
           .toList();
       final links = <String>[];
       var skipped = 0;
@@ -5000,6 +5014,32 @@ class ServerTableCardState extends State<ServerTableCard> {
             : Uri.encodeComponent(password);
         final scheme = map["quic"] == true ? "naive+quic" : "naive+https";
         return "$scheme://$userinfo@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
+      case "tsubasa":
+        // karing-v2 (aa 2026-12-28)：隧道节点也能复制导出。格式与
+        // 导入解析一一对应（v2ray_txt_utils 的 tsubasa 分支）：
+        // tsubasa://密码@服务器:端口?obfs/look/sni/ip/速度参数#备注，
+        // 存了的参数全带上，复制出去再导入不丢速度参数。
+        final password = _s(map, "password");
+        if (password.isEmpty) {
+          return null;
+        }
+        final params = <String, String>{
+          "obfs": _s(map, "obfs"),
+          "look": _s(map, "look"),
+          "sni": _s(map, "sni"),
+          "ip": _s(map, "tun_addr"),
+          "x-transport": _s(map, "transport").isNotEmpty
+              ? _s(map, "transport")
+              : _s(map, "x-transport"),
+          "fec": _s(map, "fec"),
+          "cc": _s(map, "cc"),
+          "streams": _s(map, "streams"),
+          "hop": _s(map, "hop"),
+          "paths": _s(map, "paths"),
+          "hello": _s(map, "hello"),
+        };
+        final query = _q(params);
+        return "tsubasa://${Uri.encodeComponent(password)}@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
       default:
         return null;
     }
@@ -5032,10 +5072,10 @@ class ServerTableCardState extends State<ServerTableCard> {
           );
     // karing-v2：全选/多选时右键菜单作用于全部选中节点，其他情况
     // 只作用于单个（aa 2026-12-22）。右键的节点不在多选里时按单节点。
-    final selected = _multiSelectedTags.contains(server.tag) &&
+    final selected = _multiSelectedTags.contains(_selKey(server)) &&
             _multiSelectedTags.length > 1
         ? _orderedServers
-            .where((e) => _multiSelectedTags.contains(e.tag))
+            .where((e) => _multiSelectedTags.contains(_selKey(e)))
             .toList()
         : [server];
     final batch = selected.length > 1;
@@ -5298,6 +5338,24 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// karing-v2：批量删除选中节点（aa 2026-12-22 多选右键）：
   /// 一次确认删全部，清收藏/最近，清多选。
+  // karing-v2 (aa 2026-12-28 全面排查)：删掉正在运行的节点先
+  // 停服务（含 yamabiko 隧道）并清当前节点，不然删完还在跑、
+  // 再点盾牌能把已删节点复活。
+  Future<void> _stopIfDeletingCurrent(List<ProxyConfig> deleting) async {
+    final current = VPNService.getCurrent();
+    final hit = deleting.any(
+        (e) => e.groupid == current.groupid && e.tag == current.tag);
+    if (!hit) {
+      return;
+    }
+    if (await VPNService.getStarted()) {
+      await VPNService.stop();
+    } else {
+      await TsubasaCoreManager.stop();
+    }
+    VPNService.setCurrent(ProxyConfig());
+  }
+
   Future<void> _deleteSelected(List<ProxyConfig> selected) async {
     final ok = await DialogUtils.showConfirmDialog(
       context,
@@ -5306,6 +5364,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (ok != true || !mounted) {
       return;
     }
+    await _stopIfDeletingCurrent(selected);
     final use = ServerManager.getUse();
     for (final item in selected) {
       final group = ServerManager.getByGroupId(item.groupid);
@@ -5343,6 +5402,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       await DialogUtils.showAlertDialog(context, "找不到该节点所在分组");
       return;
     }
+    await _stopIfDeletingCurrent([server]);
     group.servers.removeWhere((e) => e.tag == server.tag);
     final use = ServerManager.getUse();
     use.fav.removeWhere(
@@ -5400,10 +5460,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     // 补全；创建菜单里原来没有这两个协议）。
     final isAnytls = type == "anytls";
     final isNaive = type == "naive";
+    final isTsubasa = type == "tsubasa";
     final showUserPass = type == "socks" || type == "http" || isNaive;
     final showMethodPass = type == "shadowsocks" || type == "shadowsocksr";
     final showPasswordOnly =
-        isTrojan || isHy2 || type == "shadowtls" || isAnytls;
+        isTrojan || isHy2 || type == "shadowtls" || isAnytls || isTsubasa;
     final showAuth = isHy1;
     final showUuid = isVless || isVmess || isTuic;
     final showTuicPass = isTuic;
@@ -5442,6 +5503,23 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     final userCtl = TextEditingController(text: _s(raw, "username"));
     final passCtl = TextEditingController(text: _s(raw, "password"));
+    // karing-v2 (aa 2026-12-28)：tsubasa 参数编辑框，值就是导入
+    // 链接里那套，保存写回 raw 同名字段，不丢速度参数。
+    final tsubasaObfsCtl = TextEditingController(text: _s(raw, "obfs"));
+    final tsubasaLookCtl = TextEditingController(text: _s(raw, "look"));
+    final tsubasaSniCtl = TextEditingController(text: _s(raw, "sni"));
+    final tsubasaIpCtl = TextEditingController(text: _s(raw, "tun_addr"));
+    final tsubasaTransportCtl = TextEditingController(
+      text: _s(raw, "transport").isNotEmpty
+          ? _s(raw, "transport")
+          : _s(raw, "x-transport"),
+    );
+    final tsubasaFecCtl = TextEditingController(text: _s(raw, "fec"));
+    final tsubasaCcCtl = TextEditingController(text: _s(raw, "cc"));
+    final tsubasaStreamsCtl = TextEditingController(text: _s(raw, "streams"));
+    final tsubasaHopCtl = TextEditingController(text: _s(raw, "hop"));
+    final tsubasaPathsCtl = TextEditingController(text: _s(raw, "paths"));
+    final tsubasaHelloCtl = TextEditingController(text: _s(raw, "hello"));
     final uuidCtl = TextEditingController(text: _s(raw, "uuid"));
     final authCtl = TextEditingController(
       text: _s(raw, "auth_str").isNotEmpty
@@ -5719,9 +5797,13 @@ class ServerTableCardState extends State<ServerTableCard> {
     // sing-box while the dropdown says Xray.
     final xraySupported =
         XrayConfigBuilder.supportsType(type) && Platform.isWindows;
-    String coreType = xraySupported
-        ? XrayConfigBuilder.coreTypeOf(raw)
-        : XrayConfigBuilder.kCoreSingBox;
+    // karing-v2 (aa 2026-12-28)：tsubasa 隧道由 yamabiko 核心跑，
+    // 不是 sing_box 更不能选 Xray，编辑页如实显示 tsubasa。
+    String coreType = isTsubasa
+        ? "tsubasa"
+        : xraySupported
+            ? XrayConfigBuilder.coreTypeOf(raw)
+            : XrayConfigBuilder.kCoreSingBox;
     String? error;
 
     // karing-v2：编辑窗按 v2rayN 的样子居中显示（aa 2026-12-08：原
@@ -5968,18 +6050,29 @@ class ServerTableCardState extends State<ServerTableCard> {
                     dropdown(
                       "Core类型",
                       coreType,
-                      xraySupported
-                          ? const [
-                              XrayConfigBuilder.kCoreSingBox,
-                              XrayConfigBuilder.kCoreXray,
-                            ]
-                          : const [XrayConfigBuilder.kCoreSingBox],
+                      isTsubasa
+                          ? const ["tsubasa"]
+                          : xraySupported
+                              ? const [
+                                  XrayConfigBuilder.kCoreSingBox,
+                                  XrayConfigBuilder.kCoreXray,
+                                ]
+                              : const [XrayConfigBuilder.kCoreSingBox],
                       (v) => setDialogState(() => coreType = v),
                       labels: const {
                         XrayConfigBuilder.kCoreSingBox: "sing_box",
                         XrayConfigBuilder.kCoreXray: "Xray",
+                        "tsubasa": "tsubasa（yamabiko 核心）",
                       },
                     ),
+                    if (isTsubasa)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 12),
+                        child: Text(
+                          "隧道由 yamabiko 核心运行，sing-box 只负责分流，不能选 Xray",
+                          style: TextStyle(color: Colors.orange),
+                        ),
+                      ),
                     if (!Platform.isWindows &&
                         XrayConfigBuilder.supportsType(type))
                       const Padding(
@@ -6192,6 +6285,19 @@ class ServerTableCardState extends State<ServerTableCard> {
                     ],
                     if (showPasswordOnly)
                       field("密码", passCtl, obscure: true),
+                    if (isTsubasa) ...[
+                      field("混淆(obfs，如 tls)", tsubasaObfsCtl),
+                      field("伪装(look，如 quic)", tsubasaLookCtl),
+                      field("伪装域名(sni)", tsubasaSniCtl),
+                      field("隧道内层地址(ip)", tsubasaIpCtl),
+                      field("传输(x-transport)", tsubasaTransportCtl),
+                      field("FEC(fec，1开0关)", tsubasaFecCtl),
+                      field("拥塞控制(cc)", tsubasaCcCtl),
+                      field("Streams(streams，1开0关)", tsubasaStreamsCtl),
+                      field("端口跳跃(hop，如 10m)", tsubasaHopCtl),
+                      field("多通道(paths)", tsubasaPathsCtl),
+                      field("Hello(hello)", tsubasaHelloCtl),
+                    ],
                     // karing-v2：第 82 点：Trojan 也加“开启 Mux 多路
                     // 复用”开关（aa 2026-12-11：一比一补全；v2rayN
                     // 的 Trojan 面板没有 flow，别补流控）。
@@ -6520,6 +6626,26 @@ class ServerTableCardState extends State<ServerTableCard> {
                                       setDialogState(() => error = "别名不能为空");
                                       return;
                                     }
+                                    // karing-v2 (aa 2026-12-28 全面排查)：
+                                    // 改名撞同组已有名字会让删除/测延迟/
+                                    // 多选按 tag 串到另一个节点，拦下。
+                                    final sameGroup =
+                                        ServerManager.getByGroupId(
+                                            server.groupid);
+                                    if (remark != server.tag &&
+                                        sameGroup != null &&
+                                        sameGroup.servers.any(
+                                            (e) => e.tag == remark)) {
+                                      setDialogState(
+                                          () => error = "同组已有同名节点，请换个别名");
+                                      return;
+                                    }
+                                    if (isTsubasa &&
+                                        passCtl.text.isEmpty) {
+                                      setDialogState(
+                                          () => error = "tsubasa 密码不能为空");
+                                      return;
+                                    }
                                     if (address.isEmpty && !useRealm) {
                                       setDialogState(() => error = "地址不能为空");
                                       return;
@@ -6622,6 +6748,19 @@ class ServerTableCardState extends State<ServerTableCard> {
     final portText = portCtl.text.trim();
     final username = userCtl.text;
     final password = passCtl.text;
+    final tsubasaParams = <String, String>{
+      "obfs": tsubasaObfsCtl.text.trim(),
+      "look": tsubasaLookCtl.text.trim(),
+      "sni": tsubasaSniCtl.text.trim(),
+      "tun_addr": tsubasaIpCtl.text.trim(),
+      "transport": tsubasaTransportCtl.text.trim(),
+      "fec": tsubasaFecCtl.text.trim(),
+      "cc": tsubasaCcCtl.text.trim(),
+      "streams": tsubasaStreamsCtl.text.trim(),
+      "hop": tsubasaHopCtl.text.trim(),
+      "paths": tsubasaPathsCtl.text.trim(),
+      "hello": tsubasaHelloCtl.text.trim(),
+    };
     final uuid = uuidCtl.text.trim();
     final auth = authCtl.text;
     final alterId = int.tryParse(alterIdCtl.text.trim());
@@ -6718,6 +6857,17 @@ class ServerTableCardState extends State<ServerTableCard> {
       certCtl,
       naiveInsecureConcurrencyCtl,
       grpcAuthorityCtl,
+      tsubasaObfsCtl,
+      tsubasaLookCtl,
+      tsubasaSniCtl,
+      tsubasaIpCtl,
+      tsubasaTransportCtl,
+      tsubasaFecCtl,
+      tsubasaCcCtl,
+      tsubasaStreamsCtl,
+      tsubasaHopCtl,
+      tsubasaPathsCtl,
+      tsubasaHelloCtl,
     ]) {
       ctl.dispose();
     }
@@ -6747,6 +6897,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     if (showPasswordOnly || showTuicPass) {
       raw["password"] = password;
+    }
+    if (isTsubasa) {
+      tsubasaParams.forEach((key, value) {
+        raw[key] = value;
+      });
+      raw.remove("x-transport");
     }
     if (showAuth) {
       raw["auth_str"] = auth;
@@ -7214,6 +7370,10 @@ class ServerTableCardState extends State<ServerTableCard> {
       await DialogUtils.showAlertDialog(context, "剪贴板里没有可粘贴的节点链接");
       return;
     }
+    await importTextToGroup(text, groupid);
+  }
+
+  Future<void> importTextToGroup(String text, String groupid) async {
     final group = ServerManager.getByGroupId(groupid);
     if (group == null) {
       if (!mounted) {
@@ -7254,7 +7414,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       );
       return;
     }
-    await DialogUtils.showAlertDialog(context, "没有解析出节点，请检查剪贴板内容");
+    await DialogUtils.showAlertDialog(context, "没有解析出节点，请检查链接内容");
   }
 
   /// 粘贴节点：读剪贴板里的节点链接文本，解析后加进当前显示的分组。
@@ -7750,7 +7910,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     // 出点了哪个）。单击只设 _selectedTag、同时清掉多选，之前这
     // 行没背景、跟没点过一样；现在单点行也给 0.25 淡绿底（跟多选
     // 同色），当前节点仍是实心绿、不冲突。
-    if (_multiSelectedTags.contains(server.tag) ||
+    if (_multiSelectedTags.contains(_selKey(server)) ||
         server.tag == _selectedTag) {
       return ThemeDefine.accentColor(context).withValues(alpha: 0.25);
     }
@@ -7818,10 +7978,10 @@ class ServerTableCardState extends State<ServerTableCard> {
               final shift = HardwareKeyboard.instance.isShiftPressed;
               setState(() {
                 if (ctrl) {
-                  if (_multiSelectedTags.contains(server.tag)) {
-                    _multiSelectedTags.remove(server.tag);
+                  if (_multiSelectedTags.contains(_selKey(server))) {
+                    _multiSelectedTags.remove(_selKey(server));
                   } else {
-                    _multiSelectedTags.add(server.tag);
+                    _multiSelectedTags.add(_selKey(server));
                   }
                   _selectedTag = server.tag;
                 } else if (shift && _selectedTag.isNotEmpty) {
@@ -7839,12 +7999,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                         ? clickedIndex
                         : anchorIndex;
                     for (var i = start; i <= end; i++) {
-                      _multiSelectedTags.add(_orderedServers[i].tag);
+                      _multiSelectedTags.add(_selKey(_orderedServers[i]));
                     }
                   } else {
                     _multiSelectedTags
                       ..clear()
-                      ..add(server.tag);
+                      ..add(_selKey(server));
                   }
                   _selectedTag = server.tag;
                 } else {
@@ -8370,7 +8530,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 实心主题色底区分开。
   Widget _gridCard(ProxyConfig server) {
     final selected = server.tag == widget.currentTag;
-    final multiSelected = _multiSelectedTags.contains(server.tag);
+    final multiSelected = _multiSelectedTags.contains(_selKey(server));
     // karing-v2：单点卡片也显示淡绿色（aa 2026-12-08 第 6 点，与
     // 列表一致）。单击只设 _selectedTag、同时清掉多选，之前卡片没
     // 背景、跟没点过一样；现在单点卡片也给 0.25 淡绿底（跟多选同

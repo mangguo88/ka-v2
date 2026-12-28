@@ -3197,6 +3197,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       onPasteServersToGroup: (gid) {
         _tableKey.currentState?.pasteServersToGroup(gid);
       },
+      onImportTextToGroup: (gid, text) {
+        _tableKey.currentState?.importTextToGroup(text, gid);
+      },
     );
   }
 

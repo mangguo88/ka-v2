@@ -16,6 +16,34 @@ import 'package:path/path.dart' as path;
 class TsubasaCoreManager {
   static Process? _process;
   static String _currentTag = "";
+  // karing-v2 (aa 2026-12-28 全面排查)：运行身份按配置指纹判，
+  // 不只看 tag——编辑当前节点改服务器/密码、或切到另一组同名
+  // 节点时 tag 没变，旧隧道会继续跑旧配置。
+  static String _currentFingerprint = "";
+
+  static String _fingerprintOf(ProxyConfig server) {
+    final raw = server.raw is Map ? server.raw as Map : const {};
+    String v(String k) => (raw[k] ?? "").toString();
+    return [
+      server.groupid,
+      server.tag,
+      v("server"),
+      v("server_port"),
+      v("password"),
+      v("obfs"),
+      v("look"),
+      v("sni"),
+      v("tun_addr"),
+      v("transport"),
+      v("x-transport"),
+      v("fec"),
+      v("cc"),
+      v("streams"),
+      v("hop"),
+      v("paths"),
+      v("hello"),
+    ].join("|");
+  }
   static String _stderrTail = "";
   // karing-v2 (aa 2026-12-27): last unexpected native-tunnel exit,
   // shown in the right panel instead of a bare "no connections" so
@@ -148,7 +176,7 @@ class TsubasaCoreManager {
     if (!Platform.isWindows) {
       return "tsubasa规则第一期只支持 Windows，安卓请先用 ka/v2 规则";
     }
-    if (_process != null && _currentTag == server.tag) {
+    if (_process != null && _currentFingerprint == _fingerprintOf(server)) {
       return null;
     }
     await stop();
@@ -193,6 +221,7 @@ class TsubasaCoreManager {
     }
     _process = process;
     _currentTag = server.tag;
+    _currentFingerprint = _fingerprintOf(server);
     _resetNic();
     _stderrTail = "";
     // karing-v2 (aa 2026-12-27): do not wait a fixed 3s here; that
@@ -228,6 +257,7 @@ class TsubasaCoreManager {
       if (identical(_process, process)) {
         _process = null;
         _currentTag = "";
+        _currentFingerprint = "";
         // Unexpected exit after a reported-good start used to be
         // silent: sing-box stayed green, connection count 0, no
         // traffic, no reason anywhere (aa 2026-12-27). Record it.
@@ -270,7 +300,7 @@ class TsubasaCoreManager {
     if (!Platform.isWindows) {
       return "tsubasa规则第一期只支持 Windows，安卓请先用 ka/v2 规则";
     }
-    if (_process != null && _currentTag == server.tag) {
+    if (_process != null && _currentFingerprint == _fingerprintOf(server)) {
       return null;
     }
     await stop();
@@ -305,6 +335,7 @@ class TsubasaCoreManager {
     }
     _process = process;
     _currentTag = server.tag;
+    _currentFingerprint = _fingerprintOf(server);
     _stderrTail = "";
     process.stderr.transform(utf8.decoder).listen((data) {
       _stderrTail = _stderrTail + data;
@@ -324,6 +355,7 @@ class TsubasaCoreManager {
       if (identical(_process, process)) {
         _process = null;
         _currentTag = "";
+        _currentFingerprint = "";
         _lastExitInfo =
             "yamabiko 已退出 code=$code ${_stderrTail.trim()}".trim();
         _diag("exit code=$code stderr=${_stderrTail.trim()}");
@@ -353,6 +385,7 @@ class TsubasaCoreManager {
     final process = _process;
     _process = null;
     _currentTag = "";
+    _currentFingerprint = "";
     _lastExitInfo = "";
     if (process != null) {
       _diag("stop pid=${process.pid}");

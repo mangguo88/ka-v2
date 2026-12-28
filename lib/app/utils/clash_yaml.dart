@@ -1168,6 +1168,9 @@ class ClashYamlOubboundOptions {
   // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
   ClashYamlOutboundAnytlsOptions? anytls;
   ClashYamlOutboundNaiveOptions? naive;
+  // karing-v2 (aa 2026-12-28)：tsubasa 字段原样存（password/obfs/
+  // look/sni/ip/速度参数），Clash 订阅里不再被丢弃。
+  Map<String, dynamic>? tsubasa;
 
   static String emojiName(String name) {
     name = EmojiUtils.emojify(name).trim();
@@ -1253,6 +1256,30 @@ class ClashYamlOubboundOptions {
         break;
       case "naive":
         naive = ClashYamlOutboundNaiveOptions.fromYamlStatic(map);
+        break;
+      case "tsubasa":
+        tsubasa = {};
+        for (final k in [
+          "password",
+          "obfs",
+          "look",
+          "sni",
+          "look-name",
+          "ip",
+          "tun_addr",
+          "transport",
+          "x-transport",
+          "fec",
+          "cc",
+          "streams",
+          "hop",
+          "paths",
+          "hello",
+        ]) {
+          if (map[k] != null) {
+            tsubasa![k] = map[k].toString();
+          }
+        }
         break;
     }
   }

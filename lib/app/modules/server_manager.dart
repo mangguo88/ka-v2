@@ -1720,6 +1720,10 @@ class ServerManager {
     item.updateDuration = duration;
 
     diversionGroupItem.groupid = item.groupid;
+    // karing-v2 (aa 2026-12-28 全面排查)：单链接建组也要保存
+    // 原链接，不然编辑分组链接框为空、查重永不命中可重复建组。
+    // http(s) 时 AutoConfUtils 会覆盖成规范化地址，不冲突。
+    item.urlOrPath = urlOrPath;
     ReturnResultError? error = await AutoConfUtils.tryConvert(
       urlOrPath,
       local,
