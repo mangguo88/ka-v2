@@ -72,7 +72,7 @@ class ThemeDataLight {
           }),
         ),
       ),
-      // karing-v2：所有胶囊背景框改方形（aa 2026-12-22），按钮/标签/
+      // kav2：所有胶囊背景框改方形（aa 2026-12-22），按钮/标签/
       // 弹窗/菜单统一小圆角，不再用 M3 默认胶囊形。
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(

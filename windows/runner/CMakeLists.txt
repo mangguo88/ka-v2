@@ -20,7 +20,7 @@ add_executable(${BINARY_NAME} WIN32
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
-# karing-v2: every CI workflow run gets a higher build number
+# kav2: every CI workflow run gets a higher build number
 # without editing build.yml, same formula as Android
 # (android/app/build.gradle.kts): pubspec build + run * 10 +
 # (attempt - 1), from GitHub Actions env vars. Local builds without

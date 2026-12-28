@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kav2/screens/theme_define.dart';
 
-/// karing-v2：方形缩小开关（aa 2026-12-22：所有胶囊背景框适当
+/// kav2：方形缩小开关（aa 2026-12-22：所有胶囊背景框适当
 /// 缩小改方形）。原生 Switch 轨道形状主题改不了，故手绘：
 /// 轨道 38×22 小圆角 4，滑块 16×16 方形小圆角 3；
 /// 开是主题绿（或调用方给的 activeTrackColor）、关是灰。

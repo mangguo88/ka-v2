@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kav2/app/modules/setting_manager.dart';
 
-/// karing-v2：主题色 7 种拾取器里的一种（网页版效果图同款：主色/悬停色/亮色）。
+/// kav2：主题色 7 种拾取器里的一种（网页版效果图同款：主色/悬停色/亮色）。
 class ThemeAccentInfo {
   const ThemeAccentInfo(this.key, this.name, this.main, this.hover, this.light);
 
@@ -18,7 +18,7 @@ class ThemeDefine {
   static const kColorGrey = Colors.grey;
   static const kColorGreenBright = Color.fromARGB(255, 8, 199, 15);
 
-  /// karing-v2：主题色 7 种（网页版效果图同款，点色板立即全站换色）。
+  /// kav2：主题色 7 种（网页版效果图同款，点色板立即全站换色）。
   /// 存进配置的是 key（默认 "green"），中文名只做显示。
   static const List<ThemeAccentInfo> kThemeAccents = [
     ThemeAccentInfo(
@@ -87,7 +87,7 @@ class ThemeDefine {
     return accentInfo(key).name;
   }
 
-  /// karing-v2：首页选中项的主题色（网页版效果图：默认主题绿 #43a047，
+  /// kav2：首页选中项的主题色（网页版效果图：默认主题绿 #43a047，
   /// 选中行/胶囊/激活按钮都用实心主题色底）。
   /// 浅色和深色都用用户在设置页选的主题色；深色下选中行文字仍为白色、
   /// 浅色下为深色文字（见 home_screen_widgets.dart，那边不动）。
@@ -95,7 +95,7 @@ class ThemeDefine {
     return accentInfo(SettingManager.getConfig().ui.themeAccent).main;
   }
 
-  /// karing-v2：九宫格卡片宽度（网页版效果图：默认 164、紧凑 120、宽松 198，
+  /// kav2：九宫格卡片宽度（网页版效果图：默认 164、紧凑 120、宽松 198，
   /// 自定义滑块范围 105–340）。
   static const double kGridCardWidthDefault = 164;
   static const double kGridCardWidthCompact = 120;
@@ -104,7 +104,7 @@ class ThemeDefine {
   static const double kGridCardWidthMax = 340;
 
   // ------------------------------------------------------------------
-  // karing-v2：网页版效果图色板（唯一标准，index.html :root 与
+  // kav2：网页版效果图色板（唯一标准，index.html :root 与
   // html[data-theme=light] 的实测值）。首页顶栏/表格/胶囊/状态栏
   // 直接用这套颜色，不跟随全局 ThemeData 的灰色系。
   // ------------------------------------------------------------------
@@ -186,7 +186,7 @@ class ThemeDefine {
       isLightTheme(context) ? kWebLatBadLight : kWebLatBadDark;
 
   // ------------------------------------------------------------------
-  // karing-v2：正文字体——用户明确要求“黑色粗体”（深色下白色粗体），
+  // kav2：正文字体——用户明确要求“黑色粗体”（深色下白色粗体），
   // 字体颜色不与背景相近。这是用户对网页版 400/600 字重体系的明确
   // 覆盖，首页正文一律用这套字重与字色。
   // ------------------------------------------------------------------
@@ -202,7 +202,7 @@ class ThemeDefine {
       isLightTheme(context) ? Colors.black : Colors.white;
 
   // ------------------------------------------------------------------
-  // karing-v2：字体大小倍率（设置页“界面”组“字体大小”，默认 1.0）。
+  // kav2：字体大小倍率（设置页“界面”组“字体大小”，默认 1.0）。
   // scaledFontSize(基准字号) 供表格/九宫格/胶囊/状态栏调用；改了设置
   // 后首页重建即生效，不用重启。
   // ------------------------------------------------------------------
@@ -217,7 +217,7 @@ class ThemeDefine {
   static const String kThemeLight = "light";
   static const String kThemeDark = "dark";
 
-  // karing-v2 新增配色：只在设置页选择，首页不放主题栏。
+  // kav2 新增配色：只在设置页选择，首页不放主题栏。
   // 深色青为默认配色（v2rayN 深色风格），其余为深色绿、深蓝。
   static const String kThemeDarkTeal = "dark_teal";
   static const String kThemeDarkGreen = "dark_green";

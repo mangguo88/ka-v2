@@ -8,7 +8,7 @@ import 'package:kav2/screens/inapp_webview_screen.dart';
 import 'package:kav2/screens/richtext_viewer.screen.dart';
 
 class WebviewHelper {
-  /// karing-v2：读本地 HTML 资源文件（如隐私政策），base64 后以 data: URI
+  /// kav2：读本地 HTML 资源文件（如隐私政策），base64 后以 data: URI
   /// 走原 WebView 展示（aa 2026-12-09：隐私政策改成本地内容，karing、
   /// V2Ray 点了跳 GitHub）。不走远程 URL，不用改 InAppWebViewScreen。
   static Future<bool> loadLocalHtml(
@@ -30,7 +30,7 @@ class WebviewHelper {
     var text = html
         .replaceAll(RegExp(r"<style[\s\S]*?</style>"), "")
         .replaceAll(RegExp(r"<head[\s\S]*?</head>"), "")
-        // karing-v2：标题不带 # 号显示（aa 2026-12-23）。
+        // kav2：标题不带 # 号显示（aa 2026-12-23）。
         .replaceAll(RegExp(r"<h1[^>]*>"), "")
         .replaceAll(RegExp(r"<h2[^>]*>"), "")
         .replaceAll(RegExp(r"</(h1|h2|p|li|div)>"), "\n\n")

@@ -47,7 +47,7 @@ import java.net.NetworkInterface
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.Notification as LibboxNotification
 
-// karing-v2：安卓真核心。之前这里是空壳（onBind 返回 null、无 TUN、无核心），
+// kav2：安卓真核心。之前这里是空壳（onBind 返回 null、无 TUN、无核心），
 // 安卓版只能打开界面、连不上节点。现在用官方 sing-box libbox（CI 现编
 // libbox.aar，见 build.yml）跑核心：读 Dart 侧生成的 service_core.json，
 // CommandServer.startOrReloadService 启动，openTun 用 VpnService.Builder
@@ -73,7 +73,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         var stateValue: VpnState = VpnState.DISCONNECTED
             private set
 
-        // karing-v2: notification ACTION_STOP / onRevoke is a manual
+        // kav2: notification ACTION_STOP / onRevoke is a manual
         // stop; mark it so Dart keepalive does not resurrect the VPN.
         @Volatile var userStopRequested: Boolean = false
 
@@ -88,7 +88,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         @JvmStatic
         fun getCurrentState(): VpnState = stateValue
 
-        // karing-v2: core state must be static: Android may create a new
+        // kav2: core state must be static: Android may create a new
         // service instance while the old one is still stopping, and two
         // cores fight over the cache-file lock (timeout).
         val coreLock = Any()
@@ -190,7 +190,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
             options.appMarketingVersion = p.getString("version", "") ?: ""
             Libbox.setup(options)
 
-            // karing-v2: close any previous core first, otherwise its
+            // kav2: close any previous core first, otherwise its
             // cache-file (bbolt) lock makes the new start time out.
             try { commandServer?.closeService() } catch (_: Exception) {}
             try { commandServer?.close() } catch (_: Exception) {}
@@ -396,7 +396,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
-        // karing-v2: no allowBypass (v2rayNG never calls it, karing
+        // kav2: no allowBypass (v2rayNG never calls it, karing
         // defaults off); apps must not escape the VPN (2026-12-16).
 
         val inet4Address = options.inet4Address
@@ -413,7 +413,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         }
 
         if (!options.autoRoute) {
-            // karing-v2: proxy-only VPN still becomes the default
+            // kav2: proxy-only VPN still becomes the default
             // network; without DNS servers apps that resolve via
             // system DNS hang while browsers (proxy resolves) work
             // (aa 2026-12-16: domestic web ok, Toutiao/Doubao dead).
@@ -567,7 +567,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
             }
 
             override fun onLost(network: Network) {
-                // karing-v2 第三批：旧网丢失时回落到其它非 VPN 网络，
+                // kav2 第三批：旧网丢失时回落到其它非 VPN 网络，
                 // 不能把已消失的网卡留给核心（切网断流）。没有可用网
                 // 时清掉 underlying，等 onAvailable 再设。
                 val fallback = connectivity.allNetworks.firstOrNull { candidate ->
@@ -598,7 +598,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun updateDefaultInterface(connectivity: ConnectivityManager, network: Network) {
         val listener = interfaceListener ?: return
-        // karing-v2: never report our own VPN network as the default
+        // kav2: never report our own VPN network as the default
         // interface. activeNetwork is the VPN once it is up; binding
         // direct outbound to tun blackholes domestic direct traffic
         // (aa 2026-12-16: domestic apps hang in split mode).
@@ -617,7 +617,7 @@ class VpnServiceImpl : VpnService(), PlatformInterface, CommandServerHandler {
         val metered = capabilities?.hasCapability(
             NetworkCapabilities.NET_CAPABILITY_NOT_METERED,
         ) != true
-        // karing-v2 第三批：告诉系统 VPN 底层走这张网，切网时系统
+        // kav2 第三批：告诉系统 VPN 底层走这张网，切网时系统
         // 才能正确迁移、直连不被旧网卡黑洞。
         try {
             setUnderlyingNetworks(arrayOf(network))

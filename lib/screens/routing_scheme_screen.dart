@@ -7,7 +7,7 @@ import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/sheet.dart';
 
-// karing-v2：第 40 点 v2rayN 路由方案页。
+// kav2：第 40 点 v2rayN 路由方案页。
 // 第 41 点：改成 v2rayN 路由设置页，一比一照抄 v2rayN：顶部两个域名
 // 解析策略下拉 + 工具栏（添加规则集/一键导入规则集）+ 预设规则集
 // 表格（别名/数量/排序/可选地址/自定义图标）。点一行进规则集设置页。

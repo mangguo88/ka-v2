@@ -1,5 +1,5 @@
 // ignore_for_file: non_constant_identifier_names
-// karing-v2：Windows 真实现——直接拉起 kav2Service.exe 子进程。
+// kav2：Windows 真实现——直接拉起 kav2Service.exe 子进程。
 // 占位包之前 start() 假装成功、currentState 恒为 disconnected，
 // 导致测延迟永远报 "service is not running"、节点永远连不上。
 // 现在：prepareConfig 存下控制端口/核心配置路径/service.json 路径等，
@@ -109,21 +109,21 @@ class VpnServiceConfig {
 class FlutterVpnService {
   FlutterVpnService._();
 
-  // karing-v2：Windows 服务进程跟踪（见文件头注释）。
+  // kav2：Windows 服务进程跟踪（见文件头注释）。
   static VpnServiceConfig? _preparedConfig;
   static String _tunnelServicePath = '';
-  // karing-v2：service.json（VpnServiceConfig 写盘后的路径），start()
+  // kav2：service.json（VpnServiceConfig 写盘后的路径），start()
   // 要把它以 -s 传给 kav2Service.exe；之前 prepareConfig 收了
   // configFilePath 却没存，run 只传了 -c，exe 读空路径直接 FATAL 退出。
   static String _serviceConfigPath = '';
   static Process? _serviceProcess;
   static bool _serviceProcessExited = true;
-  // karing-v2：首页流量/速度统计用的上次快照（算速度）与服务启动时间
+  // kav2：首页流量/速度统计用的上次快照（算速度）与服务启动时间
   //（Connections.startTime）。stop() 时清掉，避免重启后速度乱跳。
   static num _prevUploadTotal = 0;
   static num _prevDownloadTotal = 0;
   static DateTime? _prevTrafficAt;
-  // karing-v2 (aa 2026-12-27): direct totals must be cumulative.
+  // kav2 (aa 2026-12-27): direct totals must be cumulative.
   // Clash /connections only lists live connections, so summing
   // direct chains each snapshot drops when a direct connection
   // closes; home then computes proxy = total-diff - direct-diff
@@ -139,7 +139,7 @@ class FlutterVpnService {
     _stateCallback?.call(state, params);
   }
 
-  // karing-v2：安卓真核心 channel。原生侧 VpnServicePlugin/VpnServiceImpl
+  // kav2：安卓真核心 channel。原生侧 VpnServicePlugin/VpnServiceImpl
   // 跑 libbox；start 等状态变 connected 才返回，失败带真实原因。
   static const MethodChannel _androidChannel =
       MethodChannel('io.nebula.vpn_service');
@@ -206,7 +206,7 @@ class FlutterVpnService {
   /// 只看 TCP 会误判：别的进程占着端口、或 core 只开了监听还没就绪，
   /// 都会让“已连接”变假阳性。GET /version 带 secret，200 才算通；
   /// 404 说明端点不存在（老版本核心），退回 TCP 判断，不恶化。
-  /// karing-v2: lightweight fake-death probe for the watchdog.
+  /// kav2: lightweight fake-death probe for the watchdog.
   /// GET /version with a generous timeout; unlike
   /// clashiApiConnections it does not touch traffic snapshots.
   static Future<bool> probeClashApiAlive() =>
@@ -246,7 +246,7 @@ class FlutterVpnService {
     }
   }
 
-  // karing-v2：Windows 上真正判断当前进程是不是以管理员身份运行。
+  // kav2：Windows 上真正判断当前进程是不是以管理员身份运行。
   // 之前这里写死 false，所以 VPNService._runAsAdmin 恒为 false，
   // TUN 开关每次都弹“需要系统管理员权限”，管理员身份重开也一样。
   // IsUserAnAdmin（shell32.dll）是标准做法：UAC 开着时只有提权后的
@@ -306,10 +306,10 @@ class FlutterVpnService {
   }) async {
     _preparedConfig = config;
     _tunnelServicePath = tunnelServicePath;
-    // karing-v2：service.json 路径必须存下来，start() 要以 -s 传给 exe。
+    // kav2：service.json 路径必须存下来，start() 要以 -s 传给 exe。
     _serviceConfigPath = configFilePath;
     if (Platform.isAndroid) {
-      // karing-v2：安卓原生侧靠这些路径找核心配置/数据目录，存进
+      // kav2：安卓原生侧靠这些路径找核心配置/数据目录，存进
       // SharedPreferences，VpnServiceImpl 启动时读。
       try {
         await _androidChannel.invokeMethod('prepareConfig', {
@@ -328,7 +328,7 @@ class FlutterVpnService {
 
   static Future<void> setAlwaysOn(bool value) async {}
 
-  /// karing-v2：从 service_core.json 读出所有入站要监听的 TCP 端口
+  /// kav2：从 service_core.json 读出所有入站要监听的 TCP 端口
   /// （mixed/socks/http 入站的 listen_port；TUN 入站没有端口）。
   /// 启动前探这些端口，比只探控制端口 3057 更全：残留进程可能占着
   /// 10808 却没占 3057（别的代理软件、或另一个 KA-V2 的 core），
@@ -432,7 +432,7 @@ class FlutterVpnService {
     }
   }
 
-  /// karing-v2：启动前清入站端口。返回 null 表示端口全通、可以起；
+  /// kav2：启动前清入站端口。返回 null 表示端口全通、可以起；
   /// 返回错误表示有端口被占且处理不了，调用方直接报给用户、不再拉
   /// 起 core（否则 sing-box bind 失败 FATAL，弹窗里只剩一串栈）。
   /// 占着端口的是 kav2Service.exe → 按 PID 杀掉、等端口释放再起
@@ -481,7 +481,7 @@ class FlutterVpnService {
         '端口 $port 已被 $who 占用，服务无法启动。\n'
         '二选一：\n'
         '1. 关掉 $who（任务管理器里结束掉它），再重新连接；\n'
-        // karing-v2：举例端口改 10828/10829（aa 2026-12-09：默认已改
+        // kav2：举例端口改 10828/10829（aa 2026-12-09：默认已改
         // 10818/10819，举例再写它俩就错了——被占的很可能就是 10818）。
         '2. 改端口：设置 → 端口 → 把被占的端口改成别的（比如 SOCKS 端口改成 10828、HTTP 端口改成 10829），改完断开重连一次。',
       );
@@ -491,7 +491,7 @@ class FlutterVpnService {
 
   static Future<VpnServiceWaitResult> restart(Duration timeout) async {
     if (Platform.isAndroid) {
-      // karing-v2：安卓重载走全停全起，TUN 一并重建，避免 libbox
+      // kav2：安卓重载走全停全起，TUN 一并重建，避免 libbox
       // reload 时旧 TUN fd 与新配置对不上。
       await stop();
       return start(timeout);
@@ -499,7 +499,7 @@ class FlutterVpnService {
     if (!Platform.isWindows) {
       return VpnServiceWaitResult(VpnServiceWaitType.done, null);
     }
-    // karing-v2：先等正在进行的 start() 落定再停/起，避免 restart
+    // kav2：先等正在进行的 start() 落定再停/起，避免 restart
     // 的 stop() 把正在启动的进程杀掉、随后的 start() 又和它撞端口。
     final ongoing = _startFuture;
     if (ongoing != null) {
@@ -532,7 +532,7 @@ class FlutterVpnService {
     if (!Platform.isWindows) {
       return VpnServiceWaitResult(VpnServiceWaitType.done, null);
     }
-    // karing-v2：防并发重复拉起。两个 start() 同时跑时，await 之间
+    // kav2：防并发重复拉起。两个 start() 同时跑时，await 之间
     // 的空隙会让第二个也通过“未在跑/控制端口未通”的检查，两个
     // kav2Service.exe 先后起来、第二个 bind 10808 失败 FATAL。
     // 同一时刻只跑一个 _startImpl，后来的调用等同一个结果。
@@ -618,7 +618,7 @@ class FlutterVpnService {
         VpnServiceResultError('service core config not found'),
       );
     }
-    // karing-v2：只传 -s，不传 -c。run 命令的 karing 扩展读 service.json
+    // kav2：只传 -s，不传 -c。run 命令的 karing 扩展读 service.json
     // 拿控制端口/work_dir/core_path 等，并自己用 core_path 加载核心配置；
     // 再传 -c 会让同一份 service_core.json 被加载两次、合并成一份
     // （sing-box 的 readConfigAndMerge 会把两个 -c 文件数组拼起来），
@@ -637,7 +637,7 @@ class FlutterVpnService {
         VpnServiceResultError('service config not found'),
       );
     }
-    // karing-v2：启动前探入站端口（10808/10809/10810 等）。残留进程
+    // kav2：启动前探入站端口（10808/10809/10810 等）。残留进程
     // 可能占着入站端口却没占控制端口 3057（别的代理软件、另一个
     // KA-V2 的 core、或并发启动的 core），那时上面的控制端口检查
     // 放行，core 一 bind 就 FATAL。被占时这里先处理（kav2Service.exe
@@ -650,7 +650,7 @@ class FlutterVpnService {
       );
     }
     final exeDir = File(exePath).parent.path;
-    // karing-v2：sing-box 配置里的规则集/缓存/日志是相对路径
+    // kav2：sing-box 配置里的规则集/缓存/日志是相对路径
     //（flutter_assets/...、cache.db、service_core.log），相对的是
     // service.json 里的 work_dir（<exeDir>/data），不是 exe 所在目录；
     // 之前用 exeDir 起，规则集文件找不到，core 一启动就退出。
@@ -683,7 +683,7 @@ class FlutterVpnService {
     _fireState(FlutterVpnServiceState.connecting);
     // core 的 stdout/stderr 分别写进 log/err 文件（与原有逻辑一致：
     // VPNService.start 会读 err 文件判断启动是否报错）。
-    // karing-v2：stderr 同时记一份在内存里——core 刚起就退时，调用方读
+    // kav2：stderr 同时记一份在内存里——core 刚起就退时，调用方读
     // err 文件可能赶在落盘前，内存这份一定能拿到真实原因。
     final logPath = _preparedConfig?.log_path ?? '';
     final errPath = _preparedConfig?.err_path ?? '';
@@ -711,7 +711,7 @@ class FlutterVpnService {
       if (identical(_serviceProcess, process)) {
         _serviceProcess = null;
         _serviceProcessExited = true;
-        // karing-v2: tag the origin so the keepalive watchdog only
+        // kav2: tag the origin so the keepalive watchdog only
         // reacts to a real core process exit, never to an explicit
         // stop()/restart() disconnect (aa 2026-12-19).
         _fireState(FlutterVpnServiceState.disconnected,
@@ -744,7 +744,7 @@ class FlutterVpnService {
         );
       }
       if (await _isClashApiReady()) {
-        // karing-v2：等 Clash API 真正响应才算成功，不只是 TCP 端口通。
+        // kav2：等 Clash API 真正响应才算成功，不只是 TCP 端口通。
         // 这样 start() 返回后 getDelay / 流量统计立刻就能调，不会撞上
         // “控制端口未就绪”、第一次测延迟变 -1。
         _serviceStartTime = DateTime.now();
@@ -755,7 +755,7 @@ class FlutterVpnService {
       // noticed sooner instead of up to 200ms late.
       await Future.delayed(const Duration(milliseconds: 50));
     }
-    // karing-v2：超时也要把刚拉起的进程杀掉，不留孤儿进程占着
+    // kav2：超时也要把刚拉起的进程杀掉，不留孤儿进程占着
     // 10808/3057——否则下次启动会撞上“端口被占”再报 bind FATAL。
     // 调用方（VPNService.start）超时后也会调 stop()，这里先杀是
     // 兜底（不是每个调用方都会调 stop），重复杀无害。
@@ -812,11 +812,11 @@ class FlutterVpnService {
       } catch (_) {}
     }
     _serviceProcessExited = true;
-    // karing-v2：流量统计状态清掉，避免重启后拿旧快照算速度乱跳。
+    // kav2：流量统计状态清掉，避免重启后拿旧快照算速度乱跳。
     _prevUploadTotal = 0;
     _prevDownloadTotal = 0;
     _prevTrafficAt = null;
-    // karing-v2 (aa 2026-12-28 全面排查)：Windows stop 也清直连
+    // kav2 (aa 2026-12-28 全面排查)：Windows stop 也清直连
     // 累计，不然重连后总量归零、direct 还是上一会话的，proxy
     // 总量为负显示空白（安卓分支本来就清）。
     _directConnMax.clear();
@@ -839,7 +839,7 @@ class FlutterVpnService {
     return '';
   }
 
-  /// karing-v2：首页流量/速度统计的真实数据来源。
+  /// kav2：首页流量/速度统计的真实数据来源。
   /// 之前返回空串，jsonDecode 抛错被 _updateConnections 静默吞掉，
   /// 首页流量总计、代理流量、上下行速度永远是 0。
   /// 现在调 Clash API GET /connections 拿快照（sing-box 的

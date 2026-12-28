@@ -111,7 +111,7 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
 
   final Map<String, ProxyConfig> _allOutboundTagMap = {};
   List<SingboxOutboundUrltest> _urltests = [];
-  // karing-v2：第 58 点：策略组（节点选择页里可当当前出站）。
+  // kav2：第 58 点：策略组（节点选择页里可当当前出站）。
   List<SingboxOutboundUrltest> _policyUrltests = [];
   final List<ListViewMultiPartsItem> _listViewParts = [];
   final List<ProxyConfig> _recommend = [];
@@ -128,7 +128,7 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
 
     itemDiversion.remark = t.meta.custom;
 
-    // karing-v2：第 58 点：策略组默认展开（点标题可收起）。
+    // kav2：第 58 点：策略组默认展开（点标题可收起）。
     _expandGroup.add(ServerManager.getPolicyGroupId());
 
     _loadRecommend();
@@ -689,7 +689,7 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
               .hideInvalidServerSelectServer) {
             if (server.latency.isNotEmpty) {
               int? value = int.tryParse(group.servers[i].latency);
-              // karing-v2：延迟 -1（测不通）也算无效，之前只拦非数字，
+              // kav2：延迟 -1（测不通）也算无效，之前只拦非数字，
               // -1 能解析成整数就漏过去了，开关开了 -1 节点还显示。
               if (value == null || value < 0) {
                 continue;
@@ -736,7 +736,7 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
       }
     }
 
-    // karing-v2：第 58 点：策略组进节点选择页，可当当前出站（跟自定义自动选择
+    // kav2：第 58 点：策略组进节点选择页，可当当前出站（跟自定义自动选择
     // 一样的用法：点一行就设为当前出站）。
     if (widget.singleSelect != null &&
         widget.singleSelect!.showUrltestGroup) {
@@ -785,7 +785,7 @@ class _ServerSelectScreenState extends LasyRenderingState<ServerSelectScreen> {
     }
   }
 
-  // karing-v2：第 58 点：把策略组各行加进节点选择列表（跟自定义自动选择
+  // kav2：第 58 点：把策略组各行加进节点选择列表（跟自定义自动选择
   // 各行的写法一样：显示最低延迟与可用数，点一行设为当前出站）。
   void _addPolicyGroupRows(Themes themes, RegExp? searchTextReg) {
     int count = 1;

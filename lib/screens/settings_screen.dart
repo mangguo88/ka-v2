@@ -169,7 +169,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     );
   }
 
-  // karing-v2：主题色 7 种拾取器（设置页“界面”组，主题下拉下面那一行）。
+  // kav2：主题色 7 种拾取器（设置页“界面”组，主题下拉下面那一行）。
   // 点一个立即换色并保存；当前选中的色板显示白勾+描边圆环，长按/悬停看中文名。
   Widget _buildThemeAccentSwatches() {
     final String current = SettingManager.getConfig().ui.themeAccent;
@@ -272,10 +272,10 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       }
     }
     List<GroupItem> groupOptions = [];
-    // karing-v2：VPN 服务商（机场）整组取消（aa 2026-12-09：不要了）。
+    // kav2：VPN 服务商（机场）整组取消（aa 2026-12-09：不要了）。
     // 原来这里按是否绑定分两支：已绑定显示账号/FAQ/客服/关注/解绑，
     // 未绑定显示“绑定到[VPN服务商（机场）]”。
-    // karing-v2：外链组取消（aa 2026-12-09：使用教程/常见问题/常用规则集/
+    // kav2：外链组取消（aa 2026-12-09：使用教程/常见问题/常用规则集/
     // HTML工具集/下载全不要了）。
 
     List<Tuple2<String, String>> tupleStrings = [
@@ -284,7 +284,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       Tuple2(IPStrategy.preferIPv6.name, tcontext.meta.prefer),
       Tuple2(IPStrategy.ipv6Only.name, tcontext.meta.only),
     ];
-    // karing-v2：配色只在设置页选择（深色青为默认配色）。
+    // kav2：配色只在设置页选择（深色青为默认配色）。
     List<Tuple2<String, String>> tupleThemeStrings = [
       Tuple2(ThemeDefine.kThemeDarkTeal, "深色青"),
       Tuple2(ThemeDefine.kThemeDarkGreen, "深色绿"),
@@ -506,7 +506,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          // karing-v2：主题色 7 种拾取器（点一个立即换色并保存）。
+          // kav2：主题色 7 种拾取器（点一个立即换色并保存）。
           GroupItemOptions(
             textOptions: GroupItemTextOptions(
               name: "",
@@ -514,7 +514,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               child: _buildThemeAccentSwatches(),
             ),
           ),
-          // karing-v2：字体大小（表格/九宫格/胶囊/状态栏的字号倍率，
+          // kav2：字体大小（表格/九宫格/胶囊/状态栏的字号倍率，
           // 改完立即生效，不用重启；默认 1.0 标准即现在字号不变）。
           GroupItemOptions(
             stringPickerOptions: GroupItemStringPickerOptions(
@@ -815,10 +815,10 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          // karing-v2：“我的配置”取消（aa 2026-12-09：不要了）。
+          // kav2：“我的配置”取消（aa 2026-12-09：不要了）。
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
-              // karing-v2：备份与同步单独放出来，改名备份与还原节点，
+              // kav2：备份与同步单独放出来，改名备份与还原节点，
               // 放“添加节点信息”下面（aa 2026-12-09）。
               name: tcontext.meta.backupAndSync,
               onPush: () async {
@@ -826,7 +826,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          // karing-v2：证书校验开关（aa 2026-12-20），默认关=验证书，
+          // kav2：证书校验开关（aa 2026-12-20），默认关=验证书，
           // 自签订阅打不开时打开放行。
           GroupItemOptions(
             switchOptions: GroupItemSwitchOptions(
@@ -881,7 +881,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             ),
             GroupItemOptions(
               stringPickerOptions: GroupItemStringPickerOptions(
-                // karing-v2：测速间隔：仅手动/每小时/每天，默认手动不自动跑。
+                // kav2：测速间隔：仅手动/每小时/每天，默认手动不自动跑。
                 name: "测速间隔",
                 selected: settingConfig.speedTestInterval,
                 tupleStrings: [
@@ -1023,7 +1023,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ],
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
-              // karing-v2：第 70 点：入口改名“分流规则配置”。不用共用的
+              // kav2：第 70 点：入口改名“分流规则配置”。不用共用的
               // meta.diversion（那还是“分流”，首页卡片与备份恢复开关
               // 还用它），只改这个入口与它打开的页面标题。
               name: "分流规则配置",
@@ -1036,7 +1036,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ),
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
-              // karing-v2：第 56 点：链式代理单独成项，不放分流页里。
+              // kav2：第 56 点：链式代理单独成项，不放分流页里。
               name: "链式代理配置",
               tips: "前置代理 → 当前节点 → 落地代理的链式走法。点进去设置链。",
               tipsAtEnd: true,
@@ -1047,7 +1047,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ),
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
-              // karing-v2：第 86 点（aa 2026-12-12）：策略组配置从链式
+              // kav2：第 86 点（aa 2026-12-12）：策略组配置从链式
               // 代理配置页里移出来，放在链式代理配置下面单独成项。
               name: "策略组配置",
               tips: "一组节点 + 一个挑选策略（最低延迟/故障转移/最稳定），流量走到这个组时按策略自动挑节点用。点进去新建或编辑策略组，建好后在节点选择页里能当当前出站。",
@@ -1059,7 +1059,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
           ),
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
-              // karing-v2：负载均衡单独设置项（aa 2026-12-19），在策略
+              // kav2：负载均衡单独设置项（aa 2026-12-19），在策略
               // 组配置下面。走 Xray balancer 多节点分担流量。
               name: "负载均衡配置",
               tips: "多个节点一起分担流量（Xray balancer 按延迟/负载分发），和故障转移不同：不是挂了才切，是同时用。自由勾选单个节点或整个分组一键生成，建好后能当当前节点启动。需要 Xray 内核（Windows）。",
@@ -1103,7 +1103,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       ),
     );
 
-    // karing-v2：WARP 组：启用开关 + 模式下拉 + License 入口。
+    // kav2：WARP 组：启用开关 + 模式下拉 + License 入口。
     groupOptions.add(
       GroupItem(
         options: [
@@ -1182,7 +1182,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               },
             ),
           ),
-          // karing-v2：「更新版本」栏取消（aa 2026-12-23），有新版时
+          // kav2：「更新版本」栏取消（aa 2026-12-23），有新版时
           // 关于页版本号前面显示“更新”提示，版本行点开查看更新。
         ],
       ),
@@ -1256,7 +1256,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     groupOptions.add(
       GroupItem(
         options: [
-          // karing-v2：项目地址已移入关于页（aa 2026-12-23）。
+          // kav2：项目地址已移入关于页（aa 2026-12-23）。
           GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: tcontext.meta.about,
@@ -1396,7 +1396,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     GroupHelper.showAddProfile(context, false);
   }
 
-  // karing-v2：WARP 启用开关：开时确保有一个 WARP 出站节点可用（没有就现场注册生成，
+  // kav2：WARP 启用开关：开时确保有一个 WARP 出站节点可用（没有就现场注册生成，
   // 注册要联网，失败就保持关闭并弹错）；关时把正在用的 WARP 节点切走并停用该分组。
   Future<void> onSwitchWarp(bool value) async {
     var settingConfig = SettingManager.getConfig();
@@ -1477,7 +1477,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     setState(() {});
   }
 
-  /// karing-v2：把 Duration 转成字符串下拉框的 selected 值；命中备选项秒数时
+  /// kav2：把 Duration 转成字符串下拉框的 selected 值；命中备选项秒数时
   /// 返回秒数字符串（下拉框会显示对应的中文标签），否则返回人类可读的时长文字。
   String _durationPickerSelected(Duration d, Set<int> optionSeconds) {
     if (optionSeconds.contains(d.inSeconds)) {
@@ -1528,7 +1528,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         ),
         GroupItemOptions(
           stringPickerOptions: GroupItemStringPickerOptions(
-            // karing-v2：延迟测试间隔（即 urltest interval，接 timerInterval）。
+            // kav2：延迟测试间隔（即 urltest interval，接 timerInterval）。
             name: "检测间隔",
             selected: _durationPickerSelected(
               settingConfig.autoSelect.timerInterval,
@@ -2096,7 +2096,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         ),
         GroupItemOptions(
           stringPickerOptions: GroupItemStringPickerOptions(
-            // karing-v2：NTP 同步间隔（网页版只有 1/6/24 小时三档）。
+            // kav2：NTP 同步间隔（网页版只有 1/6/24 小时三档）。
             name: "同步间隔",
             selected: settingConfig.ntp.interval,
             tupleStrings: [
@@ -2160,7 +2160,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         ),
         GroupItemOptions(
           stringPickerOptions: GroupItemStringPickerOptions(
-            // karing-v2：全局 TLS 最低版本（写进全部出站的 tls.min_version）。
+            // kav2：全局 TLS 最低版本（写进全部出站的 tls.min_version）。
             // 网页版只有 1.2 / 1.3 两档。
             name: "最低版本",
             selected: settingConfig.tls.minVersion,
@@ -2552,12 +2552,12 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     GroupHelper.showDeversion(context);
   }
 
-  // karing-v2：第 56 点：链式代理单独成项。
+  // kav2：第 56 点：链式代理单独成项。
   Future<void> onTapChainProxySettings() async {
     GroupHelper.showChainProxySettings(context);
   }
 
-  // karing-v2：第 86 点：策略组配置从链式代理配置页移出，设置页单独成项。
+  // kav2：第 86 点：策略组配置从链式代理配置页移出，设置页单独成项。
   Future<void> onTapPolicyGroup() async {
     Navigator.push(
       context,
@@ -2568,7 +2568,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
     );
   }
 
-  // karing-v2：负载均衡配置入口（aa 2026-12-19）。
+  // kav2：负载均衡配置入口（aa 2026-12-19）。
   Future<void> onTapLoadBalance() async {
     Navigator.push(
       context,
@@ -2590,7 +2590,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
       List<GroupItemOptions> options = [
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
-            // karing-v2：自动选择总开关（关时 urltest 不自动复测）。
+            // kav2：自动选择总开关（关时 urltest 不自动复测）。
             name: tcontext.meta.enable,
             switchValue: settingConfig.autoSelect.enable,
             onSwitch: (bool value) async {
@@ -2602,7 +2602,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         ),
         GroupItemOptions(
           stringPickerOptions: GroupItemStringPickerOptions(
-            // karing-v2：检测间隔 3/5/10 三档，接真正生效的 timerInterval
+            // kav2：检测间隔 3/5/10 三档，接真正生效的 timerInterval
             //（原来这里绑的是死字段 interval，底层从不读）。
             name: tcontext.SettingsScreen.autoSelectServerInterval,
             tips: tcontext.SettingsScreen.autoSelectServerIntervalTips,
@@ -2647,7 +2647,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               if (duration == null) {
                 return;
               }
-              // karing-v2：延迟容差上限 1000ms（原来是 5 秒）。
+              // kav2：延迟容差上限 1000ms（原来是 5 秒）。
               if (duration.inMilliseconds > 1000) {
                 duration = const Duration(milliseconds: 1000);
               }
@@ -2739,7 +2739,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
                   setState(() {});
                 })),*/
       ];
-      // karing-v2：第 55 点：自动选择页下面三项取消——优先使用[我的收藏]、
+      // kav2：第 55 点：自动选择页下面三项取消——优先使用[我的收藏]、
       // 过滤无效服务器、服务器数量上限（整组删掉，只留上面那组）。
       return [GroupItem(options: options)];
     }
@@ -2775,7 +2775,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         Tuple2("100", "100"),
         Tuple2("255", tcontext.meta.disable),
       ];
-      // karing-v2：主屏显示开关取消（aa 2026-12-09：当前节点/实时速度/
+      // kav2：主屏显示开关取消（aa 2026-12-09：当前节点/实时速度/
       // 延迟/分流分组四项不要了）。底层 showCurrentServer/showSpeed/
       // showLatency/showDiversionGroup 字段保留，默认值 true，主屏
       // 上这四样继续显示，只是不再提供开关。
@@ -2814,7 +2814,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         ),
         GroupItemOptions(
           stringPickerOptions: GroupItemStringPickerOptions(
-            // karing-v2：节点信息栏背景透明度（aa 2026-12-09：背景图被
+            // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
             // 节点面板完全遮住，面板要在图片上展示、单独调透明度）。
             // 名称中文直写，未走 i18n（同法律声明）；数值与控件透明度
             // 同款：0 全透、255 不透明（显示为“禁用”即不透明）。
@@ -3063,7 +3063,7 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: tcontext.SettingsScreen.handleKaringScheme,
-            // karing-v2：第 69 点：说明直接写中文（新加翻译 key 要动基类与
+            // kav2：第 69 点：说明直接写中文（新加翻译 key 要动基类与
             // 28 个语言文件，太重；中文是唯一维护的语言）。
             tips: "KAV2 的一键导入链接；开启后，浏览器里点 kav2:// 链接会打开 KAV2 导入订阅或控制连接。",
             switchValue: SystemSchemeUtils.isRegistered(

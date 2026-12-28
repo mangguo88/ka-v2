@@ -11,7 +11,7 @@ import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/theme_define.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 
-// karing-v2：第 41 点 v2rayN 规则集设置页，一比一照抄 v2rayN：
+// kav2：第 41 点 v2rayN 规则集设置页，一比一照抄 v2rayN：
 // 顶部表单（别名/排序/域名解析策略/可选地址/自定义图标/自定义 sing-box
 // rule-set）+ 工具栏（添加规则/从文件导入规则/从剪贴板导入规则/
 // 从订阅 Url 导入规则）+ 规则表（打勾/别名/规则类型/outboundTag/

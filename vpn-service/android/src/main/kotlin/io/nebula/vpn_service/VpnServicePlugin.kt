@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 
-// karing-v2：安卓 channel 真实现。之前所有方法 notImplemented，Dart 侧
+// kav2：安卓 channel 真实现。之前所有方法 notImplemented，Dart 侧
 // start() 在非 Windows 直接假装成功。现在：prepareConfig 存配置路径，
 // start 先走 VpnService.prepare 权限弹窗，再拉起 VpnServiceImpl 前台服务
 // 跑 libbox 核心，等状态变 connected 才回 Dart（失败带真实原因）。

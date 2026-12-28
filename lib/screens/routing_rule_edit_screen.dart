@@ -9,7 +9,7 @@ import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/square_switch.dart';
 import 'package:tuple/tuple.dart';
 
-// karing-v2：第 40 点 v2rayN 路由规则编辑页。
+// kav2：第 40 点 v2rayN 路由规则编辑页。
 // 匹配字段仿照 DiversionGroupCustomEditScreen：域名后缀 / 域名 / 关键字 /
 // 正则 / IP CIDR / 端口 / 协议。
 // 第 41 点：加 network / inboundTag / 规则集（geosite:/geoip:) 字段，

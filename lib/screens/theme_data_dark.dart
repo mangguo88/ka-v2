@@ -5,7 +5,7 @@ class ThemeDataDark {
   static const Color mainColor = Color(0xFF303030);
   static const Color mainBgColor = Color(0xFF202020);
 
-  /// karing-v2 新增配色：在深色底上只换主色（seed），其余沿用 theme()。
+  /// kav2 新增配色：在深色底上只换主色（seed），其余沿用 theme()。
   static ThemeData themeWithAccent(
     BuildContext context,
     Color seed,
@@ -117,7 +117,7 @@ class ThemeDataDark {
           }),
         ),
       ),
-      // karing-v2：所有胶囊背景框改方形（aa 2026-12-22），按钮/标签/
+      // kav2：所有胶囊背景框改方形（aa 2026-12-22），按钮/标签/
       // 弹窗/菜单统一小圆角，不再用 M3 默认胶囊形。
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
