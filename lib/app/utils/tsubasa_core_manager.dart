@@ -1,4 +1,4 @@
-// karing-v2: tsubasa 隧道第一期（Windows，aa 2026-12-25）。
+// kav2: tsubasa 隧道第一期（Windows，aa 2026-12-25）。
 // 二次改写接入：不搬运上游界面/代码，只按官方公开的链接格式与
 // yamabiko.toml 配置格式生成配置，拉起程序目录下的官方 yamabiko.exe
 // 原生 TUN 模式。分流由隧道客户端内部规则做（国内直连、国外进
@@ -16,7 +16,7 @@ import 'package:path/path.dart' as path;
 class TsubasaCoreManager {
   static Process? _process;
   static String _currentTag = "";
-  // karing-v2 (aa 2026-12-28 全面排查)：运行身份按配置指纹判，
+  // kav2 (aa 2026-12-28 全面排查)：运行身份按配置指纹判，
   // 不只看 tag——编辑当前节点改服务器/密码、或切到另一组同名
   // 节点时 tag 没变，旧隧道会继续跑旧配置。
   static String _currentFingerprint = "";
@@ -45,7 +45,7 @@ class TsubasaCoreManager {
     ].join("|");
   }
   static String _stderrTail = "";
-  // karing-v2 (aa 2026-12-27): last unexpected native-tunnel exit,
+  // kav2 (aa 2026-12-27): last unexpected native-tunnel exit,
   // shown in the right panel instead of a bare "no connections" so
   // a screenshot carries the reason. Cleared on a clean start.
   static String _lastExitInfo = "";
@@ -82,7 +82,7 @@ class TsubasaCoreManager {
     var tunAddr = (raw["tun_addr"] ?? "").toString();
     if (tunAddr.isEmpty || tunAddr.endsWith("/24") && tunAddr.contains(".0/")) {
       // 链接给的是网段时官方客户端会自选地址；手写配置需要具体地址。
-      // karing-v2 (aa 2026-12-27): 不要用默认 10.9.0.2。测延迟临时
+      // kav2 (aa 2026-12-27): 不要用默认 10.9.0.2。测延迟临时
       // SOCKS 实例和手机端默认都占 .2，服务端 hub 按内层地址分发
       // 回包，同地址时后握手/已退出的旧会话抢走回包路由：TCP
       // streams 由出口开连接还能通，DNS 等 UDP 回包无应答，浏览器
@@ -91,7 +91,7 @@ class TsubasaCoreManager {
       // 临时实例用 .4（见 buildSocksToml），互不抢路由。
       tunAddr = "10.9.0.3/24";
     }
-    // karing-v2 (aa 2026-12-27, ryty1/tsuxray 0.4.3 对照): 链接里
+    // kav2 (aa 2026-12-27, ryty1/tsuxray 0.4.3 对照): 链接里
     // 的 x-transport/fec/cc/streams/hop/paths 以前导入时全被丢掉，
     // 配置只剩 fec 开关，等于单路径 UDP 裸跑，油管速度只有人家
     // 零头。按对方真机验证过的取值补齐：多通道上限 4、FEC
@@ -224,7 +224,7 @@ class TsubasaCoreManager {
     _currentFingerprint = _fingerprintOf(server);
     _resetNic();
     _stderrTail = "";
-    // karing-v2 (aa 2026-12-27): do not wait a fixed 3s here; that
+    // kav2 (aa 2026-12-27): do not wait a fixed 3s here; that
     // alone made every tsubasa start feel 3-4s slow. Return as soon
     // as the core prints its first log line (it is up and building
     // the adapter; sing-box startup after this covers the rest), or
@@ -269,7 +269,7 @@ class TsubasaCoreManager {
     });
     await firstOutput.future
         .timeout(const Duration(milliseconds: 800), onTimeout: () {});
-    // karing-v2 (aa 2026-12-27): first log line is not proof of a
+    // kav2 (aa 2026-12-27): first log line is not proof of a
     // good start. A core that fails to build the adapter (no admin
     // rights, adapter conflict) prints its error first and exits
     // right after; returning on that line raced the exit handler
@@ -289,7 +289,7 @@ class TsubasaCoreManager {
     return null;
   }
 
-  /// karing-v2 (aa 2026-12-27): run yamabiko in socks-listen mode
+  /// kav2 (aa 2026-12-27): run yamabiko in socks-listen mode
   /// as the permanent tsubasa channel. No adapter, no admin rights,
   /// no default-route fight: sing-box captures (system proxy / TUN
   /// in global mode), splits domestic-direct vs tunnel by ka/v2
@@ -368,7 +368,7 @@ class TsubasaCoreManager {
         final s = await Socket.connect("127.0.0.1", socksPort,
             timeout: const Duration(milliseconds: 50));
         await s.close();
-        // karing-v2 (aa 2026-12-28 全面排查)：10820 能连上不等于
+        // kav2 (aa 2026-12-28 全面排查)：10820 能连上不等于
         // 自己拉起的进程在监听——孤儿 yamabiko/别的程序占口时新
         // 进程 bind 失败退出，连上的却是旧配置。确认进程还活着。
         await Future.delayed(const Duration(milliseconds: 150));
@@ -523,7 +523,7 @@ class TsubasaCoreManager {
   /// 真测延迟：隧道已在跑就直接请求测速地址（流量进 TUN）；
   /// 没跑就临时拉起 yamabiko SOCKS 模式，经隧道请求后关掉。
   /// 成功返回毫秒，失败返回 null。
-  // karing-v2 (aa 2026-12-28 全面排查)：tsubasa 测延迟全局串行。
+  // kav2 (aa 2026-12-28 全面排查)：tsubasa 测延迟全局串行。
   // 并行临时实例同配置文件、同内层地址互相踩，延迟记错节点。
   static Future<void> _latencyQueue = Future.value();
 
@@ -630,7 +630,7 @@ class TsubasaCoreManager {
       Log.w("tsubasa testLatency: $err");
       return null;
     } finally {
-      // karing-v2 (aa 2026-12-27): wait for the temporary SOCKS
+      // kav2 (aa 2026-12-27): wait for the temporary SOCKS
       // instance to really exit before returning, so its session
       // cannot race/kick the native tunnel started right after.
       if (process != null) {

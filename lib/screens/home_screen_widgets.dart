@@ -49,7 +49,7 @@ import 'package:uuid/uuid.dart';
 import 'package:vpn_service/state.dart';
 import 'package:vpn_service/vpn_service.dart';
 
-// karing-v2 (aa 2026-12-27): tsubasa latency never needs the
+// kav2 (aa 2026-12-27): tsubasa latency never needs the
 // sing-box service (running tunnel: direct request; not running:
 // temporary yamabiko SOCKS instance). Starting sing-box test-only
 // first was most of the 3-4s wait. No service start, no system
@@ -525,7 +525,7 @@ class HomeWidgetProfileSubTrafficOptions {
   HomeWidgetProfileSubTrafficOptions(this.focusNode);
 }
 
-/// karing-v2：代理模式（与 SettingConfig.proxyMode* 四值对应）。
+/// kav2：代理模式（与 SettingConfig.proxyMode* 四值对应）。
 /// 枚举顺序即界面上的显示顺序：全局代理、绕过大陆、规则模式、直连。
 enum Mode { global, bypass, rule, direct }
 
@@ -1099,14 +1099,14 @@ class TunCard extends FutureSwitchCard {
   final Function()? onAfterPressed;
   final Function(bool value)? onValueChanged;
 
-  /// karing-v2：TUN 开关的完整逻辑抽出来，首页顶栏的 TUN 开关复用同一份
+  /// kav2：TUN 开关的完整逻辑抽出来，首页顶栏的 TUN 开关复用同一份
   /// （Windows 管理员检查、Linux 服务授权、只在可切换状态下写配置）。
   static Future<void> setEnabled(
     BuildContext context,
     bool value, {
     Function(bool value)? onValueChanged,
   }) async {
-    // karing-v2: same TUN semantics everywhere (aa 2026-12-16):
+    // kav2: same TUN semantics everywhere (aa 2026-12-16):
     // non-global modes cannot turn TUN on, from any switch.
     if (value &&
         SettingManager.getConfig().proxyMode !=
@@ -1167,7 +1167,7 @@ class TunCard extends FutureSwitchCard {
   State<TunCard> createState() => _TunSwitchCardState();
 
   static Future<bool> getEnabled() async {
-    // karing-v2: show the user-facing TUN switch value (global mode
+    // kav2: show the user-facing TUN switch value (global mode
     // only), not the internal capture state; Android split mode
     // captures internally while this switch stays off.
     return VPNService.getTunSwitchValue();
@@ -2086,7 +2086,7 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
                                     tag.isEmpty || groupid.isEmpty
                                     ? null
                                     : () async {
-                                        // karing-v2 (aa 2026-12-27):
+                                        // kav2 (aa 2026-12-27):
                                         // tsubasa tests directly, no
                                         // service start (was 3-4s wait).
                                         final directServer = ServerManager
@@ -2105,7 +2105,7 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
                                           }
                                           return;
                                         }
-                                        // karing-v2 (aa 2026-12-26): latency
+                                        // kav2 (aa 2026-12-26): latency
                                         // test must not take over traffic.
                                         final wasStarted =
                                             await VPNService.getStarted();
@@ -2171,7 +2171,7 @@ class _ServerSelectCardState extends State<ServerSelectCard> {
   }
 }
 
-/// karing-v2：分组胶囊栏（放首页顶栏，网页版布局：品牌后面、视图切换前面）。
+/// kav2：分组胶囊栏（放首页顶栏，网页版布局：品牌后面、视图切换前面）。
 /// - 第一颗是“所有”（显示全部节点，不可拖、不可被插到前面）；
 ///   后面每颗是“分组名[节点数]”，可点切换、可拖动排序、右键改名/删除/新建；
 ///   末尾“+”新建分组。内置“自定义”分组不渲染胶囊（网页版同款，
@@ -2199,18 +2199,18 @@ class GroupPillsBar extends StatefulWidget {
   /// 不通知则表格里的分组列/分组数不会刷新）。
   final VoidCallback onGroupsChanged;
 
-  /// karing-v2：创建节点（aa 2026-12-07）：分组菜单“创建节点”里选
+  /// kav2：创建节点（aa 2026-12-07）：分组菜单“创建节点”里选
   /// 了一个协议后调，父级转给表格去建节点并打开编辑框。
   final void Function(String groupid, String type)? onCreateServer;
 
-  /// karing-v2：从剪贴板导入分享链接到指定分组（aa 2026-12-07）：
+  /// kav2：从剪贴板导入分享链接到指定分组（aa 2026-12-07）：
   /// 分组菜单“创建节点”里的剪贴板导入。
   final void Function(String groupid)? onPasteServersToGroup;
   final void Function(String groupid, String text)? onImportTextToGroup;
 
   /// 新建分组（表格头“新建分组”按钮与胶囊“+”共用）：弹输入框，
   /// 建一个空的新分组，建好后调 onCreated(新分组 id)。
-  /// karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：建好分组后
+  /// kav2：v2rayN 订阅分组设置（aa 2026-12-07）：建好分组后
   /// 直接打开分组编辑页（完整设置弹窗：订阅链接、更新间隔、转换
   /// 目标、前置/落地代理、Socks 端口、排序都在里面），填完保存
   /// 才算建好；只填名字不保存也能留着空分组。
@@ -2297,7 +2297,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
     final position = RelativeRect.fromRect(
-      // karing-v2: menu at group's right-below, not covering it
+      // kav2: menu at group's right-below, not covering it
       // (aa 2026-12-13).
       Rect.fromLTWH(
         _groupTapPosition.dx + 40,
@@ -2308,11 +2308,11 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       Offset.zero & overlay.size,
     );
     final isBuiltin = groupid == ServerManager.getCustomGroupId();
-    // karing-v2：“所有”是虚拟分组（aa 2026-12-08：右键所有分组
+    // kav2：“所有”是虚拟分组（aa 2026-12-08：右键所有分组
     // 同样实现）。它没有改名/删除/隐藏-1（按分组的设置不适用）；
     // 创建节点/加订阅落到内置“自定义”分组。
     final isAll = groupid == ThemeDefine.kAllGroupsId;
-    // karing-v2：“所有”右键/安卓双击菜单改成与“+”菜单一致的
+    // kav2：“所有”右键/安卓双击菜单改成与“+”菜单一致的
     // 快捷入口（aa 2026-12-19）：创建节点/添加订阅链接/创建新分组/
     // 创建策略组/创建负载均衡/创建分流规则/创建链式代理/测试延迟。
     if (isAll) {
@@ -2322,7 +2322,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     final createGroupId =
         isAll ? ServerManager.getCustomGroupId() : groupid;
     final group = ServerManager.getByGroupId(groupid);
-    // karing-v2：订阅分组显示改名/隐藏-1节点/创建节点/删除四项
+    // kav2：订阅分组显示改名/隐藏-1节点/创建节点/删除四项
     // （aa 2026-12-08：订阅分组也要能在当前分组创建节点）；创建的
     // 本地分组同样四项。新建分组、添加订阅链接是全局操作，只留在
     // “所有”里。分组菜单各项行距收紧（每行 36px，“所有”仍用默认
@@ -2333,7 +2333,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       context: context,
       position: position,
       items: [
-        // karing-v2：分组菜单“改名”改为“编辑”（aa 2026-12-08）：
+        // kav2：分组菜单“改名”改为“编辑”（aa 2026-12-08）：
         // 点编辑进添加配置链接页，改链接/备注/设置，保存后更新本分
         // 组（订阅按新链接重新拉取），不再是只改名字的小弹窗。
         if (!isAll)
@@ -2342,16 +2342,16 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             height: menuItemHeight,
             child: const Text("编辑"),
           ),
-        // karing-v2：新建分组（只在“所有”里；本地/订阅分组的菜单
+        // kav2：新建分组（只在“所有”里；本地/订阅分组的菜单
         // 不再放全局操作）。
         if (isAll) const PopupMenuItem(value: "create", child: Text("新建分组")),
-        // karing-v2：给分组添加订阅链接（aa 2026-12-07；只在“所有”里）。
+        // kav2：给分组添加订阅链接（aa 2026-12-07；只在“所有”里）。
         if (isAll)
           const PopupMenuItem(
             value: "addSubscribe",
             child: Text("添加订阅链接"),
           ),
-        // karing-v2：创建节点（aa 2026-12-07）：弹出 v2rayN 同款新
+        // kav2：创建节点（aa 2026-12-07）：弹出 v2rayN 同款新
         // 建节点列表（剪贴板导入/扫码/自定义/各协议），选一个就建。
         // 在当前分组创建（aa 2026-12-08：订阅分组也要有，节点落在
         // 右键点的这个分组里；“所有”里点它落到内置“自定义”分组）。
@@ -2360,14 +2360,14 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           height: menuItemHeight,
           child: const Text("创建节点"),
         ),
-        // karing-v2: test this group's latency from group menu
+        // kav2: test this group's latency from group menu
         // (aa 2026-12-13, Android double-tap and Windows right-click).
         PopupMenuItem(
           value: "testLatency",
           height: menuItemHeight,
           child: const Text("测试延迟"),
         ),
-        // karing-v2：本分组隐藏 -1 节点（aa 2026-12-07：分组菜单里按
+        // kav2：本分组隐藏 -1 节点（aa 2026-12-07：分组菜单里按
         // 分组开关，只影响本分组；aa 2026-12-08：改名“隐藏-1节点”，
         // 文字靠左对齐）。不用 CheckedPopupMenuItem——它左边会留一
         // 块打勾区，把这行文字顶到比别的行靠右、对不齐；改成普通项，
@@ -2416,10 +2416,10 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
-  // karing-v2: test this group's latency from the group menu
+  // kav2: test this group's latency from the group menu
   // (aa 2026-12-13, Android double-tap and Windows right-click).
   Future<void> _testGroupLatency(String groupid) async {
-    // karing-v2 (aa 2026-12-27): all-tsubasa group needs no service.
+    // kav2 (aa 2026-12-27): all-tsubasa group needs no service.
     final directGroups = groupid == ThemeDefine.kAllGroupsId
         ? ServerManager.getConfig().items
         : [ServerManager.getByGroupId(groupid)].nonNulls.toList();
@@ -2505,7 +2505,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
-  /// karing-v2：创建节点列表（aa 2026-12-07）：v2rayN 新建节点同款
+  /// kav2：创建节点列表（aa 2026-12-07）：v2rayN 新建节点同款
   /// 列表。剪贴板导入/扫码/自定义走各自的入口；选一个协议就新建一个
   /// 该协议的空节点并打开编辑框，填完点确定才算建成。
   Future<void> _showCreateServerMenu(String groupid) async {
@@ -2555,7 +2555,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           value: "wireguard",
           child: Text("添加[WireGuard]服务器"),
         ),
-        // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一
+        // kav2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一
         // 补全；创建菜单里原来没有这两个协议，sing-box 1.14 原生支持）。
         PopupMenuItem(value: "anytls", child: Text("添加[Anytls]服务器")),
         PopupMenuItem(value: "naive", child: Text("添加[Naive]服务器")),
@@ -2582,10 +2582,10 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
-  /// karing-v2：扫码添加节点到指定分组（aa 2026-12-07）：打开扫码页，
+  /// kav2：扫码添加节点到指定分组（aa 2026-12-07）：打开扫码页，
   /// 扫到链接后解析进该分组。
   Future<void> _scanQrcodeToGroup(String groupid) async {
-    // karing-v2 (aa 2026-12-28 全面排查)：以前扫完不接返回值，
+    // kav2 (aa 2026-12-28 全面排查)：以前扫完不接返回值，
     // 扫到的链接直接丢弃；现在接住结果解析进该分组。
     final result = await Navigator.push<QrcodeScanResult>(
       context,
@@ -2601,7 +2601,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     widget.onGroupsChanged();
   }
 
-  /// karing-v2：添加自定义配置服务器（aa 2026-12-07）：弹输入框让
+  /// kav2：添加自定义配置服务器（aa 2026-12-07）：弹输入框让
   /// 用户粘贴一段 sing-box 出站 JSON，解析出 type/tag 后建成节点；
   /// 解析失败就提示，不建垃圾节点。
   Future<void> _addCustomServer(String groupid) async {
@@ -2667,7 +2667,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     );
   }
 
-  /// karing-v2：分组隐藏 -1 无效节点开关（本分组）：翻转后保存配置、
+  /// kav2：分组隐藏 -1 无效节点开关（本分组）：翻转后保存配置、
   /// 刷新表格；当前分组就是这个分组时立即生效。
   Future<void> _toggleGroupHideInvalid(String groupid) async {
     final group = ServerManager.getByGroupId(groupid);
@@ -2683,7 +2683,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
-  /// karing-v2：添加订阅链接：打开订阅添加页，粘贴订阅链接后自动读
+  /// kav2：添加订阅链接：打开订阅添加页，粘贴订阅链接后自动读
   /// 取解析节点信息生成分组，更新间隔在那页设置（默认 12 小时）。
   Future<void> _addSubscribeLink() async {
     await Navigator.push(
@@ -2704,7 +2704,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
 
   Future<void> _createGroup({String? forGroupId}) async {
     final effectiveGroupId = forGroupId ?? widget.currentGroupId;
-    // karing-v2：快捷入口改在右键/点击分组栏下方直接显示
+    // kav2：快捷入口改在右键/点击分组栏下方直接显示
     // （aa 2026-12-20），不用底部大弹窗。Win/安卓同步。
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
@@ -2805,7 +2805,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
-  /// karing-v2：编辑分组（aa 2026-12-08：分组右键菜单“改名”改为
+  /// kav2：编辑分组（aa 2026-12-08：分组右键菜单“改名”改为
   /// “编辑”，点编辑进添加配置链接页）。打开那页时带上本分组的备
   /// 注和订阅链接，保存后更新本分组（订阅按新链接重新拉取），不
   /// 新建分组；链接留空就是只改备注。改完刷新胶囊和表格。
@@ -2874,13 +2874,13 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
   Widget _pill(String label, String groupid, {bool isAll = false}) {
     final selected = groupid == widget.currentGroupId;
     final accent = ThemeDefine.accentColor(context);
-    // karing-v2：key 只给“所有”（它是 ReorderableListView 的直接子项，
+    // kav2：key 只给“所有”（它是 ReorderableListView 的直接子项，
     // 必须有 key）；分组胶囊外面包了 _RowDragStartListener，
     // key 在监听器上，这里不再重复设（重复 key 会报错）。
     return InkWell(
       key: isAll ? ValueKey("group-$groupid") : null,
       onTap: () => widget.onSelectGroup(groupid),
-      // karing-v2：右键菜单所有分组都有（aa 2026-12-08：鼠标右键
+      // kav2：右键菜单所有分组都有（aa 2026-12-08：鼠标右键
       // 所有分组同样实现）。“所有”是虚拟分组，菜单里只留新建分组/
       // 添加订阅链接/创建节点（改名/删除/隐藏-1 是按分组的，不适用），
       // 创建节点落到内置“自定义”分组（见 _showGroupMenu）。
@@ -2888,7 +2888,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         _groupTapPosition = details.globalPosition;
       },
       onSecondaryTap: () => _showGroupMenu(groupid),
-      // karing-v2：安卓双击分组弹功能弹窗（aa 2026-12-12）：安卓没有
+      // kav2：安卓双击分组弹功能弹窗（aa 2026-12-12）：安卓没有
       // 右键，双击胶囊弹与桌面右键相同的分组菜单。只在安卓挂双击，
       // 桌面单击不被双击等待拖慢。双击的第一下会先切到该分组，
       // 第二下弹菜单，菜单操作的就是这个分组。
@@ -2910,7 +2910,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             color: selected ? accent : ThemeDefine.webBorder(context),
           ),
         ),
-        // karing-v2：这里不能写 alignment: Alignment.center——
+        // kav2：这里不能写 alignment: Alignment.center——
         // Container 带 alignment 时在 Wrap 里会撑满整行宽，一个
         // 分组占一整行（aa 2026-12-08 晚真机验出，d76306c2 同款
         // bug 重犯）。不写 alignment，胶囊只按文字+padding 宽，
@@ -2937,7 +2937,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     // 每帧对账一次：配置异步加载完重建时胶囊能跟上。
     _syncGroupOrder();
     final accent = ThemeDefine.accentColor(context);
-    // karing-v2：分组栏窄屏自动换行（aa 2026-12-08：页面缩小，分组栏
+    // kav2：分组栏窄屏自动换行（aa 2026-12-08：页面缩小，分组栏
     // 自动换行显示，不要把后面的分组藏在横向滚动里）。之前是横向
     // ReorderableListView，窄屏时后面的分组要横滑才看得到；现在改
     // 成 Wrap，一行放不下就折到第二行、全部看得见。拖动排序还在，
@@ -2945,10 +2945,10 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     // “所有”不可拖，拖到它上面插到最前面。_pill 自带右边 6px 间距，
     // Wrap 的 spacing 用 0、只用 runSpacing 6 隔开两行，不然横向
     // 间距会翻倍。
-    // karing-v2：“所有”胶囊显示全部节点数量（aa 2026-12-09：所有
+    // kav2：“所有”胶囊显示全部节点数量（aa 2026-12-09：所有
     // 这里能显示所有节点数量吗。跟“所有”视图一致：全部组
     // 的节点数相加，不按 enable 过滤）。
-    // karing-v2：第 60 点：策略组分组是快照，不计入“所有”（否则节点重复算两遍）。
+    // kav2：第 60 点：策略组分组是快照，不计入“所有”（否则节点重复算两遍）。
     final allCount = widget.groups.fold<int>(
       0,
       (sum, g) => g.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix)
@@ -2974,21 +2974,21 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             onTap: _createGroup,
             borderRadius: BorderRadius.circular(4),
             child: Container(
-              // karing-v2：加号定死 32x26（原来只写 minWidth/minHeight
+              // kav2：加号定死 32x26（原来只写 minWidth/minHeight
               // 又带 alignment: center，在 Wrap 里会撑满整行宽、
               // 一个加号占一整行，跟 _pill 同款 bug）；定死尺寸后
               // alignment 只把加号居中在 32x26 框里，不再撑宽。
               width: 32,
               height: 26,
               decoration: BoxDecoration(
-                // karing-v2：“+”新建分组默认绿色底、白加号，跟激活的
+                // kav2：“+”新建分组默认绿色底、白加号，跟激活的
                 // “所有”胶囊同色（aa 2026-12-06 定）。
                 color: accent,
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: accent),
               ),
               alignment: Alignment.center,
-              // karing-v2：加号用 Icon 不用 Text("+")——Text 的
+              // kav2：加号用 Icon 不用 Text("+")——Text 的
               // “+”按字体行高排版，墨迹偏上、看起来不在框正中；
               // Icons.add 是居中画的，加号正好落在背景框正中。
               child: Icon(
@@ -3003,7 +3003,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     );
   }
 
-  /// karing-v2：分组胶囊拖动排序（aa 2026-12-12 安卓长按拖）：桌面
+  /// kav2：分组胶囊拖动排序（aa 2026-12-12 安卓长按拖）：桌面
   /// 鼠标按住直接拖（Draggable）；安卓手指长按才拖起
   /// （LongPressDraggable），不然单击切换、双击弹菜单、横滑都会
   /// 跟立即拖打架。拖动时原位留半透明胶囊占位，布局不跳。
@@ -3036,12 +3036,12 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     );
   }
 
-  /// karing-v2：分组胶囊的拖放落点。拖一个分组到另一个胶囊上，就插
+  /// kav2：分组胶囊的拖放落点。拖一个分组到另一个胶囊上，就插
   /// 到那个胶囊前面；拖到“所有”上插到最前面（第一个分组）。“所有”
   /// 不可拖，也不能往自己身上放。
   Widget _groupDropTarget(String targetGroupId, Widget child) {
     return DragTarget<String>(
-      // karing-v2：拖到落点胶囊上时它放大一点，提示松手会插到它前面。
+      // kav2：拖到落点胶囊上时它放大一点，提示松手会插到它前面。
       builder: (context, candidateData, rejectedData) =>
           candidateData.isEmpty
               ? child
@@ -3057,7 +3057,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     );
   }
 
-  /// karing-v2：把分组拖到目标胶囊前面（目标是“所有”时插到最前面）。
+  /// kav2：把分组拖到目标胶囊前面（目标是“所有”时插到最前面）。
   /// 移走后目标位置会前移一位，要先算好再插。
   void _moveGroupTo(String draggedId, String targetId) {
     final order = List<String>.from(_groupOrder);
@@ -3082,12 +3082,12 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     setState(() {
       _groupOrder = order;
     });
-    // karing-v2：胶囊拖完把新顺序写回 ServerManager 并保存。
+    // kav2：胶囊拖完把新顺序写回 ServerManager 并保存。
     _saveGroupOrder();
   }
 }
 
-/// karing-v2：v2rayN 风格节点表格（仅显示方式改动，不改代理/路由/订阅逻辑）。
+/// kav2：v2rayN 风格节点表格（仅显示方式改动，不改代理/路由/订阅逻辑）。
 ///
 /// 列：类型 / 别名 / 地址 / 端口 / 协议 / 分组 / 延迟。
 /// - 每列之间有竖分隔线，拖动表头分隔线改列宽，松开即保存到设置里。
@@ -3096,7 +3096,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
 ///   每行延迟旁的单测按钮接 testOutboundLatencyForServer，
 ///   延迟 -1 仍按失败标红，不编造延迟值。
 /// - 不画任何教学提示横条；主题选择不在这里，在设置页。
-/// karing-v2：九宫格长按拖动排序的手势识别器——按住 400ms 后拖动
+/// kav2：九宫格长按拖动排序的手势识别器——按住 400ms 后拖动
 /// 才开始拖（和立即拖动的滚动、快速点选区分开）；按住不动松开则
 /// 当作长按（打开右键菜单），不排序。400ms 比 InkWell 长按的
 /// 500ms 早一点，避免两个长按识别器同时触发抢输赢。
@@ -3190,7 +3190,7 @@ class _GridDragRecognizer extends OneSequenceGestureRecognizer {
   String get debugDescription => 'grid drag';
 }
 
-/// karing-v2：列表行拖动排序的启动器——ReorderableDelayedDragStartListener
+/// kav2：列表行拖动排序的启动器——ReorderableDelayedDragStartListener
 /// 的按设备区分版（aa 2026-12-07：列表拖动排序失效）。
 /// 根因：Delayed 要求指针在行上按住 500ms 不动才开始拖，500ms 前一动
 /// 就直接判负；aa 按 v2rayN 的习惯按住就拖，拖从来没启动过，看起来
@@ -3255,13 +3255,13 @@ class ServerTableCard extends StatefulWidget {
   final List<ServerConfigGroupItem> groups;
   final String currentGroupId;
   final String currentTag;
-  // karing-v2：九宫格视图开关（顶栏列表/九宫格切换，状态由首页持有）。
+  // kav2：九宫格视图开关（顶栏列表/九宫格切换，状态由首页持有）。
   final bool isGridView;
   final Future<void> Function(ProxyConfig server) onSelectServer;
   final void Function(String groupid) onSelectGroup;
-  // karing-v2：测延迟进行中状态变化时通知首页（顶栏测延迟按钮据此禁用）。
+  // kav2：测延迟进行中状态变化时通知首页（顶栏测延迟按钮据此禁用）。
   final ValueChanged<bool>? onTestingChanged;
-  // karing-v2：首页传下来的滚动控制器（原来挂在包卡片外面的
+  // kav2：首页传下来的滚动控制器（原来挂在包卡片外面的
   // SingleChildScrollView 上，键盘上下键翻页用）：表头/调整栏锁死后，
   // 滚动发生在卡片内部的行列表/九宫格上，控制器改挂内部滚动区，翻页不变。
   final ScrollController? scrollController;
@@ -3278,7 +3278,7 @@ class ServerTableCard extends StatefulWidget {
     return 8;
   }
 
-  /// karing-v2：延迟文字与颜色（列表/九宫格/首页状态栏共用，网页版阈值与色值）。
+  /// kav2：延迟文字与颜色（列表/九宫格/首页状态栏共用，网页版阈值与色值）。
   /// <300ms 绿、300–600ms（含 600）黄、>600ms 与 -1 红；表格/卡片只显示
   /// 数字不带单位（状态栏才加 ms）；选中行里延迟也不变色。
   static (String, Color) latencyStyleOf(String latency, BuildContext context) {
@@ -3302,13 +3302,13 @@ class ServerTableCard extends StatefulWidget {
   State<ServerTableCard> createState() => ServerTableCardState();
 }
 
-// karing-v2：状态类公开，首页通过 GlobalKey 调测延迟（顶栏/状态栏按钮）。
-// karing-v2：延迟排序三档（aa 2026-12-07）：未排序 → 从低到高 →
+// kav2：状态类公开，首页通过 GlobalKey 调测延迟（顶栏/状态栏按钮）。
+// kav2：延迟排序三档（aa 2026-12-07）：未排序 → 从低到高 →
 // 从高到低 → 恢复原样，每点一下换一档。
 enum _LatencySortMode { none, ascending, descending }
 
 class ServerTableCardState extends State<ServerTableCard> {
-  // karing-v2：表格列宽默认值（数列 40 / 类型 56 / 别名 120 / 地址 140 /
+  // kav2：表格列宽默认值（数列 40 / 类型 56 / 别名 120 / 地址 140 /
   // 端口 64 / 协议 52 / TLS 76 / 分组 60 / 延迟 105，总宽 713；
   // aa 2026-12-08：类型前面加排序数字栏，表头叫“数列”、默认 3 位
   // 数字宽；数列栏不给拖列宽手柄、左右留白 4px；协议栏 64 还是太宽、
@@ -3329,7 +3329,7 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   final Map<String, double> _widths = {};
   List<ProxyConfig> _orderedServers = [];
-  // karing-v2：延迟排序三档循环（表头延迟列 + 九宫格自定义滑条旁的
+  // kav2：延迟排序三档循环（表头延迟列 + 九宫格自定义滑条旁的
   // 排序图标共用状态）：未排序 → 从低到高 → 从高到低 → 恢复原样，
   // 每点一下换一档；-1/测不通的两种排序都垫底。_originalOrder 是第
   // 一次点排序时快照的顺序，恢复原样就回到它；手动拖动或切分组后
@@ -3337,73 +3337,73 @@ class ServerTableCardState extends State<ServerTableCard> {
   _LatencySortMode _latencySortMode = _LatencySortMode.none;
   List<ProxyConfig> _originalOrder = [];
   String _testingTag = "";
-  // karing-v2：正在测延迟的节点集合，延迟格显示转圈圈（aa 2026-12-19）。
+  // kav2：正在测延迟的节点集合，延迟格显示转圈圈（aa 2026-12-19）。
   final Set<String> _testingTags = {};
   String _selectedTag = "";
-  // karing-v2：表格行悬停的 tag（aa 2026-12-09：点节点后行变黑、鼠
+  // kav2：表格行悬停的 tag（aa 2026-12-09：点节点后行变黑、鼠
   // 标离开才变绿——InkWell 的 hover 遮罩在点选前就按旧色生成、点选
   // 后重建也不更新，绿底被黑遮罩盖住。改用 MouseRegion 跟踪悬停、
   // _rowBg 里算背景，选中行永远绿、悬停只对未选中的行生效）。
   String _hoveredTag = "";
-  // karing-v2：Ctrl+A 多选——当前页显示的节点 tag 集合（当前分组、
+  // kav2：Ctrl+A 多选——当前页显示的节点 tag 集合（当前分组、
   // 当前视图里显示的全部节点；列表和九宫格共用同一份 _orderedServers，
   // 所以两个视图行为一致）。和 _selectedTag（单击高亮的单行，供
   // Ctrl+C 用）分开记：当前节点是实心主题色底，多选节点是浅色主题色底，
   // 两者视觉不冲突；单击单行会清掉多选（标准行为）。
   final Set<String> _multiSelectedTags = {};
-  // karing-v2 (aa 2026-12-28 全面排查)：多选键用 groupid|tag，
+  // kav2 (aa 2026-12-28 全面排查)：多选键用 groupid|tag，
   // “所有”页两组同名节点不再串选/误删另一组。
   static String _selKey(ProxyConfig server) =>
       "${server.groupid}|${server.tag}";
-  // karing-v2：框选/九宫格拖动共用——行/卡片的 GlobalKey（按 tag 索引），
+  // kav2：框选/九宫格拖动共用——行/卡片的 GlobalKey（按 tag 索引），
   // 供框选命中测试和九宫格拖动落点判断用；只建可见项的 key。
   final Map<String, GlobalKey> _itemKeys = {};
-  // karing-v2：框选状态（矩形是 Stack 局部坐标）。
+  // kav2：框选状态（矩形是 Stack 局部坐标）。
   final GlobalKey _marqueeAreaKey = GlobalKey();
-  // karing-v2：框选进行中时锁住列表滚动，不然拖框选的同时列表
+  // kav2：框选进行中时锁住列表滚动，不然拖框选的同时列表
   // 跟着滚、框和行对不上。框选结束即恢复。
   bool _marqueeScrollLock = false;
-  // karing-v2：表头 GlobalKey——框选识别器按在表头上时不抢手势，
+  // kav2：表头 GlobalKey——框选识别器按在表头上时不抢手势，
   // 否则表头列宽拖动柄（和延迟排序按钮）一按就被框选赢下竞技场、
   // 拖列宽没反应（aa 2026-12-07：表格拖动列宽失效）。
   final GlobalKey _headerKey = GlobalKey();
   bool _marqueeActive = false;
   Offset _marqueeStart = Offset.zero;
   Offset _marqueeCurrent = Offset.zero;
-  // karing-v2：九宫格长按拖动排序状态（_gridDropIndex 是悬停卡片
+  // kav2：九宫格长按拖动排序状态（_gridDropIndex 是悬停卡片
   // 在 _orderedServers 里的下标，-1 表示没悬停在卡片上）。
   String _gridDragTag = "";
   int _gridDropIndex = -1;
   OverlayEntry? _gridDragOverlay;
   Offset _gridDragPointer = Offset.zero;
   Offset _secondaryTapPosition = Offset.zero;
-  // karing-v2：表格键盘快捷键（Ctrl+C 复制选中节点、Ctrl+V 粘贴节点），
+  // kav2：表格键盘快捷键（Ctrl+C 复制选中节点、Ctrl+V 粘贴节点），
   // 只在表格获得焦点时生效，不全局抢快捷键。
   final FocusNode _tableFocusNode = FocusNode();
-  // karing-v2：表格横向滚动条的控制器——窄屏时表格比窗口宽，底部
+  // kav2：表格横向滚动条的控制器——窄屏时表格比窗口宽，底部
   // 的横向滚动条（thumbVisibility 常显）靠它才能拖动。
   final ScrollController _tableHorizontalController = ScrollController();
-  // karing-v2：九宫格卡片宽度（默认 164，紧凑 120，宽松 198，自定义滑块 105–340）。
+  // kav2：九宫格卡片宽度（默认 164，紧凑 120，宽松 198，自定义滑块 105–340）。
   double _gridCardWidth = ThemeDefine.kGridCardWidthDefault;
 
-  /// karing-v2：测延迟进行中状态变化时同步给首页（顶栏按钮据此禁用）。
+  /// kav2：测延迟进行中状态变化时同步给首页（顶栏按钮据此禁用）。
   void _setTestingAll(bool value) {
     widget.onTestingChanged?.call(value);
   }
 
-  /// karing-v2：只为测延迟启动的服务用完即断开（aa 2026-12-09：
+  /// kav2：只为测延迟启动的服务用完即断开（aa 2026-12-09：
   /// 点测延迟不应变成已连接；只有双击节点才连接）。测试排队失败、
   // 全部测完时调；已连接状态下测延迟不调（那时服务不是只为测试起的）。
   void _stopTestOnlyService() {
     if (Biz.isTestOnlyServiceStart) {
       Biz.isTestOnlyServiceStart = false;
-      // karing-v2 (aa 2026-12-26): test-only stop must not touch
+      // kav2 (aa 2026-12-26): test-only stop must not touch
       // the system proxy; another proxy app may own it.
       VPNService.stop(clearSystemProxy: false, stopTsubasa: false);
     }
   }
 
-  // karing-v2: before every latency test, clear old results and make
+  // kav2: before every latency test, clear old results and make
   // sure the service is really running (aa 2026-12-13: second test
   // showed "service is not running"). Wait for connected state, and
   // restart once if it never came up.
@@ -3440,12 +3440,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
-  /// karing-v2：顶栏/状态栏调测延迟的公开入口（首页经 GlobalKey 调用）。
+  /// kav2：顶栏/状态栏调测延迟的公开入口（首页经 GlobalKey 调用）。
   Future<void> testAll() => _testAll();
 
   Future<void> testCurrentGroup() => _testCurrentGroup();
 
-  /// karing-v2：顶栏“重启服务器”按钮的公开入口（首页经 GlobalKey
+  /// kav2：顶栏“重启服务器”按钮的公开入口（首页经 GlobalKey
   /// 调用；aa 2026-12-08：代理开关前加 v2rayN 同款重启服务器图标）。
   Future<void> restartService() => _restartService();
 
@@ -3458,7 +3458,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
     }
     if (server == null) {
-      // karing-v2：当前节点不在本分组时不要静默测列表第一个节点，
+      // kav2：当前节点不在本分组时不要静默测列表第一个节点，
       // 明确提示用户。
       if (!mounted) {
         return;
@@ -3503,7 +3503,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         return;
       }
       setState(() {
-        // karing-v2：谁先测完谁先显示数值停转圈（aa 2026-12-23），
+        // kav2：谁先测完谁先显示数值停转圈（aa 2026-12-23），
         // 不等全部测完。单节点完成回调 tag 非空，立即移除该节点。
         if (tag.isNotEmpty) {
           _testingTags.remove("$groupid|$tag");
@@ -3517,7 +3517,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         }
       });
       _setTestingAll(ServerManager.isTestLatency(widget.currentGroupId));
-      // karing-v2：全部测完、且服务是只为这次测试启动的，断开服务恢
+      // kav2：全部测完、且服务是只为这次测试启动的，断开服务恢
       // 复未连接（aa 2026-12-09：点测延迟不应变成已连接；只有双击
       // 节点才连接。finish 且 groupid/tag 为空是全部测完的信号）。
       if (finish && groupid.isEmpty && tag.isEmpty) {
@@ -3526,7 +3526,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     });
   }
 
-  /// karing-v2：九宫格卡片宽度改完保存（滑块拖完才写一次）。
+  /// kav2：九宫格卡片宽度改完保存（滑块拖完才写一次）。
   void _saveGridCardWidth() {
     try {
       SettingManager.getConfig().ui.serverGridCardWidth =
@@ -3553,12 +3553,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
-  /// karing-v2：_orderedServers 与 widget.servers 对账（根治 didUpdateWidget
+  /// kav2：_orderedServers 与 widget.servers 对账（根治 didUpdateWidget
   /// 同对象比较失效的问题：widget.servers 与 ServerManager 的分组列表是
   /// 同一个被原地改过的对象，集合比较恒相等，_groupOrder 因此一直是空、
   /// 分组胶囊一个都不显示）。只按 tag 集合对账：保留已有顺序、追加新增、
   /// 去掉已删，拖动排序的顺序不受影响。build() 里每帧也调一次兜底。
-  /// karing-v2：无效节点——延迟 -1（测不通）或非数字。没测过（空）
+  /// kav2：无效节点——延迟 -1（测不通）或非数字。没测过（空）
   /// 的不算无效，照常显示。
   static bool _isInvalidServer(ProxyConfig server) {
     if (server.latency.isEmpty) {
@@ -3569,7 +3569,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   void _syncOrderedServers() {
-    // karing-v2：隐藏无效服务器（aa 2026-12-07：开关开了 -1 节点还
+    // kav2：隐藏无效服务器（aa 2026-12-07：开关开了 -1 节点还
     // 显示）。全局开关在设置页；分组菜单里还能按分组单独开（分组的
     // hideInvalidServer 字段）。两个只要有一个开着，本分组就藏 -1/
     // 非数字延迟的节点，不进 _orderedServers；都关了就全显示。拿过
@@ -3586,7 +3586,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             .uiScreen
             .hideInvalidServerSelectServer ||
         (currentGroup?.hideInvalidServer ?? false);
-    // karing-v2：在“所有”页粘贴节点后不自动显示（aa 2026-12-09：
+    // kav2：在“所有”页粘贴节点后不自动显示（aa 2026-12-09：
     // 粘贴完得点一次“所有”才出来）。根因是 widget.servers 是父级
     // 上次 build 传下来的旧列表，粘贴只改了 ServerManager 里的
     // 数据、父级没重建，widget.servers 里没有新节点，比 tag 认为
@@ -3596,7 +3596,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (widget.currentGroupId == ThemeDefine.kAllGroupsId) {
       freshServers = [];
       for (final item in ServerManager.getConfig().items) {
-        // karing-v2：第 60 点：策略组分组是快照，不计入“所有”（否则节点重复出现两遍）。
+        // kav2：第 60 点：策略组分组是快照，不计入“所有”（否则节点重复出现两遍）。
         if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix)) {
           continue;
         }
@@ -3617,7 +3617,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final byTag = <String, ProxyConfig>{
       for (final s in effectiveServers) _selKey(s): s,
     };
-    // karing-v2：分组换了/节点集合变了，顺序是新列表的原始顺序，
+    // kav2：分组换了/节点集合变了，顺序是新列表的原始顺序，
     // 不再是按延迟排过的，排序图标恢复未激活、恢复原样的快照作废。
     _latencySortMode = _LatencySortMode.none;
     _originalOrder = [];
@@ -3628,7 +3628,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       ...effectiveServers
           .where((s) => !_orderedServers.any((o) => _selKey(o) == _selKey(s))),
     ];
-    // karing-v2：多选集合跟着剪枝——切分组/删节点后不在当前页的
+    // kav2：多选集合跟着剪枝——切分组/删节点后不在当前页的
     // tag 自动掉出多选，不留僵尸选中；行/卡片的 key 也一起剪掉。
     _multiSelectedTags.retainAll(effectiveServers.map(_selKey).toSet());
     _itemKeys.removeWhere(
@@ -3641,7 +3641,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         _widths.map((key, value) => MapEntry(key, value.round())),
       );
       SettingManager.setDirty(true);
-      // karing-v2：setDirty 只置标志位不落盘，必须调 save() 写文件，
+      // kav2：setDirty 只置标志位不落盘，必须调 save() 写文件，
       // 否则重启后列宽恢复默认（之前拖完列宽只 setDirty 就是丢列宽的根因）。
       SettingManager.save();
     } catch (_) {}
@@ -3696,7 +3696,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return "—";
   }
 
-  // karing-v2 (aa 2026-12-27): tsubasa latency never needs the
+  // kav2 (aa 2026-12-27): tsubasa latency never needs the
   // sing-box service (running tunnel: direct request; not running:
   // temporary yamabiko SOCKS instance). Starting sing-box test-only
   // first was most of the 3-4s wait and touched nothing useful.
@@ -3730,7 +3730,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       await _testTsubasaDirect([server]);
       return;
     }
-    // karing-v2: Xray 节点单测走临时 xray 实例本地入口计时，
+    // kav2: Xray 节点单测走临时 xray 实例本地入口计时，
     // 不启动主服务、不碰系统代理（aa 2026-12-17 第一期）。
     if (XrayCoreManager.useXray(server)) {
       _clearLatency([server]);
@@ -3749,7 +3749,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       setState(() {});
       return;
     }
-    // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
+    // kav2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
     // 系统代理，测完再断开恢复未连接。
@@ -3785,7 +3785,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     _testingTag = "";
     setState(() {});
     if (err != null) {
-      // karing-v2：测试没排队成功时不会有全部测完的回调，这里直接
+      // kav2：测试没排队成功时不会有全部测完的回调，这里直接
       // 把只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成
       // 已连接）。
       _stopTestOnlyService();
@@ -3800,7 +3800,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Future<void> _testAll() async {
-    // karing-v2 (aa 2026-12-27): all-tsubasa test needs no service.
+    // kav2 (aa 2026-12-27): all-tsubasa test needs no service.
     final allServers = ServerManager.getConfig()
         .items
         .where((g) => g.enable)
@@ -3819,7 +3819,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
       return;
     }
-    // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
+    // kav2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
     // 系统代理，测完再断开恢复未连接。
@@ -3840,7 +3840,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     setState(() {
       _setTestingAll(true);
     });
-    // karing-v2：并行排队各分组，收集立即失败的错误；全部失败时没有
+    // kav2：并行排队各分组，收集立即失败的错误；全部失败时没有
     // 测试事件能把转圈翻回来，这里显式复位并提示。至少一组排队成功时，
     // onEventTestLatency 回调会把测试状态翻回来。
     _clearLatency(
@@ -3864,7 +3864,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         _testingTags.clear();
         _setTestingAll(false);
       });
-      // karing-v2：全部排队失败时不会有全部测完的回调，这里直接把
+      // kav2：全部排队失败时不会有全部测完的回调，这里直接把
       // 只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成已连接）。
       _stopTestOnlyService();
       DialogUtils.showAlertDialog(
@@ -3879,7 +3879,7 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// 测当前分组延迟：只测当前显示分组的节点（顶栏“测当前分组延迟”按钮）。
   Future<void> _testCurrentGroup() async {
-    // karing-v2 (aa 2026-12-27): all-tsubasa group needs no service.
+    // kav2 (aa 2026-12-27): all-tsubasa group needs no service.
     if (_orderedServers.isNotEmpty &&
         _orderedServers.every((s) => s.type == "tsubasa")) {
       setState(() {
@@ -3893,7 +3893,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
       return;
     }
-    // karing-v2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
+    // kav2：测延迟不应变成已连接（aa 2026-12-09：只有双击节点
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
     // 系统代理，测完再断开恢复未连接。
@@ -3921,7 +3921,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     ReturnResultError? err;
     if (widget.currentGroupId == ThemeDefine.kAllGroupsId) {
-      // karing-v2: "all" page tests every group (aa 2026-12-13 invalid group).
+      // kav2: "all" page tests every group (aa 2026-12-13 invalid group).
       var testedAny = false;
       for (final item in ServerManager.getConfig().items) {
         if (item.groupid.startsWith(PolicyGroups.kServerGroupIdPrefix) ||
@@ -3950,7 +3950,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         _testingTags.clear();
         _setTestingAll(false);
       });
-      // karing-v2：测试没排队成功时不会有全部测完的回调，这里直接
+      // kav2：测试没排队成功时不会有全部测完的回调，这里直接
       // 把只为测试启动的服务断开（aa 2026-12-09：测延迟不应变成
       // 已连接）。
       _stopTestOnlyService();
@@ -3965,7 +3965,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     // err 为 null 时测试已排队，onEventTestLatency 回调会把测试状态翻回来。
   }
 
-  /// karing-v2：Ctrl+A 全选当前页节点——当前显示的全部节点
+  /// kav2：Ctrl+A 全选当前页节点——当前显示的全部节点
   /// （_orderedServers：当前分组；选“所有”时是全部分组的合并列表；
   /// 按延迟排过序时按排过的顺序）。列表和九宫格共用同一份
   /// _orderedServers，所以两个视图行为一致；当前没有搜索/过滤，
@@ -4005,7 +4005,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return null;
   }
 
-  /// karing-v2：按下的点是否落在表头里（列宽拖动柄、延迟排序按钮
+  /// kav2：按下的点是否落在表头里（列宽拖动柄、延迟排序按钮
   /// 都在表头上，框选不该抢这些地方的手势）。
   bool _isInHeader(Offset globalPosition) {
     final box =
@@ -4017,7 +4017,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return rect.contains(globalPosition);
   }
 
-  /// karing-v2：按下的点是否落在“类型”栏里（aa 2026-12-08：自由框选
+  /// kav2：按下的点是否落在“类型”栏里（aa 2026-12-08：自由框选
   /// 要恢复，能从节点行上直接拖框）。类型栏是拖动排序的手柄（鼠标
   /// 按住直接拖、触屏长按拖），框选不能抢它；其他栏（别名/地址/端口
   /// 等）按下拖动就是框选。类型栏是第 2 列，左起是数列栏宽 + 类型栏宽。
@@ -4038,7 +4038,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   // ------------------------------------------------------------------
-  // karing-v2：框选——空白处按住左键拖动，画橡皮筋矩形，框住多少选
+  // kav2：框选——空白处按住左键拖动，画橡皮筋矩形，框住多少选
   // 多少，松开确认。手势区分：空白处按下 → 框选；节点上按下 →
   // 行/卡片自己的手势（单击选中、双击设为当前、长按拖动排序、滚动）。
   // ------------------------------------------------------------------
@@ -4103,7 +4103,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       ..addAll(selected);
   }
 
-  /// karing-v2：框选层——Listener 包住节点区（不用手势竞技场那套
+  /// kav2：框选层——Listener 包住节点区（不用手势竞技场那套
   /// 识别器：之前 _MarqueeRecognizer 在空白处按住拖动没反应，竞技场
   /// 里抢不过滚动识别器）。Listener 的 behavior 设成 opaque，整个
   /// 节点区（包括行下面/行之间的空白）都收得到指针事件；按下时跳过
@@ -4120,12 +4120,12 @@ class ServerTableCardState extends State<ServerTableCard> {
         if ((event.buttons & kPrimaryButton) == 0) {
           return;
         }
-        // karing-v2：触屏手指滑动是上下滚动浏览节点，不进框选、不锁
+        // kav2：触屏手指滑动是上下滚动浏览节点，不进框选、不锁
         // 滚动（aa 2026-12-15）；框选保留给鼠标/触控笔（电脑端）。
         if (event.kind == PointerDeviceKind.touch) {
           return;
         }
-        // karing-v2：右侧滑动条区域不进框选，拖滑动条就是滚动。
+        // kav2：右侧滑动条区域不进框选，拖滑动条就是滚动。
         final areaBox =
             _marqueeAreaKey.currentContext?.findRenderObject() as RenderBox?;
         if (areaBox != null && areaBox.hasSize) {
@@ -4135,7 +4135,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           }
         }
         final position = event.position;
-        // karing-v2：自由框选恢复（aa 2026-12-08：之前框选只能从空白处
+        // kav2：自由框选恢复（aa 2026-12-08：之前框选只能从空白处
         // 起拖，表格满了根本没空白、等于框选没了）。现在节点行上也能
         // 起拖：只跳过表头（列宽柄/排序按钮）和“类型”栏（拖动排序手柄），
         // 其他栏按下拖动就是框选。行单击/双击不受影响（点按不拖就不会
@@ -4190,7 +4190,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   // ------------------------------------------------------------------
-  // karing-v2：九宫格长按拖动排序——卡片上按住 400ms 后拖动，被拖的
+  // kav2：九宫格长按拖动排序——卡片上按住 400ms 后拖动，被拖的
   // 卡片跟鼠标走（悬浮层），悬停的卡片描粗边框当落点指示；松开换位
   // 写回分组保存。按住不动松开是长按（打开右键菜单），不是排序。
   // ------------------------------------------------------------------
@@ -4233,7 +4233,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       // 落点按“移走后”的下标算：往下拖插到悬停卡片后面，
       // 往上拖插到悬停卡片前面（和 ReorderableListView 同口径）。
       _orderedServers.insert(dropIndex, server);
-      // karing-v2：九宫格手动拖动后顺序就是拖出来的，不再是按延迟排
+      // kav2：九宫格手动拖动后顺序就是拖出来的，不再是按延迟排
       // 的，排序图标恢复未激活、恢复原样的快照作废。
       _latencySortMode = _LatencySortMode.none;
       _originalOrder = [];
@@ -4363,7 +4363,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     await _copyServer(server);
   }
 
-  // karing-v2：表格右键菜单 / 粘贴节点 / 新建分组（v2rayN 式直接管理）。
+  // kav2：表格右键菜单 / 粘贴节点 / 新建分组（v2rayN 式直接管理）。
   // 只改这张表格的管理入口，不改其他行为。
 
   static String _b64Url(String s) =>
@@ -4417,7 +4417,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return "";
   }
 
-  // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）。以下几个是
+  // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）。以下几个是
   // 列表型字段读成逗号分隔文本的帮手，写回时再拆回列表。
   // ALPN：sing-box 里 tls.alpn 是字符串列表，编辑框里用逗号分隔。
   static String _alpnText(Map<String, dynamic> tls) {
@@ -4467,7 +4467,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return "";
   }
 
-  // karing-v2：第 82 点：HY2 跳跃端口范围。sing-box 里 server_ports
+  // kav2：第 82 点：HY2 跳跃端口范围。sing-box 里 server_ports
   // 是冒号范围列表，如 ["1000:2000", "3000:3000"]（已用 sing-box
   // 1.14.0 实测：连字符 "1000-2000"、单端口 "3000"、逗号拼在一个
   // 串里都会报 bad port range）；编辑框里按 v2rayN 的样子显示
@@ -4529,7 +4529,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return out;
   }
 
-  // karing-v2：第 82 点：HY2 Realm URL。v2rayN 的格式是
+  // kav2：第 82 点：HY2 Realm URL。v2rayN 的格式是
   // realm://<token>@<host>[:port]/<realm_id>?stun=<s1>&stun=<s2>
   // （或 realm+http:// 开头走 http）；sing-box 里 realm 是对象
   // {server_url, token, realm_id, stun_servers}。以下两个函数
@@ -4622,7 +4622,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return out;
   }
 
-  // karing-v2：第 82 点：HTTP 请求头。sing-box 里 http 出站的
+  // kav2：第 82 点：HTTP 请求头。sing-box 里 http 出站的
   // headers 是 JSON 对象（值是字符串或字符串列表），编辑框里
   // 直接写 JSON 文本；读出来格式化显示，保存时再解析回去。
   static String _headersText(Map<String, dynamic> raw) {
@@ -4640,7 +4640,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return "";
   }
 
-  // karing-v2：第 82 点：TLS 的 EchConfigList。sing-box 里
+  // kav2：第 82 点：TLS 的 EchConfigList。sing-box 里
   // tls.ech.config 是字符串列表，编辑框里用逗号分隔。
   static String _echText(Map<String, dynamic> tls) {
     final ech = _asMap(tls["ech"]);
@@ -4654,7 +4654,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return "";
   }
 
-  // karing-v2：第 82 点：TLS 的固定证书。sing-box 里 tls.certificate
+  // kav2：第 82 点：TLS 的固定证书。sing-box 里 tls.certificate
   // 是 PEM 字符串列表，编辑框里直接贴 PEM 全文（多行）。
   static String _certText(Map<String, dynamic> tls) {
     final v = tls["certificate"];
@@ -4683,7 +4683,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return null;
   }
 
-  /// karing-v2：把节点导出成标准分享链接。
+  /// kav2：把节点导出成标准分享链接。
   /// raw 是 sing-box outbound JSON（见 ProxyConfig.fromJson），按各协议常规格式拼；
   /// 关键字段缺失或类型不支持时返回 null，调用方提示用户，不编造链接。
   static String? _shareLinkOf(ProxyConfig server) {
@@ -4959,7 +4959,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         final query = _q(params);
         return "wireguard://${Uri.encodeComponent(privateKey)}@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
       case "anytls":
-        // karing-v2：第 82 点：Anytls 分享链接（格式按 v2rayN 的
+        // kav2：第 82 点：Anytls 分享链接（格式按 v2rayN 的
         // AnytlsFmt.ToUri：anytls://密码@地址:端口?sni=...&insecure=1#备注）。
         final password = _s(map, "password");
         if (password.isEmpty) {
@@ -4992,7 +4992,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         final query = _q(params);
         return "anytls://${Uri.encodeComponent(password)}@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
       case "naive":
-        // karing-v2：第 82 点：Naive 分享链接（格式按 v2rayN 的
+        // kav2：第 82 点：Naive 分享链接（格式按 v2rayN 的
         // NaiveFmt.ToUri：naive+https://用户名:密码@地址:端口?
         // insecure-concurrency=N#备注；QUIC 开着时用 naive+quic://）。
         final user = _s(map, "username");
@@ -5015,7 +5015,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         final scheme = map["quic"] == true ? "naive+quic" : "naive+https";
         return "$scheme://$userinfo@$hostPart:$port${query.isEmpty ? "" : "?$query"}#$frag";
       case "tsubasa":
-        // karing-v2 (aa 2026-12-28)：隧道节点也能复制导出。格式与
+        // kav2 (aa 2026-12-28)：隧道节点也能复制导出。格式与
         // 导入解析一一对应（v2ray_txt_utils 的 tsubasa 分支）：
         // tsubasa://密码@服务器:端口?obfs/look/sni/ip/速度参数#备注，
         // 存了的参数全带上，复制出去再导入不丢速度参数。
@@ -5050,7 +5050,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   Future<void> _showRowMenu(ProxyConfig server, {bool forceSingle = false}) async {
     final overlay =
         Overlay.of(context).context.findRenderObject() as RenderBox;
-    // karing-v2: Android double-tap menu centered (aa 2026-12-13).
+    // kav2: Android double-tap menu centered (aa 2026-12-13).
     final centerMenu = forceSingle && Platform.isAndroid;
     final position = centerMenu
         ? RelativeRect.fromRect(
@@ -5070,7 +5070,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             ),
             Offset.zero & overlay.size,
           );
-    // karing-v2：全选/多选时右键菜单作用于全部选中节点，其他情况
+    // kav2：全选/多选时右键菜单作用于全部选中节点，其他情况
     // 只作用于单个（aa 2026-12-22）。右键的节点不在多选里时按单节点。
     final selected = _multiSelectedTags.contains(_selKey(server)) &&
             _multiSelectedTags.length > 1
@@ -5213,7 +5213,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：第 80 点：克隆节点（aa 2026-12-11：右键菜单加克隆当前
+  /// kav2：第 80 点：克隆节点（aa 2026-12-11：右键菜单加克隆当前
   /// 节点，克隆的节点自动添加到当前组节点列表的最末尾）。跟“复制节点”
   /// 不是一回事：复制是把分享链接拷到剪贴板，克隆是在列表里新建一个
   /// 一模一样的节点。clone() 是浅拷（raw 共用同一个 Map，改克隆
@@ -5269,12 +5269,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
-  /// karing-v2：批量测延迟（aa 2026-12-22 多选右键）：选中节点
+  /// kav2：批量测延迟（aa 2026-12-22 多选右键）：选中节点
   /// 逐个排队测，Xray 节点走单测路。
   Future<void> _testSelected(List<ProxyConfig> selected) async {
     final xrayServers =
         selected.where((e) => XrayCoreManager.useXray(e)).toList();
-    // karing-v2 (aa 2026-12-28 全面排查)：多选测延迟把 tsubasa
+    // kav2 (aa 2026-12-28 全面排查)：多选测延迟把 tsubasa
     // 分出来直测，不起 test-only 服务（同单测/分组口径）。
     final tsubasaServers =
         selected.where((e) => e.type == "tsubasa").toList();
@@ -5347,9 +5347,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
-  /// karing-v2：批量删除选中节点（aa 2026-12-22 多选右键）：
+  /// kav2：批量删除选中节点（aa 2026-12-22 多选右键）：
   /// 一次确认删全部，清收藏/最近，清多选。
-  // karing-v2 (aa 2026-12-28 全面排查)：删掉正在运行的节点先
+  // kav2 (aa 2026-12-28 全面排查)：删掉正在运行的节点先
   // 停服务（含 yamabiko 隧道）并清当前节点，不然删完还在跑、
   // 再点盾牌能把已删节点复活。
   Future<void> _stopIfDeletingCurrent(List<ProxyConfig> deleting) async {
@@ -5436,7 +5436,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 编辑节点：弹出 v2rayN 式单节点编辑框，改了保存回该节点。
   /// 字段按协议来，字段名以 singbox_json.dart 的实际字段为准；
   /// 传输方式只在 raw 里已有 transport 结构时显示，TLS 只在已有 tls 结构时显示。
-  // karing-v2：新建节点时复用（创建节点菜单里选协议后调）：返回 true
+  // kav2：新建节点时复用（创建节点菜单里选协议后调）：返回 true
   // 表示用户点了确定并已保存，false 表示取消。调用方（创建节点）据
   // 此决定新建的节点是留下还是删掉。
   Future<bool> _editServer(ProxyConfig server) async {
@@ -5456,7 +5456,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         Map<String, dynamic>.from(_asMap(tls["reality"]));
 
     // 按协议决定显示哪些账号字段。
-    // karing-v2：编辑弹窗按 v2ray 的样子补全——以前只读 raw 里已有的字段，
+    // kav2：编辑弹窗按 v2ray 的样子补全——以前只读 raw 里已有的字段，
     // 有些字段（如 VLESS 的 flow、Reality 的 public_key）根本没地方改，
     // 而且 transport/tls 段只在 raw 里已有时才出现，没法给纯 TCP/无 TLS
     // 的节点新加上。以下各段按协议能力决定是否出现，不看 raw 里有没有。
@@ -5467,7 +5467,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final isHy1 = type == "hysteria";
     final isTuic = type == "tuic";
     final isWireguard = type == "wireguard";
-    // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一
+    // kav2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一
     // 补全；创建菜单里原来没有这两个协议）。
     final isAnytls = type == "anytls";
     final isNaive = type == "naive";
@@ -5479,7 +5479,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final showAuth = isHy1;
     final showUuid = isVless || isVmess || isTuic;
     final showTuicPass = isTuic;
-    // karing-v2：第 82 点：底层传输段按 v2rayN 补到六个协议——
+    // kav2：第 82 点：底层传输段按 v2rayN 补到六个协议——
     // SS/SOCKS/HTTP 的 transport 只是照 v2rayN 样子显示、只存不发
     // （sing-box 的这三个出站没有 transport 字段，buildOutbound
     // 里剥掉，见 singbox_config_builder.dart）。
@@ -5489,7 +5489,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         type == "shadowsocks" ||
         type == "socks" ||
         type == "http";
-    // karing-v2：第 82 点：TLS 段按 v2rayN 补到九个协议——HTTP 的
+    // kav2：第 82 点：TLS 段按 v2rayN 补到九个协议——HTTP 的
     // tls 是真字段（sing-box 的 http 出站有 tls）；Anytls 与
     // Naive 的 tls 也是真字段；SS/SOCKS 的 tls 只是显示、只存不
     // 发（buildOutbound 里剥掉）。Naive 的 tls 只认 server_name/
@@ -5514,7 +5514,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     final userCtl = TextEditingController(text: _s(raw, "username"));
     final passCtl = TextEditingController(text: _s(raw, "password"));
-    // karing-v2 (aa 2026-12-28)：tsubasa 参数编辑框，值就是导入
+    // kav2 (aa 2026-12-28)：tsubasa 参数编辑框，值就是导入
     // 链接里那套，保存写回 raw 同名字段，不丢速度参数。
     final tsubasaObfsCtl = TextEditingController(text: _s(raw, "obfs"));
     final tsubasaLookCtl = TextEditingController(text: _s(raw, "look"));
@@ -5538,7 +5538,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           : _s(raw, "auth"),
     );
     final alterIdCtl = TextEditingController(
-      // karing-v2：VMess 额外 ID 默认 0（aa 2026-12-08：v2rayN
+      // kav2：VMess 额外 ID 默认 0（aa 2026-12-08：v2rayN
       // 面板里额外 ID 默认就是 0，空着新建时不好认）。
       text: _s(raw, "alter_id").isEmpty ? "0" : _s(raw, "alter_id"),
     );
@@ -5554,7 +5554,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         TextEditingController(text: _s(_asMap(raw["obfs"]), "password"));
     final upCtl = TextEditingController(text: _s(raw, "up_mbps"));
     final downCtl = TextEditingController(text: _s(raw, "down_mbps"));
-    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN、
+    // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN、
     // KCP/XHTTP、VLESS 加密、HY 跳跃间隔、WireGuard。
     final alpnCtl = TextEditingController(
       text: _alpnText(tls),
@@ -5564,7 +5564,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final kcpSeedCtl = TextEditingController(
       text: _s(transport, "seed"),
     );
-    // karing-v2：VMess Finalmask（aa 2026-12-08：v2rayN 面板里
+    // kav2：VMess Finalmask（aa 2026-12-08：v2rayN 面板里
     // 传输方式那块有这个框；sing-box 不认它，只存下来、编辑时照
     // 样显示，不影响代理）。
     final finalmaskCtl = TextEditingController(
@@ -5592,14 +5592,14 @@ class ServerTableCardState extends State<ServerTableCard> {
     final wgDnsCtl = TextEditingController(
       text: _wgDnsText(raw),
     );
-    // karing-v2：第 82 点：HY2 跳跃端口范围（aa 2026-12-11：一比一
+    // kav2：第 82 点：HY2 跳跃端口范围（aa 2026-12-11：一比一
     // 补全；没有它端口跳跃开不起来，hop_interval 单独存在无意义）。
     // 编辑框里按 v2rayN 的样子写 "1000-2000,3000,4000"，保存时
     // 转成 sing-box 的冒号列表。
     final serverPortsCtl = TextEditingController(
       text: _serverPortsText(raw),
     );
-    // karing-v2：第 82 点：HY2 的 Gecko 包大小（sing-box 1.14 新增；
+    // kav2：第 82 点：HY2 的 Gecko 包大小（sing-box 1.14 新增；
     // 只在混淆类型选 gecko 时显示）。
     final obfsMap = _asMap(raw["obfs"]);
     final geckoMinCtl = TextEditingController(
@@ -5608,17 +5608,17 @@ class ServerTableCardState extends State<ServerTableCard> {
     final geckoMaxCtl = TextEditingController(
       text: _s(obfsMap, "max_packet_size"),
     );
-    // karing-v2：第 82 点：HY2 的 Realm URL（sing-box 1.14 新增；
+    // kav2：第 82 点：HY2 的 Realm URL（sing-box 1.14 新增；
     // 填了 realm 就不用填地址端口，见下面的保存逻辑）。
     final realmCtl = TextEditingController(
       text: _realmUrlText(raw),
     );
-    // karing-v2：第 82 点：HTTP 请求头（aa 2026-12-11：一比一补全；
+    // kav2：第 82 点：HTTP 请求头（aa 2026-12-11：一比一补全；
     // v2rayN 里是 JSON 文本框，sing-box 的 http 出站有 headers 字段）。
     final headersCtl = TextEditingController(
       text: _headersText(raw),
     );
-    // karing-v2：第 82 点：TLS 的 EchConfigList 与固定证书（只加
+    // kav2：第 82 点：TLS 的 EchConfigList 与固定证书（只加
     // sing-box 认的这两项；VerifyPeerCertByName/SpiderX/
     // Mldsa65Verify 是 Xray 专属，不加）。
     final echCtl = TextEditingController(
@@ -5627,7 +5627,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final certCtl = TextEditingController(
       text: _certText(tls),
     );
-    // karing-v2：第 82 点：Naive 的不安全并发（aa 2026-12-11：
+    // kav2：第 82 点：Naive 的不安全并发（aa 2026-12-11：
     // 一比一补全）。
     final naiveInsecureConcurrencyCtl = TextEditingController(
       text: _s(raw, "insecure_concurrency"),
@@ -5683,12 +5683,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     ];
     const congestionOptions = ["", "cubic", "new_reno", "bbr"];
     const udpRelayOptions = ["", "native", "quic"];
-    // karing-v2：第 82 点：混淆类型加 gecko（sing-box 1.14 新增；
+    // kav2：第 82 点：混淆类型加 gecko（sing-box 1.14 新增；
     // 选 gecko 时下面出现最小/最大包大小两个输入框）。
     const obfsTypeOptions = ["", "salamander", "gecko"];
-    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：传输协议
+    // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：传输协议
     // 加 xhttp；TCP/KCP 伪装类型、XHTTP 模式、VLESS 加密。
-    // karing-v2：第 82 点：下拉里去掉 kcp——sing-box 没有 KCP
+    // kav2：第 82 点：下拉里去掉 kcp——sing-box 没有 KCP
     // transport，选了的节点生成配置时核心直接拒绝（已用 sing-box
     // 1.14.0 实测）；旧节点 transport 是 kcp 时，buildOutbound
     // 里整个 transport 段去掉、当纯 TCP 用，编辑器打开时 network
@@ -5719,7 +5719,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       "stream-up",
       "packet-up",
     ];
-    // karing-v2：第 82 点：gRPC 模式（v2rayN 的 grpc 段有这项；
+    // kav2：第 82 点：gRPC 模式（v2rayN 的 grpc 段有这项；
     // gun 是默认，multi 是多路模式；只存不发，sing-box 的 grpc
     // transport 只有 service_name）。
     const grpcModeOptions = ["", "gun", "multi"];
@@ -5734,7 +5734,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         inList(_s(utls, "fingerprint"), fingerprintOptions, "");
     String congestion =
         inList(_s(raw, "congestion_control"), congestionOptions, "");
-    // karing-v2：第 82 点：Naive 的拥塞控制存在另一个字段
+    // kav2：第 82 点：Naive 的拥塞控制存在另一个字段
     // quic_congestion_control 里（sing-box 的 naive 出站字段），
     // 不跟 TUIC 的 congestion_control 共用一个变量。
     String naiveCongestion = inList(
@@ -5746,7 +5746,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     String obfsType =
         inList(_s(_asMap(raw["obfs"]), "type"), obfsTypeOptions, "");
     String network = inList(_s(transport, "type"), networks, "tcp");
-    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）。
+    // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）。
     String tcpHeaderType = inList(
       _s(_asMap(transport["header"]), "type"),
       tcpHeaderTypeOptions,
@@ -5762,7 +5762,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       xhttpModeOptions,
       "",
     );
-    // karing-v2：第 82 点：gRPC 的模式与 Authority（v2rayN 的 grpc
+    // kav2：第 82 点：gRPC 的模式与 Authority（v2rayN 的 grpc
     // 段有这两项；只存不发，见 transport 段末尾的 Finalmask 注释）。
     String grpcMode = inList(
       _s(transport, "mode"),
@@ -5779,12 +5779,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     // SS 的 UDP over TCP（v2rayN 叫 UoT）：sing-box 里叫 uot。
     bool uot = raw["uot"] == true;
-    // karing-v2：第 82 点：Naive 的 QUIC 开关与 UDP over TCP
+    // kav2：第 82 点：Naive 的 QUIC 开关与 UDP over TCP
     // （aa 2026-12-11：一比一补全；sing-box 的 naive 出站有
     // quic 与 udp_over_tcp 两个字段）。
     bool naiveQuic = raw["quic"] == true;
     bool naiveUot = raw["udp_over_tcp"] == true;
-    // karing-v2：第 82 点：节点 Mux 改存 sing-box 认的 multiplex
+    // kav2：第 82 点：节点 Mux 改存 sing-box 认的 multiplex
     // （aa 2026-12-11：一比一补全；之前存 raw["mux"]，sing-box
     // 1.14 严格校验报 unknown field "mux"、整个配置失效——已
     // 用 sing-box 1.14.0 实测）。读的时候先认 multiplex，再兼
@@ -5801,14 +5801,14 @@ class ServerTableCardState extends State<ServerTableCard> {
       tlsMode = "tls";
     }
     bool tlsInsecure = tls["insecure"] == true;
-    // karing-v2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
+    // kav2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
     // Core 类型下拉对照 v2rayN；Xray 不支持的协议锁定 sing_box。
-    // karing-v2: Xray core is Windows-only for now; on Android lock
+    // kav2: Xray core is Windows-only for now; on Android lock
     // to sing_box with a visible note instead of silently running
     // sing-box while the dropdown says Xray.
     final xraySupported =
         XrayConfigBuilder.supportsType(type) && Platform.isWindows;
-    // karing-v2 (aa 2026-12-28)：tsubasa 隧道由 yamabiko 核心跑，
+    // kav2 (aa 2026-12-28)：tsubasa 隧道由 yamabiko 核心跑，
     // 不是 sing_box 更不能选 Xray，编辑页如实显示 tsubasa。
     String coreType = isTsubasa
         ? "tsubasa"
@@ -5817,10 +5817,10 @@ class ServerTableCardState extends State<ServerTableCard> {
             : XrayConfigBuilder.kCoreSingBox;
     String? error;
 
-    // karing-v2：编辑窗按 v2rayN 的样子居中显示（aa 2026-12-08：原
+    // kav2：编辑窗按 v2rayN 的样子居中显示（aa 2026-12-08：原
     // 来贴着被点的行弹，行在下面时窗被压得很矮、内容要滚着看；改成
     // 居中窗口，加长到屏高的 88%，一次展现全部编辑内容）。
-    // karing-v2：第 77 点：加长到屏高的 96%（aa 2026-12-11：创建
+    // kav2：第 77 点：加长到屏高的 96%（aa 2026-12-11：创建
     // 节点面板加长、显示出全部内容，不要老是滑动鼠标查看下面的内
     // 容）。88% 时 VMess 整面板（服务器 7 行 + 传输 3 行 + TLS 5
     // 行 + 按钮）仍比窗高，底部要滚着看；96% 是能留在屏内的上限，
@@ -5855,7 +5855,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                   constraints: BoxConstraints(maxHeight: dialogMaxHeight),
                   child: StatefulBuilder(
                     builder: (dialogContext, setDialogState) {
-                      // karing-v2：第 76 点：节点编辑面板按 v2rayN 的样子排
+                      // kav2：第 76 点：节点编辑面板按 v2rayN 的样子排
                       // （aa 2026-12-11：不要胶囊长框，左边是名称、右边是
                       // 填入项/选择项）。每行左边固定宽放名称、右边是输入
                       // 框/下拉框/开关；输入框只留底线、不要浮动标签。
@@ -5898,7 +5898,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         );
                       }
 
-                      // karing-v2：第 82 点：多行输入框（HTTP 请求头是
+                      // kav2：第 82 点：多行输入框（HTTP 请求头是
                       // JSON 文本、固定证书是 PEM 全文，都要多行才好填）。
                       Widget fieldArea(
                         String label,
@@ -5918,7 +5918,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         );
                       }
 
-                      // karing-v2：数字微调框（aa 2026-12-08：端口框里加
+                      // kav2：数字微调框（aa 2026-12-08：端口框里加
                       // 上下箭头微调数值）。上箭头 +1、下箭头 -1，夹在
                       // min~max 之间；点箭头直接改 controller 的文字，
                       // 保存时照常从 controller 读数，不用额外刷新。
@@ -6011,7 +6011,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         );
                       }
 
-                      // karing-v2：第 76 点：开关行也走左右两栏（名称在左、
+                      // kav2：第 76 点：开关行也走左右两栏（名称在左、
                       // 开关在右），不用 SwitchListTile 的通栏样式。
                       Widget switchRow(
                         String label,
@@ -6093,7 +6093,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                           style: TextStyle(color: Colors.orange),
                         ),
                       ),
-                    // karing-v2：VMess 的用户 ID 带“生成”按钮、字段顺序
+                    // kav2：VMess 的用户 ID 带“生成”按钮、字段顺序
                     // 按 v2rayN 来（aa 2026-12-08：一比一复制 v2 的
                     // VMess 面板），所以 VMess 不走这里的通用用户 ID 框，
                     // 在下面 isVmess 那块单独排；VLESS 第 81 点也单独
@@ -6101,7 +6101,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                     if (showUuid && !isVmess && !isVless)
                       field("用户ID(uuid)", uuidCtl),
                     if (isVless) ...[
-                      // karing-v2：第 81 点：VLESS 的用户 ID 也带“生成”
+                      // kav2：第 81 点：VLESS 的用户 ID 也带“生成”
                       // 按钮（aa 2026-12-11：v2 的 VLESS 面板里用户 ID
                       // 后面有个生成按钮）。跟 VMess 那行一样：左边名
                       // 称、右边输入框 + 绿色“生成”按钮，点一下随机生
@@ -6151,7 +6151,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         (v) => setDialogState(() => flow = v),
                         labels: const {"": "无"},
                       ),
-                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                       // VLESS 加密（v2rayN 叫 VlessEncryption，一般是 none）。
                       dropdown(
                         "加密(encryption)",
@@ -6160,7 +6160,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         (v) => setDialogState(() => vlessEncryption = v),
                         labels: const {"": "无"},
                       ),
-                      // karing-v2：第 81 点：VLESS 也加“开启 Mux 多路
+                      // kav2：第 81 点：VLESS 也加“开启 Mux 多路
                       // 复用”开关（aa 2026-12-11：v2 的 VLESS 面板里
                       // 有这个开关；sing-box 出站认 mux.enabled）。
                       switchRow(
@@ -6170,7 +6170,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       ),
                     ],
                     if (isVmess) ...[
-                      // karing-v2：VMess 面板按 v2rayN 一比一排
+                      // kav2：VMess 面板按 v2rayN 一比一排
                       // （aa 2026-12-08）：用户 ID 带绿色“生成”按钮
                       // （点一下随机生成一个 UUID 填进去）→ 额外 ID →
                       // 加密方式 → 开启 Mux 多路复用。
@@ -6233,7 +6233,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       field("用户名", userCtl),
                       field("密码", passCtl, obscure: true),
                     ],
-                    // karing-v2：第 82 点：HTTP 请求头（aa 2026-12-11：
+                    // kav2：第 82 点：HTTP 请求头（aa 2026-12-11：
                     // 一比一补全；v2rayN 里是 JSON 文本框，sing-box
                     // 的 http 出站有 headers 字段，值是字符串或字符
                     // 串列表，如 {"User-Agent": ["Mozilla/5.0"]}）。
@@ -6242,7 +6242,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         "HTTP 请求头(headers，JSON 对象)",
                         headersCtl,
                       ),
-                    // karing-v2：第 82 点：Naive（aa 2026-12-11：一比
+                    // kav2：第 82 点：Naive（aa 2026-12-11：一比
                     // 一补全；用户名/密码走上面 showUserPass 那两行，
                     // 这里只排 Naive 专属的四项，顺序按 v2rayN 来）。
                     if (isNaive) ...[
@@ -6277,14 +6277,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                         (v) => setDialogState(() => ssMethod = v),
                       ),
                       field("密码", passCtl, obscure: true),
-                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                       // SS 的 UDP over TCP（v2rayN 叫 UoT）。
                       switchRow(
                         "UDP over TCP (uot)",
                         uot,
                         (v) => setDialogState(() => uot = v),
                       ),
-                      // karing-v2：第 82 点：SS 也加“开启 Mux 多路复用”
+                      // kav2：第 82 点：SS 也加“开启 Mux 多路复用”
                       // 开关（aa 2026-12-11：一比一补全；sing-box
                       // 的 shadowsocks 出站认 multiplex，走 A 批修
                       // 好的 multiplex 路径）。
@@ -6309,7 +6309,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       field("多通道(paths)", tsubasaPathsCtl),
                       field("Hello(hello)", tsubasaHelloCtl),
                     ],
-                    // karing-v2：第 82 点：Trojan 也加“开启 Mux 多路
+                    // kav2：第 82 点：Trojan 也加“开启 Mux 多路
                     // 复用”开关（aa 2026-12-11：一比一补全；v2rayN
                     // 的 Trojan 面板没有 flow，别补流控）。
                     if (isTrojan)
@@ -6333,7 +6333,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         obfsPassCtl,
                         obscure: true,
                       ),
-                      // karing-v2：第 82 点：Gecko 包大小（sing-box
+                      // kav2：第 82 点：Gecko 包大小（sing-box
                       // 1.14 新增；只在混淆类型选 gecko 时显示）。
                       if (obfsType == "gecko") ...[
                         field(
@@ -6347,7 +6347,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                           keyboardType: TextInputType.number,
                         ),
                       ],
-                      // karing-v2：第 82 点：跳跃端口范围（aa 2026-12-11：
+                      // kav2：第 82 点：跳跃端口范围（aa 2026-12-11：
                       // 一比一补全；没有它端口跳跃开不起来。格式如
                       // 1000-2000,3000,4000，保存时转成 sing-box 的
                       // 冒号列表；格式不对保存时提示）。
@@ -6355,7 +6355,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         "跳跃端口范围(server_ports)",
                         serverPortsCtl,
                       ),
-                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                       // HY2 跳跃间隔（hop_interval，如 30s）。
                       field("跳跃间隔(hop_interval)", hopIntervalCtl),
                       field(
@@ -6368,15 +6368,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                         downCtl,
                         keyboardType: TextInputType.number,
                       ),
-                      // karing-v2：第 82 点：Realm URL（sing-box 1.14
+                      // kav2：第 82 点：Realm URL（sing-box 1.14
                       // 新增；格式如 realm://token@host/realm_id，
                       // 填了 realm 就不用填地址端口，见保存逻辑）。
                       field("Realm URL(realm)", realmCtl),
-                      // karing-v2：第 82 点：Finalmask（v2rayN 的 HY2
+                      // kav2：第 82 点：Finalmask（v2rayN 的 HY2
                       // 面板里有；只存不发，sing-box 不认它）。
                       field("Finalmask", finalmaskCtl),
                     ],
-                    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                    // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                     // HY1 之前只有密码没有带宽和跳跃间隔，补上。
                     if (isHy1) ...[
                       field(
@@ -6407,7 +6407,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         labels: const {"": "默认"},
                       ),
                     ],
-                    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                    // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                     // WireGuard 之前整个协议没有编辑字段，只能改别名地址
                     // 端口；补上私钥、对端公钥、预共享密钥、本地地址、
                     // MTU、reserved、DNS。
@@ -6440,7 +6440,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         "DNS（多个用逗号隔开）",
                         wgDnsCtl,
                       ),
-                      // karing-v2：第 82 点：Finalmask（v2rayN 的 WG
+                      // kav2：第 82 点：Finalmask（v2rayN 的 WG
                       // 面板里有；只存不发，sing-box 不认它）。
                       field("Finalmask", finalmaskCtl),
                     ],
@@ -6457,7 +6457,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         networks,
                         (v) => setDialogState(() => network = v),
                       ),
-                      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                       // TCP 伪装类型（v2rayN 叫 RawHeaderType）。
                       if (network == "tcp") ...[
                         dropdown(
@@ -6467,7 +6467,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                           (v) => setDialogState(() => tcpHeaderType = v),
                           labels: const {"": "无"},
                         ),
-                        // karing-v2：第 82 点：TCP + http 伪装时的伪装
+                        // kav2：第 82 点：TCP + http 伪装时的伪装
                         // 域名与路径（v2rayN 选 raw + http 伪装类型后
                         // 出现这两个框；只存不发，sing-box 的 tcp
                         // transport 没有这两个字段，buildOutbound 里剥掉）。
@@ -6476,7 +6476,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                           field("路径(path)", pathCtl),
                         ],
                       ],
-                      // karing-v2：KCP 伪装类型 + 种子。
+                      // kav2：KCP 伪装类型 + 种子。
                       if (network == "kcp") ...[
                         dropdown(
                           "伪装类型(type)",
@@ -6495,7 +6495,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       ],
                       if (network == "grpc") ...[
                         field("服务名(service_name)", serviceCtl),
-                        // karing-v2：第 82 点：gRPC 的模式与 Authority
+                        // kav2：第 82 点：gRPC 的模式与 Authority
                         // （v2rayN 的 grpc 段有这两项；只存不发，
                         // sing-box 的 grpc transport 只有 service_name，
                         // buildOutbound 里剥掉）。
@@ -6508,7 +6508,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         ),
                         field("Authority", grpcAuthorityCtl),
                       ],
-                      // karing-v2：XHTTP 模式 + 额外配置。
+                      // kav2：XHTTP 模式 + 额外配置。
                       if (network == "xhttp") ...[
                         field("伪装域名(host)", hostCtl),
                         field("路径(path)", pathCtl),
@@ -6521,7 +6521,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         ),
                         field("额外配置(extra)", xhttpExtraCtl),
                       ],
-                      // karing-v2：第 82 点：Finalmask 独立一栏、跟
+                      // kav2：第 82 点：Finalmask 独立一栏、跟
                       // network 无关（v2rayN 里 VMess/VLESS/SS/
                       // SOCKS/HTTP/Trojan 六个协议都有；只存不发，
                       // sing-box 不认它，buildOutbound 里剥掉）。
@@ -6540,7 +6540,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       dropdown(
                         "安全类型(security)",
                         tlsMode,
-                        // karing-v2：第 82 点：Naive 的 tls 只认
+                        // kav2：第 82 点：Naive 的 tls 只认
                         // server_name/证书/ECH，没有 Reality 选项
                         // （sing-box 的 naive 出站 tls 不支持 reality）。
                         isNaive
@@ -6555,7 +6555,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                       ),
                       if (tlsMode != "none") ...[
                         field("SNI(server_name)", sniCtl),
-                        // karing-v2：第 82 点：Naive 藏起指纹、Alpn
+                        // kav2：第 82 点：Naive 藏起指纹、Alpn
                         // 与跳过证书验证（sing-box 的 naive 出站 tls
                         // 只认 server_name/证书/ECH，写 insecure 直
                         // 接报 "insecure is not supported on naive
@@ -6568,7 +6568,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                             (v) => setDialogState(() => fingerprint = v),
                             labels: const {"": "无"},
                           ),
-                          // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
+                          // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：
                           // ALPN（截图里 v2rayN 就有，Karing 之前没有；多个
                           // 用逗号隔开，如 h2,http/1.1）。
                           field("Alpn（多个用逗号隔开）", alpnCtl),
@@ -6578,7 +6578,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                             (v) => setDialogState(() => tlsInsecure = v),
                           ),
                         ],
-                        // karing-v2：第 82 点：EchConfigList 与固定证
+                        // kav2：第 82 点：EchConfigList 与固定证
                         // 书（aa 2026-12-11：一比一补全；只加 sing-box
                         // 认的这两项。ECH 是逗号分隔的配置列表；固定
                         // 证书是 PEM 全文。TLS 模式下显示，Reality
@@ -6610,7 +6610,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                             ),
                             const SizedBox(height: 16),
                             Row(
-                              // karing-v2：确定/取消都做成绿色、居中排
+                              // kav2：确定/取消都做成绿色、居中排
                               // （aa 2026-12-08：一比一复制 v2 的面板，
                               // v2 底部两个按钮都是绿的、居中）。
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -6626,7 +6626,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                                     final address = addressCtl.text.trim();
                                     final port =
                                         int.tryParse(portCtl.text.trim());
-                                    // karing-v2：第 82 点：HY2 填了 Realm
+                                    // kav2：第 82 点：HY2 填了 Realm
                                     // URL 就不用填地址端口（sing-box 里
                                     // realm 与 server/server_port/
                                     // server_ports 互斥，填了 realm 地址
@@ -6637,7 +6637,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                                       setDialogState(() => error = "别名不能为空");
                                       return;
                                     }
-                                    // karing-v2 (aa 2026-12-28 全面排查)：
+                                    // kav2 (aa 2026-12-28 全面排查)：
                                     // 改名撞同组已有名字会让删除/测延迟/
                                     // 多选按 tag 串到另一个节点，拦下。
                                     final sameGroup =
@@ -6784,7 +6784,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final obfsPassword = obfsPassCtl.text;
     final upMbps = int.tryParse(upCtl.text.trim());
     final downMbps = int.tryParse(downCtl.text.trim());
-    // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：读新字段的值。
+    // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：读新字段的值。
     final alpn = alpnCtl.text
         .split(",")
         .map((e) => e.trim())
@@ -6812,7 +6812,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
-    // karing-v2：第 82 点：读新字段的值。
+    // kav2：第 82 点：读新字段的值。
     final serverPorts = _parseServerPorts(serverPortsCtl.text.trim()) ?? [];
     final geckoMin = int.tryParse(geckoMinCtl.text.trim());
     final geckoMax = int.tryParse(geckoMaxCtl.text.trim());
@@ -6927,7 +6927,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       } else {
         raw["flow"] = flow;
       }
-      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：VLESS 加密。
+      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：VLESS 加密。
       if (vlessEncryption.isEmpty) {
         raw.remove("encryption");
       } else {
@@ -6942,10 +6942,10 @@ class ServerTableCardState extends State<ServerTableCard> {
         raw["alter_id"] = alterId;
       }
     }
-    // karing-v2：第 81 点：Mux 与 Finalmask 的保存从只认 VMess 改
+    // kav2：第 81 点：Mux 与 Finalmask 的保存从只认 VMess 改
     // 成 VMess 与 VLESS 都存（aa 2026-12-11：v2 的 VLESS 面板里
     // 也有这两项）。
-    // karing-v2：第 82 点：Mux 改存 multiplex（sing-box 出站认的
+    // kav2：第 82 点：Mux 改存 multiplex（sing-box 出站认的
     // 字段名，之前存的 mux 会让 sing-box 1.14 校验失败）；旧的
     // mux 键顺手删掉，buildOutbound 里也有安全网。Finalmask 只存
     // 下来、编辑时照样显示，sing-box 不认它，buildOutbound 里剥掉。
@@ -6981,7 +6981,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
     }
     if (showMethodPass) {
-      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：SS 的
+      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：SS 的
       // UDP over TCP（uot）。
       if (uot) {
         raw["uot"] = true;
@@ -6997,7 +6997,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         raw.remove("obfs");
       } else {
         final obfs = <String, dynamic>{"type": obfsT, "password": obfsPassword};
-        // karing-v2：第 82 点：Gecko 包大小（sing-box 1.14 新增；
+        // kav2：第 82 点：Gecko 包大小（sing-box 1.14 新增；
         // 只在混淆类型是 gecko 时写）。
         if (obfsT == "gecko") {
           if (geckoMin != null && geckoMin > 0) {
@@ -7019,20 +7019,20 @@ class ServerTableCardState extends State<ServerTableCard> {
       } else {
         raw["down_mbps"] = downMbps;
       }
-      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：HY2 跳跃间隔。
+      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：HY2 跳跃间隔。
       if (hopInterval.isEmpty) {
         raw.remove("hop_interval");
       } else {
         raw["hop_interval"] = hopInterval;
       }
-      // karing-v2：第 82 点：跳跃端口范围（没有它端口跳跃开不起来；
+      // kav2：第 82 点：跳跃端口范围（没有它端口跳跃开不起来；
       // 保存时已转成 sing-box 的冒号列表）。
       if (serverPorts.isEmpty) {
         raw.remove("server_ports");
       } else {
         raw["server_ports"] = serverPorts;
       }
-      // karing-v2：第 82 点：Realm URL（sing-box 1.14 新增）。
+      // kav2：第 82 点：Realm URL（sing-box 1.14 新增）。
       // realm 与 server/server_port/server_ports 互斥（实测：
       // 一起写报 "realm conflicts with server, server_port, and
       // server_ports"），所以填了 realm 就把地址端口那三个键都
@@ -7050,7 +7050,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
     }
     if (isHy1) {
-      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：HY1 之前
+      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：HY1 之前
       // 只有密码没有带宽和跳跃间隔，补上。
       if (upMbps == null || upMbps <= 0) {
         raw.remove("up_mbps");
@@ -7069,7 +7069,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       }
     }
     if (isWireguard) {
-      // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：WireGuard
+      // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：WireGuard
       // 各字段。空值就删掉，不留空字符串。
       if (wgPrivateKey.isEmpty) {
         raw.remove("private_key");
@@ -7119,7 +7119,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         raw["udp_relay_mode"] = udpRelay;
       }
     }
-    // karing-v2：第 82 点：HTTP 请求头（aa 2026-12-11：一比一补全；
+    // kav2：第 82 点：HTTP 请求头（aa 2026-12-11：一比一补全；
     // 保存时把 JSON 文本解析成对象写进 raw["headers"]，格式不对
     // 在“确定”按钮那里已经拦住了，不会走到这里）。
     if (type == "http") {
@@ -7139,7 +7139,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         }
       }
     }
-    // karing-v2：第 82 点：Naive（aa 2026-12-11：一比一补全；
+    // kav2：第 82 点：Naive（aa 2026-12-11：一比一补全；
     // 用户名/密码走上面 showUserPass 那两行，这里只存 Naive 专属
     // 的四项；拥塞控制存在 quic_congestion_control 里）。
     if (isNaive) {
@@ -7167,7 +7167,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
     if (hasTransportSection) {
       if (network == "tcp") {
-        // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：TCP 伪
+        // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：TCP 伪
         // 装类型。没选/选 none 就是纯 TCP，不用 transport 段，删掉
         // 它；选了 http 就留一个带 header 的 transport 段。
         if (tcpHeaderType.isEmpty || tcpHeaderType == "none") {
@@ -7177,7 +7177,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             "type": "tcp",
             "header": {"type": tcpHeaderType},
           };
-          // karing-v2：第 82 点：TCP + http 伪装时的伪装域名与路径
+          // kav2：第 82 点：TCP + http 伪装时的伪装域名与路径
           // （只存不发，sing-box 的 tcp transport 没有这两个字段，
           // buildOutbound 里剥掉）。
           if (tcpHeaderType == "http") {
@@ -7207,7 +7207,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           if (serviceName.isNotEmpty) {
             t["service_name"] = serviceName;
           }
-          // karing-v2：第 82 点：gRPC 的模式与 Authority（只存不发，
+          // kav2：第 82 点：gRPC 的模式与 Authority（只存不发，
           // sing-box 的 grpc transport 只有 service_name，
           // buildOutbound 里剥掉）。
           if (grpcMode.isNotEmpty) {
@@ -7217,7 +7217,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             t["authority"] = grpcAuthority;
           }
         } else if (network == "kcp") {
-          // karing-v2：KCP 伪装类型 + 种子。
+          // kav2：KCP 伪装类型 + 种子。
           if (kcpHeaderType.isNotEmpty && kcpHeaderType != "none") {
             t["header"] = {"type": kcpHeaderType};
           }
@@ -7225,7 +7225,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             t["seed"] = kcpSeed;
           }
         } else if (network == "xhttp") {
-          // karing-v2：XHTTP 模式 + 额外配置 + host/path。
+          // kav2：XHTTP 模式 + 额外配置 + host/path。
           if (path.isNotEmpty) {
             t["path"] = path;
           }
@@ -7249,7 +7249,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         tls["enabled"] = false;
         tls.remove("reality");
         tls.remove("utls");
-        // karing-v2：第 82 点：ECH 与固定证书也是 TLS 的子段，
+        // kav2：第 82 点：ECH 与固定证书也是 TLS 的子段，
         // 不启用时一并删掉（跟 utls/reality 一个道理）。
         tls.remove("ech");
         tls.remove("certificate");
@@ -7264,7 +7264,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         } else {
           tls["server_name"] = sni;
         }
-        // karing-v2：第 82 点：Naive 的 tls 只认 server_name/证书/
+        // kav2：第 82 点：Naive 的 tls 只认 server_name/证书/
         // ECH，insecure/alpn/utls/reality 写了就校验失败（已实测），
         // 所以这四项只在非 Naive 时写，Naive 时强制删掉（导入的老
         // 节点 tls 里可能带着这些键）。
@@ -7275,7 +7275,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           tls.remove("reality");
         } else {
           tls["insecure"] = tlsInsecure;
-          // karing-v2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN。
+          // kav2：按 v2rayN 节点编辑补全（aa 2026-12-07）：ALPN。
           if (alpn.isEmpty) {
             tls.remove("alpn");
           } else {
@@ -7287,7 +7287,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             tls["utls"] = {"enabled": true, "fingerprint": fingerprint};
           }
         }
-        // karing-v2：第 82 点：EchConfigList 与固定证书（aa 2026-12-11：
+        // kav2：第 82 点：EchConfigList 与固定证书（aa 2026-12-11：
         // 一比一补全；只加 sing-box 认的这两项）。TLS 模式下写，
         // Reality 模式下不写（Reality 不走这套）。
         if (tlsMode == "tls") {
@@ -7337,7 +7337,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return true;
   }
 
-  /// karing-v2：创建节点（aa 2026-12-07：分组菜单“创建节点”里选协议
+  /// kav2：创建节点（aa 2026-12-07：分组菜单“创建节点”里选协议
   /// 后调）。新建一个指定协议的空节点放进分组，打开编辑框让用户填；
   /// 点确定就留下（已保存），点取消就把刚建的空节点删掉，不留垃圾节点。
   Future<void> createServer(String groupid, String type) async {
@@ -7368,7 +7368,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     });
   }
 
-  /// karing-v2：从剪贴板导入分享链接到指定分组（aa 2026-12-07：
+  /// kav2：从剪贴板导入分享链接到指定分组（aa 2026-12-07：
   /// 分组菜单“创建节点”里的剪贴板导入）。和 _pasteServers 一样，
   /// 只是目标分组由调用方指定（右键点的那个分组），不是当前显示的分组。
   Future<void> pasteServersToGroup(String groupid) async {
@@ -7440,7 +7440,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       await DialogUtils.showAlertDialog(context, "剪贴板里没有可粘贴的节点链接");
       return;
     }
-    // karing-v2：在“所有”页粘贴时落到内置“自定义”分组（aa 2026-12-08：
+    // kav2：在“所有”页粘贴时落到内置“自定义”分组（aa 2026-12-08：
     // 没建分组时也要能在当前“所有”页粘贴节点）。“所有”不是真实分组，
     // getByGroupId("__all__") 拿不到分组，以前直接弹“找不到当前分组”
     // 就退了；现在跟右键“创建节点”落“所有”时一样，默认进“自定义”。
@@ -7512,9 +7512,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     await ServerManager.saveServerConfig();
   }
 
-  /// karing-v2：延迟排序键——数字越小越靠前；测不通（-1）、空或
+  /// kav2：延迟排序键——数字越小越靠前；测不通（-1）、空或
   /// 非数字一律给一个很大的键，排到最后面。
-  /// karing-v2：延迟排序键——测不通（-1/空）的两种排序都垫底；从高
+  /// kav2：延迟排序键——测不通（-1/空）的两种排序都垫底；从高
   /// 到低时把延迟取负，仍按从小到大排就得到从高到低。
   static int _latencySortKey(String latency, {required bool ascending}) {
     final value = int.tryParse(latency);
@@ -7524,7 +7524,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     return ascending ? value : -value;
   }
 
-  /// karing-v2：按延迟排序（表头延迟列 + 九宫格自定义滑条旁的排序
+  /// kav2：按延迟排序（表头延迟列 + 九宫格自定义滑条旁的排序
   /// 图标共用）：列表和九宫格都用 _orderedServers，排一次两边一起变；
   /// 延迟相同按原来顺序（稳定排序）；排完把顺序写回分组保存，下次
   /// 打开还是排好的顺序。
@@ -7546,7 +7546,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     _saveServerOrder();
   }
 
-  /// karing-v2：延迟排序三档循环（aa 2026-12-07）：未排序 → 从低到高
+  /// kav2：延迟排序三档循环（aa 2026-12-07）：未排序 → 从低到高
   /// → 从高到低 → 恢复原样，每点一下换一档。第一次点排序时先快照
   /// 当前顺序，恢复原样就回到它。
   void _cycleLatencySort() {
@@ -7574,7 +7574,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     }
   }
 
-  /// karing-v2：第 78 点：表头延迟列加测当前组延迟按钮（aa 2026-12-11：
+  /// kav2：第 78 点：表头延迟列加测当前组延迟按钮（aa 2026-12-11：
   /// “延迟”点一下就测当前组延迟）。图标用 Icons.speed，跟顶栏“测当前
   /// 分组延迟”同一个功能、同一个图标；悬停/长按弹出说明“点击测试当前
   /// 组延迟”。测着的时候禁用，防重复点。第 78 点纠正（aa 2026-12-11
@@ -7600,7 +7600,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：延迟排序按钮（表头延迟列 + 九宫格自定义滑条旁共用）：
+  /// kav2：延迟排序按钮（表头延迟列 + 九宫格自定义滑条旁共用）：
   /// 图标是上下箭头（aa 2026-12-07：改为上下箭头金黄色图标），金黄色；
   /// 提示写的是下一点会做的事（三档循环：从低到高 → 从高到低 →
   /// 恢复原样）。
@@ -7624,7 +7624,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：表头单元格（网页版：13px 黑色粗体、padding 9px 10px、
+  /// kav2：表头单元格（网页版：13px 黑色粗体、padding 9px 10px、
   /// 右侧 10px 宽的拖动列宽手柄，最小列宽 44px）。
   Widget _headerCell(String key, String label, {bool isLast = false}) {
     final width = _widths[key] ?? 100;
@@ -7633,7 +7633,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       child: Row(
         children: [
           if (key == "latency") ...[
-            // karing-v2：第 84 点（aa 2026-12-12）：取消“延迟”二字，
+            // kav2：第 84 点（aa 2026-12-12）：取消“延迟”二字，
             // 这个位置直接放测延迟图标（绿色测速表，点一下测当前组
             // 延迟、测着时图标本身转圈），排序图标跟在后面；两颗之
             // 间只留 2px。
@@ -7666,7 +7666,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           ] else
             Expanded(
               child: Padding(
-                // karing-v2：表头横向内边距 10 → 6（aa 2026-12-08：
+                // kav2：表头横向内边距 10 → 6（aa 2026-12-08：
                 // “协议”栏头名称漏了）。“协议”栏只有 52px 宽，两边
                 // 各 10px 只剩 32px 给“协议”二字，窄一点就被省略号
                 // 挤没了；改成各 6px，留 40px 给文字，52px 也放得下。
@@ -7686,7 +7686,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 ),
               ),
             ),
-          // karing-v2：数列栏不给拖列宽手柄（固定窄栏），只留一条 1px
+          // kav2：数列栏不给拖列宽手柄（固定窄栏），只留一条 1px
           // 分隔线；其他列照旧。
           if (key == "index")
             Container(
@@ -7697,7 +7697,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           if (key != "index" && !isLast) ...[
             MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
-              // karing-v2：拖列宽优先于表格横向滑动（aa 2026-12-15：
+              // kav2：拖列宽优先于表格横向滑动（aa 2026-12-15：
               // 安卓手指放边线拖宽有时行有时不行）。窄屏表格在横向
               // 滚动区里，普通横拖识别器和横向滑动抢手势、常被抢走；
               // 这里把识别距离压到 2px，按住边线一动就先认领，横向
@@ -7728,7 +7728,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                   width: 24,
                   height: 28,
                   color: Colors.transparent,
-                  // karing-v2：分隔线贴右边缘（与数据行单元格的右边框同 x），
+                  // kav2：分隔线贴右边缘（与数据行单元格的右边框同 x），
                   // 之前居中放比分隔线比数据行竖线左 5px，上下对不齐。
                   alignment: Alignment.centerRight,
                   child: Container(
@@ -7754,7 +7754,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   }) {
     return Container(
       width: _widths[key],
-      // karing-v2：单元格 padding 8px 10px（网页版）；数列栏左右只留
+      // kav2：单元格 padding 8px 10px（网页版）；数列栏左右只留
       // 4px（窄栏，3 位数字刚好放下）。
       padding: padding,
       decoration: isLast
@@ -7768,7 +7768,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：表格正文（网页版 14px；用户要求黑色粗体，
+  /// kav2：表格正文（网页版 14px；用户要求黑色粗体，
   /// 浅色纯黑、深色纯白；字号跟设置里的字体大小倍率走）。
   Widget _cellText(String text, {Color? color}) {
     return Text(
@@ -7783,7 +7783,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：地址/别名列（网页版：等宽字体 13px）。
+  /// kav2：地址/别名列（网页版：等宽字体 13px）。
   Widget _cellTextMono(String text, {Color? color}) {
     return Text(
       text,
@@ -7799,7 +7799,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：协议类型标签（网页版 .proto-tag：11px/600、浅绿底小圆角，
+  /// kav2：协议类型标签（网页版 .proto-tag：11px/600、浅绿底小圆角，
   /// 选中行里也不变色）。
   Widget _protoTag(String type) {
     return Container(
@@ -7828,7 +7828,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     final isTesting =
         _testingTag == "${server.groupid}|${server.tag}" || _testingTags.contains("${server.groupid}|${server.tag}");
-    // karing-v2：延迟数字放在 32px 定宽格里左对齐（aa 2026-12-08：
+    // kav2：延迟数字放在 32px 定宽格里左对齐（aa 2026-12-08：
     // 数字左边缘与表头测延迟图标图形同一起点；⚡ 移到格子后面、与
     // 标题排序图标同 x，刚好留出 4 位数的位置；之前 ⚡ 紧贴数字、
     // 落点参差不齐的排法作废）。第 89 点（aa 2026-12-12）：两列间
@@ -7838,7 +7838,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
         SizedBox(
-          // karing-v2: 44px 放得下 4 位延迟数值（aa 2026-12-12：
+          // kav2: 44px 放得下 4 位延迟数值（aa 2026-12-12：
           // 32px 只能显示到百位三位数）；⚡ 框起点 10+44+2=56，
           // 表头排序框间隔同步改 26，仍与 ⚡ 对齐。
           width: 44,
@@ -7910,14 +7910,14 @@ class ServerTableCardState extends State<ServerTableCard> {
     return RegionFlagUtils.kGridFlagHeight;
   }
 
-  /// karing-v2：行背景（选中行实心主题色底，非选中行隔行斑马纹）。
+  /// kav2：行背景（选中行实心主题色底，非选中行隔行斑马纹）。
   /// Ctrl+A 多选的行是浅色主题色底（25% 透明度），和当前节点的实心
   /// 底区分开；多选行文字仍是正文色，浅色底上对比度足够。
   Color _rowBg(ProxyConfig server, bool isAlt) {
     if (server.tag == widget.currentTag) {
       return ThemeDefine.accentColor(context);
     }
-    // karing-v2：单点节点显示淡绿色（aa 2026-12-08：单点节点要能看
+    // kav2：单点节点显示淡绿色（aa 2026-12-08：单点节点要能看
     // 出点了哪个）。单击只设 _selectedTag、同时清掉多选，之前这
     // 行没背景、跟没点过一样；现在单点行也给 0.25 淡绿底（跟多选
     // 同色），当前节点仍是实心绿、不冲突。
@@ -7925,7 +7925,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         server.tag == _selectedTag) {
       return ThemeDefine.accentColor(context).withValues(alpha: 0.25);
     }
-    // karing-v2：悬停只对未选中的行生效（aa 2026-12-09：点节点后
+    // kav2：悬停只对未选中的行生效（aa 2026-12-09：点节点后
     // 行变黑、鼠标离开才变绿）。选中行上面已返回绿底，悬停不再盖
     // 一层深色，点完立刻就是绿、不等鼠标离开。
     if (server.tag == _hoveredTag) {
@@ -7935,13 +7935,13 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Widget _row(ProxyConfig server, bool isAlt, int index) {
-    // karing-v2：选中行实心主题色底（网页版效果图），文字黑色粗体
+    // kav2：选中行实心主题色底（网页版效果图），文字黑色粗体
     // （浅色纯黑、深色纯白）；延迟数字保持绿/黄/红不变色。
     final selected = server.tag == widget.currentTag;
     final Color textColor = selected
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);
-    // karing-v2：行背景改由 _rowBg（Material 色）统一算，InkWell
+    // kav2：行背景改由 _rowBg（Material 色）统一算，InkWell
     // 的四层墨色全透明（aa 2026-12-09：点节点后行变黑、鼠标离开
     // 才变绿——hover/splash/highlight/focus 任一层盖在绿底上都
     // 会把绿遮黑；墨色透明后绿底直接露出来，点完立刻绿）。悬停
@@ -7965,20 +7965,20 @@ class ServerTableCardState extends State<ServerTableCard> {
       child: Material(
         color: _rowBg(server, isAlt),
         child: InkWell(
-            // karing-v2：已选中的节点（当前节点，实心主题色底）鼠标放上去
+            // kav2：已选中的节点（当前节点，实心主题色底）鼠标放上去
             // 时背景色不要消失（aa 2026-12-08）。InkWell 的 hoverColor
             // 会盖在 Material 底色上面，未选中行悬停变色是对的；但选中
             // 行再盖一层悬停色会把实心绿底冲淡、看着像背景消失了，所以
             // 选中行悬停色用透明、绿底原样保留。
-            // karing-v2：单点行（淡绿底）悬停时也一样不盖（aa 2026-12-08
+            // kav2：单点行（淡绿底）悬停时也一样不盖（aa 2026-12-08
             // 第 6 点）：不然鼠标一放上去淡绿就被冲掉、看不出点了哪个。
             hoverColor: Colors.transparent,
             splashColor: Colors.transparent,
             highlightColor: Colors.transparent,
             focusColor: Colors.transparent,
             onTap: () {
-              // karing-v2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
-              // karing-v2：自由多选（aa 2026-12-07：怎么自由选择多个节点）：
+              // kav2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
+              // kav2：自由多选（aa 2026-12-07：怎么自由选择多个节点）：
               // Ctrl+单击把这一行加进/移出多选（不清空已有选择），
               // Shift+单击从上次点过的行到这一行整段选中，
               // 普通单击只选这一行，同时清掉多选。
@@ -8043,7 +8043,7 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
               child: Row(
                 children: [
-                  // karing-v2：排序数字栏（aa 2026-12-08）：类型前面加一
+                  // kav2：排序数字栏（aa 2026-12-08）：类型前面加一
                   // 栏显示节点序号（当前显示顺序，从 1 开始；拖动排序、
                   // 延迟排序后数字跟着新顺序走）。数字只是行号，不参与拖动。
                   _cell(
@@ -8052,11 +8052,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   ),
-                  // karing-v2：拖动排序只从类型这栏触发（aa 2026-12-08）：
+                  // kav2：拖动排序只从类型这栏触发（aa 2026-12-08）：
                   // 类型格包 _RowDragStartListener（鼠标按住直接拖，触屏
                   // 长按拖），别的列按住拖不动、只负责点选/框选；鼠标悬
                   // 停在类型格上显示抓手光标，提示这里能拖。
-                  // karing-v2：安卓整行长按拖（aa 2026-12-12），监听器
+                  // kav2：安卓整行长按拖（aa 2026-12-12），监听器
                   // 包在 itemBuilder 的整行上，这里类型格不再重复挂，
                   // 不然一次按下启动两次拖动。
                   if (Platform.isAndroid)
@@ -8113,10 +8113,10 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   @override
   Widget build(BuildContext context) {
-    // karing-v2：每帧对账一次（见 _syncOrderedServers），配置异步加载完
+    // kav2：每帧对账一次（见 _syncOrderedServers），配置异步加载完
     // 首页重建时表格数据能跟上，不依赖 didUpdateWidget 的对象比较。
     _syncOrderedServers();
-    // karing-v2：表格键盘快捷键——Ctrl+C 复制选中节点、Ctrl+V 粘贴节点、
+    // kav2：表格键盘快捷键——Ctrl+C 复制选中节点、Ctrl+V 粘贴节点、
     // Ctrl+A 全选当前页节点。CallbackShortcuts + Focus 包住表格，
     // 焦点在表格内才生效，不全局抢快捷键；编辑弹窗/设置页的输入框在
     // Overlay 里、不在这棵子树下，那里的 Ctrl+A 还是系统默认的全选文字。
@@ -8138,9 +8138,9 @@ class ServerTableCardState extends State<ServerTableCard> {
             final tableWidth =
                 24.0 +
                 _widths.values.fold<double>(0.0, (a, b) => a + b);
-            // karing-v2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
+            // kav2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
-            // karing-v2：节点信息栏背景透明度（aa 2026-12-09：背景图被
+            // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
             // 面板完全遮住，面板要在图片上展示、单独调透明度）。
             final tableAlpha = SettingManager.getConfig()
                 .uiScreen
@@ -8153,7 +8153,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 border: Border.all(color: ThemeDefine.webBorder(context)),
                 borderRadius: BorderRadius.circular(8),
               ),
-              // karing-v2：九宫格栏上下边距缩短（aa 2026-12-08）。
+              // kav2：九宫格栏上下边距缩短（aa 2026-12-08）。
               // 栏上面板顶边距 8→4，只在九宫格视图下生效，表格视图
               // 的顶边距仍是 8、不动；左右和底边距也不动。
               padding: EdgeInsets.fromLTRB(
@@ -8165,13 +8165,13 @@ class ServerTableCardState extends State<ServerTableCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // karing-v2：分组胶囊已移到首页顶栏（网页版布局），这里不再渲染。
-                  // karing-v2：表头/九宫格调整栏锁死——表头和调整栏放在滚动
+                  // kav2：分组胶囊已移到首页顶栏（网页版布局），这里不再渲染。
+                  // kav2：表头/九宫格调整栏锁死——表头和调整栏放在滚动
                   // 区外面固定不动，只有节点行/卡片在下面的 Expanded 里滚；
                   // 卡片本身在首页 Expanded 里拿满高，不再靠外层滚动。
                   if (widget.isGridView) ...[
                     _buildGridBar(),
-                    // karing-v2：九宫格栏上下边距缩短（aa 2026-12-08）。
+                    // kav2：九宫格栏上下边距缩短（aa 2026-12-08）。
                     // 栏上面板顶边距 8→4（上边 padding）、栏下与卡片
                     // 之间的空 8→4，两边都收紧。
                     const SizedBox(height: 4),
@@ -8180,14 +8180,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                         controller: widget.scrollController,
                         thumbColor: ThemeDefine.accentColor(context)
                             .withValues(alpha: 0.55),
-                        // karing-v2：列表窄屏时纵向滚动区埋在横向滚动区
+                        // kav2：列表窄屏时纵向滚动区埋在横向滚动区
                         // 里面，默认只认 depth 0 的通知会收不到纵向滚动，
                         // 滑动条固定拖不动（aa 2026-12-15）；改认纵向轴。
                         notificationPredicate: (notification) =>
                             notification.metrics.axis == Axis.vertical,
                         thumbVisibility: true,
                         interactive: true,
-                        // karing-v2：右侧滑动条往右挪 5px 进面板边距里，
+                        // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
                         crossAxisMargin: -5,
                         thickness: 8,
@@ -8201,14 +8201,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                         controller: widget.scrollController,
                         thumbColor: ThemeDefine.accentColor(context)
                             .withValues(alpha: 0.55),
-                        // karing-v2：列表窄屏时纵向滚动区埋在横向滚动区
+                        // kav2：列表窄屏时纵向滚动区埋在横向滚动区
                         // 里面，默认只认 depth 0 的通知会收不到纵向滚动，
                         // 滑动条固定拖不动（aa 2026-12-15）；改认纵向轴。
                         notificationPredicate: (notification) =>
                             notification.metrics.axis == Axis.vertical,
                         thumbVisibility: true,
                         interactive: true,
-                        // karing-v2：右侧滑动条往右挪 5px 进面板边距里，
+                        // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
                         crossAxisMargin: -5,
                         thickness: 8,
@@ -8227,7 +8227,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：列表视图——表头 + 节点行（拖动排序）。窄屏时整体横向可滑。
+  /// kav2：列表视图——表头 + 节点行（拖动排序）。窄屏时整体横向可滑。
   Widget _buildTable(bool narrowTable, double tableWidth) {
     final header = Container(
       key: _headerKey,
@@ -8252,13 +8252,13 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
     final rows = ReorderableListView.builder(
       scrollController: widget.scrollController,
-      // karing-v2：底部留 16px 空位（aa 2026-12-08：窄屏底部那条 10px
+      // kav2：底部留 16px 空位（aa 2026-12-08：窄屏底部那条 10px
       // 横向滚动条盖住了最后一行节点，往下移、不要盖在节点上；12px
       // 时只剩 2px 空隙、看着还是贴着，aa 21:19 说拖动条再往下移
       // 点，收到 16px、空隙 6px）。滚动条是盖在滚动区底边上的，
       // 列表底部多 16px 空位，滚动条就压在空位上，不压节点。
       padding: const EdgeInsets.only(bottom: 16),
-      // karing-v2：框选进行中锁住滚动，不然拖框选的同时列表跟着滚。
+      // kav2：框选进行中锁住滚动，不然拖框选的同时列表跟着滚。
       physics: _marqueeScrollLock
           ? const NeverScrollableScrollPhysics()
           : null,
@@ -8268,23 +8268,23 @@ class ServerTableCardState extends State<ServerTableCard> {
         setState(() {
           final server = _orderedServers.removeAt(oldIndex);
           _orderedServers.insert(newIndex, server);
-          // karing-v2：手动拖动后顺序就是拖出来的，不再是按延迟排的，
+          // kav2：手动拖动后顺序就是拖出来的，不再是按延迟排的，
           // 排序图标恢复未激活、恢复原样的快照作废。
           _latencySortMode = _LatencySortMode.none;
           _originalOrder = [];
         });
-        // karing-v2：行拖完把新顺序写回当前分组的 servers 列表并保存。
+        // kav2：行拖完把新顺序写回当前分组的 servers 列表并保存。
         _saveServerOrder();
       },
       itemBuilder: (context, index) {
         final server = _orderedServers[index];
         final isAlt = index.isOdd;
-        // karing-v2：拖动排序只从类型这栏触发（aa 2026-12-08：之前整
+        // kav2：拖动排序只从类型这栏触发（aa 2026-12-08：之前整
         // 行都能拖，容易误拖）。_RowDragStartListener 改包在 _row 里的
         // 类型格上（鼠标按住直接拖，触屏长按拖），这里不再包整行；24px
         // 拖动把手也去掉（类型格就是拖动区），表头那 24px 空位同步删
         // 掉，列不错位。快速点选/双击/框选不受影响。
-        // karing-v2：安卓整行长按拖动排序（aa 2026-12-12）：触屏走
+        // kav2：安卓整行长按拖动排序（aa 2026-12-12）：触屏走
         // Delayed 长按识别器，单击选中、双击启动、上下滑动滚动都
         // 不受影响；桌面仍只从类型格拖（防误拖），这里不包整行。
         return Container(
@@ -8298,7 +8298,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         );
       },
     );
-    // karing-v2：表头锁死——表头在滚动区外面固定不动，只有节点行滚动；
+    // kav2：表头锁死——表头在滚动区外面固定不动，只有节点行滚动；
     // 窄屏时表头和行放进同一个横向 SingleChildScrollView，横向一起滑，
     // 列宽不错位；宽屏直接 Column[表头，Expanded(行)]。
     final table = Column(
@@ -8308,16 +8308,16 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (!narrowTable) {
       return table;
     }
-    // karing-v2：窄屏时表格比窗口宽，底部加一条常显的横向滚动条
+    // kav2：窄屏时表格比窗口宽，底部加一条常显的横向滚动条
     // （aa 2026-12-07：节点下方增加拖动条，方便查看右侧被截掉的列），
     // 拖动条可以按住拖动横向滚动。
-    // karing-v2：滚动条单独占一行（aa 2026-12-08：底部移动条往下移、
+    // kav2：滚动条单独占一行（aa 2026-12-08：底部移动条往下移、
     // 不要盖在节点上、单独为一行）。之前只靠列表底部 16px 空位不够：
     // 滚到中间时，盖在底边上的滚动条照样压住当时在视口底边的那行
     // 节点。改成在 SingleChildScrollView 外包一层 12px 底部留白，
     // 滚动条画在 Scrollbar 底边、也就是这 12px 留白里，节点行在
     // 留白上面，任何滚动位置都不被盖住。
-    // karing-v2：底部滑动条改绿色，与右侧滑动条同色（aa 2026-12-15）。
+    // kav2：底部滑动条改绿色，与右侧滑动条同色（aa 2026-12-15）。
     return RawScrollbar(
       controller: _tableHorizontalController,
       thumbColor:
@@ -8326,7 +8326,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       thickness: 10,
       radius: const Radius.circular(5),
       child: Padding(
-        // karing-v2：底部横向滑动条再往下挪，留白 12→18，不盖节点信息（aa 2026-12-15）。
+        // kav2：底部横向滑动条再往下挪，留白 12→18，不盖节点信息（aa 2026-12-15）。
         padding: const EdgeInsets.only(bottom: 18),
         child: SingleChildScrollView(
           controller: _tableHorizontalController,
@@ -8340,7 +8340,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：九宫格显示方式栏——紧凑 120 / 宽松 198 / 自定义（滑块 105–340）。
+  /// kav2：九宫格显示方式栏——紧凑 120 / 宽松 198 / 自定义（滑块 105–340）。
   Widget _buildGridBar() {
     final accent = ThemeDefine.accentColor(context);
     final barTextStyle = TextStyle(
@@ -8359,7 +8359,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         height: 24,
         child: TextButton(
           style: TextButton.styleFrom(
-          // karing-v2：按钮横向内边距 8 → 3（aa 2026-12-14：拖动条
+          // kav2：按钮横向内边距 8 → 3（aa 2026-12-14：拖动条
             // 加长后排序图标被挤出手机屏，九宫格栏各项间距调小）。
             padding: const EdgeInsets.symmetric(horizontal: 3),
             minimumSize: Size.zero,
@@ -8412,7 +8412,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           ),
         ),
         const SizedBox(width: 1),
-        // karing-v2：拖动条最宽 112（aa 2026-12-14 加长），手机窄屏
+        // kav2：拖动条最宽 112（aa 2026-12-14 加长），手机窄屏
         // 时自动缩短，保证后面时钟与排序图标始终显示出来。
         Flexible(
           child: ConstrainedBox(
@@ -8502,10 +8502,10 @@ class ServerTableCardState extends State<ServerTableCard> {
             ],
           ),
         ),
-        // karing-v2：时钟与排序图标在九宫格栏里各收窄到 26 宽
+        // kav2：时钟与排序图标在九宫格栏里各收窄到 26 宽
         // （aa 2026-12-14：各项间距调小，排序图标要显示出来）；
         // 列表表头那两颗不受影响。
-        // karing-v2：测延迟与排序图标整体往右挪 12px，与左边数值框
+        // kav2：测延迟与排序图标整体往右挪 12px，与左边数值框
         // 拉开距离（aa 2026-12-15：靠太近不美观）；滑块是 Flexible
         // 会自动缩短，排序图标不会被挤出屏幕。
         const SizedBox(width: 12),
@@ -8515,12 +8515,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：九宫格视图（网页版效果图）。调整栏锁死在上面不动，
+  /// kav2：九宫格视图（网页版效果图）。调整栏锁死在上面不动，
   /// 只有卡片在滚动区里滚（以前 shrinkWrap + 不可滚，全靠外层带整卡滚）。
   Widget _buildGrid() {
     return GridView.builder(
       controller: widget.scrollController,
-      // karing-v2：框选进行中锁住滚动，不然拖框选的同时九宫格跟着滚。
+      // kav2：框选进行中锁住滚动，不然拖框选的同时九宫格跟着滚。
       physics: _marqueeScrollLock
           ? const NeverScrollableScrollPhysics()
           : null,
@@ -8535,19 +8535,19 @@ class ServerTableCardState extends State<ServerTableCard> {
     );
   }
 
-  /// karing-v2：九宫格卡片——旗帜+别名 / 类型标签+IP 同行底部对齐 / 延迟+测延迟。
+  /// kav2：九宫格卡片——旗帜+别名 / 类型标签+IP 同行底部对齐 / 延迟+测延迟。
   /// 没有地区旗帜资源时显示地球图标（网页版同款 fallback）。
   /// Ctrl+A 多选的卡片是浅色主题色底 + 主题色边框，和当前节点的
   /// 实心主题色底区分开。
   Widget _gridCard(ProxyConfig server) {
     final selected = server.tag == widget.currentTag;
     final multiSelected = _multiSelectedTags.contains(_selKey(server));
-    // karing-v2：单点卡片也显示淡绿色（aa 2026-12-08 第 6 点，与
+    // kav2：单点卡片也显示淡绿色（aa 2026-12-08 第 6 点，与
     // 列表一致）。单击只设 _selectedTag、同时清掉多选，之前卡片没
     // 背景、跟没点过一样；现在单点卡片也给 0.25 淡绿底（跟多选同
     // 色），当前节点仍是实心绿、不冲突。
     final singleSelected = server.tag == _selectedTag;
-    // karing-v2：拖动中的卡片半透明，悬停的卡片描粗边框当落点指示。
+    // kav2：拖动中的卡片半透明，悬停的卡片描粗边框当落点指示。
     final isDragged = _gridDragTag == server.tag;
     final isDropTarget = _gridDropIndex >= 0 &&
         _gridDropIndex < _orderedServers.length &&
@@ -8561,7 +8561,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     final Color textColor = selected
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);
-    // karing-v2：长按拖动排序——卡片上按住 400ms 后拖动换位；
+    // kav2：长按拖动排序——卡片上按住 400ms 后拖动换位；
     // 快速点选/双击/滚动不受影响；按住不动松开是长按开右键菜单。
     return Opacity(
       opacity: isDragged ? 0.4 : 1.0,
@@ -8595,7 +8595,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       borderRadius: BorderRadius.circular(8),
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        // karing-v2：卡片墨色全透明（aa 2026-12-09：跟列表行一样，
+        // kav2：卡片墨色全透明（aa 2026-12-09：跟列表行一样，
         // 点卡片后 hover/splash 会把淡绿/实心绿盖黑；墨色透明后
         // 绿底直接露出来，点完立刻绿）。
         hoverColor: Colors.transparent,
@@ -8603,7 +8603,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         highlightColor: Colors.transparent,
         focusColor: Colors.transparent,
         onTap: () {
-          // karing-v2：单击卡片只高亮，双击才设为当前节点并开代理（与列表一致）。
+          // kav2：单击卡片只高亮，双击才设为当前节点并开代理（与列表一致）。
           // 单击同时清掉 Ctrl+A 的多选（标准行为：单选回到只选这一张）。
           _tableFocusNode.requestFocus();
           setState(() {

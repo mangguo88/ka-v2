@@ -249,7 +249,7 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
           if (SettingManager.getConfig().uiScreen.hideInvalidServerMyProfiles) {
             if (server.latency.isNotEmpty) {
               int? value = int.tryParse(group.servers[i].latency);
-              // karing-v2：延迟 -1（测不通）也算无效，之前只拦非数字，
+              // kav2：延迟 -1（测不通）也算无效，之前只拦非数字，
               // -1 能解析成整数就漏过去了，开关开了 -1 节点还显示。
               if (value == null || value < 0) {
                 continue;
@@ -1532,7 +1532,7 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
         sbOptions.ssh = SingboxOutboundSSHOptions();
         break;
       case "anytls":
-        // karing-v2：第 82 点：改用 singbox_json.dart 里的完整类
+        // kav2：第 82 点：改用 singbox_json.dart 里的完整类
         // （带密码/TLS；旧的极简包装类已删）。
         sbOptions.anytls = SingboxJsonOutboundAnytlsOptions();
         break;
@@ -1796,7 +1796,7 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
     Set<String> selectOutboundTags = {};
     List<dynamic> allOutBounds = [];
     for (var server in item.servers) {
-      // karing-v2：tailscale 是 Endpoint 形态，不进 outbounds（由
+      // kav2：tailscale 是 Endpoint 形态，不进 outbounds（由
       // SingboxConfigBuilder.endpoints() 另行输出），这里跳过。
       if (server.type == "tailscale") {
         continue;
@@ -1848,7 +1848,7 @@ class MyProfilesScreenState extends LasyRenderingState<MyProfilesScreen> {
       sitecodesHashCode,
       ipcodesHashCode,
       aclcodesHashCode,
-      // karing-v2：导出配置恒为规则模式（之前这里传的是恒为 false 的 tunMode，
+      // kav2：导出配置恒为规则模式（之前这里传的是恒为 false 的 tunMode，
       // 即 proxyAll=false，行为不变）。
       SettingConfig.proxyModeRule,
       allOutBounds,

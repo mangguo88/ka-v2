@@ -62,7 +62,7 @@ void main(List<String> args) async {
     return true;
   };
   HttpOverridesUtils.install();
-  // karing-v2：启动优化（aa 2026-12-20），互不依赖的初始化并行跑，
+  // kav2：启动优化（aa 2026-12-20），互不依赖的初始化并行跑，
   // 不再首帧前串行等。SettingManager 后面 Sentry 检查要用，单独等。
   await Future.wait([
     LocaleSettings.useDeviceLocale(),
@@ -104,7 +104,7 @@ Future<void> run(List<String> args) async {
         break;
       }
       if (!Platform.isIOS) {
-        // karing-v2: CI builds increment the 4th version component
+        // kav2: CI builds increment the 4th version component
         // (3004 + run*10 + attempt-1), so the package version no
         // longer equals the builtin 1.2.27.3004. Only require the
         // same 1.2.27 prefix and a numeric build component.
@@ -191,7 +191,7 @@ Future<void> run(List<String> args) async {
       }
 
       if (!await WindowBounds.loadWindowBounds()) {
-        // karing-v2：没存过窗口大小时按默认宽度打开（aa 2026-12-23）。
+        // kav2：没存过窗口大小时按默认宽度打开（aa 2026-12-23）。
         await windowManager.setSize(
           SettingConfigItemWindow.kDefaultWindowSize,
         );
@@ -199,7 +199,7 @@ Future<void> run(List<String> args) async {
       }
     }
 
-    // karing-v2：更新检查不挡首帧，后台跑（aa 2026-12-20）。
+    // kav2：更新检查不挡首帧，后台跑（aa 2026-12-20）。
     unawaited(AutoUpdateManager.init());
 
     bool disableOrientation = await DeviceUtils.disableOrientation();
@@ -229,7 +229,7 @@ Future<void> run(List<String> args) async {
       stacktrace,
     );
   }
-  // karing-v2：图片缓存初始化不挡首帧，后台跑完再置标记（aa 2026-12-20）。
+  // kav2：图片缓存初始化不挡首帧，后台跑完再置标记（aa 2026-12-20）。
   unawaited(() async {
     try {
       await FastCachedImageConfig.init(subDir: AppUtils.getName());

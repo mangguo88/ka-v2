@@ -62,7 +62,7 @@ class ImportConfirmResult {
   Set<String>? whiletList;
   bool? tun;
   bool mergePerapp;
-  // karing-v2：导入到指定分组的 groupid，空=不指定（覆盖原分组）。
+  // kav2：导入到指定分组的 groupid，空=不指定（覆盖原分组）。
   String targetGroupId;
 
   ImportConfirmResult({
@@ -148,7 +148,7 @@ class GroupHelper {
       SetStateCallback? setstate,
     ) async {
       var settingConfig = SettingManager.getConfig();
-      // karing-v2: sub-options follow the internal capture (Android
+      // kav2: sub-options follow the internal capture (Android
       // split mode captures via TUN internally), but the TUN switch
       // itself shows the same value as the top/function bars: on
       // only in global mode with tun.enable set (aa 2026-12-16).
@@ -1050,7 +1050,7 @@ class GroupHelper {
           ),
         ),
       ];
-      // karing-v2：外链组取消（aa 2026-12-09：使用教程/常见问题/常用规则集/
+      // kav2：外链组取消（aa 2026-12-09：使用教程/常见问题/常用规则集/
       // HTML工具集/下载全不要了）；备份与同步也移出本页（aa 2026-12-09：
       // 单独放设置页“添加节点信息”下面，改名“备份与还原节点”）。
       List<GroupItem> items = [GroupItem(options: options)];
@@ -1402,7 +1402,7 @@ class GroupHelper {
     );
   }
 
-  // karing-v2：第 56 点：链式代理单独成项，不放分流页里。
+  // kav2：第 56 点：链式代理单独成项，不放分流页里。
   // 下面两行：单条设置链式代理（全局一条链）+ 链式代理组设置（按组设前置代理）。
   // 策略组原是这里第三行，第 86 点（aa 2026-12-12）移出到设置页，
   // 放在链式代理配置下面单独成项。
@@ -1536,7 +1536,7 @@ class GroupHelper {
       MaterialPageRoute(
         settings: GroupScreen.routeSettings("diversion"),
         builder: (context) =>
-            // karing-v2：第 70 点：页面标题跟着入口改名“分流规则配置”。
+            // kav2：第 70 点：页面标题跟着入口改名“分流规则配置”。
             GroupScreen(title: "分流规则配置", getOptions: getOptions),
       ),
     );
@@ -2119,7 +2119,7 @@ class GroupHelper {
       }
     }
     bool mergePerapp = Platform.isAndroid;
-    // karing-v2：导入到指定分组 + 同步显示已创建分组数量（aa 2026-12-22）。
+    // kav2：导入到指定分组 + 同步显示已创建分组数量（aa 2026-12-22）。
     String targetGroupId = "";
     final importGroups = ServerManager.getConfig().items
         .where((e) => e.groupid != ServerManager.getUrltestGroupId())
@@ -2399,7 +2399,7 @@ class GroupHelper {
       return;
     }
 
-    // karing-v2：指定分组时我的配置走合并导入，不覆盖其他分组；
+    // kav2：指定分组时我的配置走合并导入，不覆盖其他分组；
     // 分流/设置等其余项仍按勾选覆盖。
     final targetGroupId = importResult.targetGroupId;
     final whiteList = Set<String>.of(importResult.whiletList!);

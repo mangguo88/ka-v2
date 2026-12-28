@@ -48,7 +48,7 @@ class _MyProfilesEditScreenState
   bool _testLatencyAutoRemove = false;
   bool _preferOutboundDns = true;
   bool _removeRealityX25519MLKEM768 = true;
-  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）。
+  // kav2：v2rayN 订阅分组设置（aa 2026-12-07）。
   String _convertTarget = "";
   String _prevProfile = "";
   String _nextProfile = "";
@@ -85,7 +85,7 @@ class _MyProfilesEditScreenState
       _decryptPasswordAGE = item.decryptPasswordAGE;
       _preferOutboundDns = item.preferOutboundDns;
       _removeRealityX25519MLKEM768 = item.removeRealityX25519MLKEM768;
-      // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）。
+      // kav2：v2rayN 订阅分组设置（aa 2026-12-07）。
       _convertTarget = item.convertTarget;
       _prevProfile = item.prevProfile;
       _nextProfile = item.nextProfile;
@@ -236,7 +236,7 @@ class _MyProfilesEditScreenState
 
     String remarkText = _textControllerRemark.text.trim();
     String urlText = _textControllerLink.text.trim();
-    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：读文本框里
+    // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：读文本框里
     // 的值；Socks 端口、排序只认数字，不合法就当 0（不启用/不改）。
     String convertTargetText = _textControllerConvertTarget.text.trim();
     int preSocksPortValue =
@@ -287,7 +287,7 @@ class _MyProfilesEditScreenState
     bool dirty = item.remark != remarkText;
     item.site = _website;
     item.proxyStrategy = _proxyStrategy;
-    // karing-v2：启用更新关了就不自动更新（updateDuration 置空）；
+    // kav2：启用更新关了就不自动更新（updateDuration 置空）；
     // 开着且没设间隔就默认 12 小时。只对订阅分组（有链接的）生效，
     // 本地分组不碰 updateDuration（本来就没有自动更新）。
     if (item.isRemote()) {
@@ -307,7 +307,7 @@ class _MyProfilesEditScreenState
     item.decryptPasswordAGE = _decryptPasswordAGE;
     item.preferOutboundDns = _preferOutboundDns;
     item.removeRealityX25519MLKEM768 = _removeRealityX25519MLKEM768;
-    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）。
+    // kav2：v2rayN 订阅分组设置（aa 2026-12-07）。
     item.convertTarget = convertTargetText;
     item.prevProfile = _prevProfile;
     item.nextProfile = _nextProfile;
@@ -366,7 +366,7 @@ class _MyProfilesEditScreenState
     List<GroupItem> groupOptions = [];
     List<GroupItemOptions> options = [
       if (item.isRemote()) ...[
-        // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换
+        // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换
         // 目标类型（取订阅时拼到链接的 target 参数，空=不转换）。
         GroupItemOptions(
           textFormFieldOptions: GroupItemTextFieldOptions(
@@ -378,7 +378,7 @@ class _MyProfilesEditScreenState
             },
           ),
         ),
-        // karing-v2：启用更新开关（关了就不自动更新）。
+        // kav2：启用更新开关（关了就不自动更新）。
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: "启用更新",
@@ -390,7 +390,7 @@ class _MyProfilesEditScreenState
           ),
         ),
       ],
-      // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：前置代理 /
+      // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：前置代理 /
       // 落地代理（链式代理：前置节点 → 本分组节点 → 落地节点；点开选
       // 一个节点，留空=不用；选中的节点别名存在分组里）。
       GroupItemOptions(
@@ -413,7 +413,7 @@ class _MyProfilesEditScreenState
           },
         ),
       ),
-      // karing-v2：自定义 Socks 端口（分组级；选中本组节点时本地
+      // kav2：自定义 Socks 端口（分组级；选中本组节点时本地
       // Socks 入站用这个端口；留空或 0=用全局端口）。
       GroupItemOptions(
         textFormFieldOptions: GroupItemTextFieldOptions(
@@ -425,7 +425,7 @@ class _MyProfilesEditScreenState
           },
         ),
       ),
-      // karing-v2：排序（数字，分组按这个值排；拖动排序也会改它）。
+      // kav2：排序（数字，分组按这个值排；拖动排序也会改它）。
       GroupItemOptions(
         textFormFieldOptions: GroupItemTextFieldOptions(
           name: "排序",
@@ -502,7 +502,7 @@ class _MyProfilesEditScreenState
 
 
 
-  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：选前置/落地代
+  // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：选前置/落地代
   // 理节点。点开节点选择页，选一个节点就把它的别名（tag）存下来；
   // 选“无”或返回就清空。别名存在分组的 prevProfile/nextProfile
   // 里，生成配置时按别名找节点组链。

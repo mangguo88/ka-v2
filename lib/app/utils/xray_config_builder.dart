@@ -1,4 +1,4 @@
-// karing-v2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
+// kav2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
 // 把节点 raw（sing-box 出站字段）翻译成 Xray JSON 配置。
 // 纯函数、不依赖 Flutter，方便本地用 xray 二进制实测生成配置。
 import 'dart:convert';

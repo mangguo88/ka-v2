@@ -106,7 +106,7 @@ class SingboxOutboundTailscaleOptions extends SingboxJsonServerOptions {
   String? stateDirectory;
   bool? acceptRoutes;
   bool? systemInterface;
-  // karing-v2：出口节点（sing-box 1.12+ Endpoint 形态的 exit_node，
+  // kav2：出口节点（sing-box 1.12+ Endpoint 形态的 exit_node，
   // string，填出口节点名/IP；空表示不指定）。注意与 advertise_exit_node
   // 语义相反（那是把自己通告为出口节点），这里不要混用。
   String? exitNode;
@@ -239,7 +239,7 @@ class SingboxOutboundMasqueOptions extends SingboxJsonServerOptions {
 /// - lib/app/utils/proxy_conf_utils.dart 的 ProxyConfig 继承的是
 ///   singbox_config_builder.dart 里的同名极简类，不是本类。
 class SingboxOutboundOptions extends SingboxJsonOptions {
-  // karing-v2：第 82 点：anytls/naive 字段已在父类 SingboxJsonOptions
+  // kav2：第 82 点：anytls/naive 字段已在父类 SingboxJsonOptions
   // 里（完整类，带密码/TLS），这里不再重复声明，避免类型冲突。
   SingboxOutboundSnellOptions? snell;
   SingboxOutboundTailscaleOptions? tailscale;
@@ -259,7 +259,7 @@ class SingboxOutboundOptions extends SingboxJsonOptions {
   @override
   Map<String, dynamic> toJson() {
     Map<String, dynamic> ret = super.toJson();
-    // karing-v2：第 82 点：anytls/naive 已由父类 super.toJson() 合并，
+    // kav2：第 82 点：anytls/naive 已由父类 super.toJson() 合并，
     // 这里不再重复加。
     if (snell != null) {
       ret.addAll(snell!.toJson());
@@ -292,7 +292,7 @@ class SingboxOutboundOptions extends SingboxJsonOptions {
       return;
     }
     switch (type) {
-      // karing-v2：第 82 点：anytls/naive 已由父类 super.fromJson()
+      // kav2：第 82 点：anytls/naive 已由父类 super.fromJson()
       // 处理，这里不再重复解析。
       case "snell":
         snell = SingboxOutboundSnellOptions.fromJsonStatic(map);

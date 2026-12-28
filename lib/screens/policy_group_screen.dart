@@ -6,7 +6,7 @@ import 'package:kav2/screens/policy_group_edit_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 
-// karing-v2：第 58 点：策略组列表页（v2rayN 策略组一比一搬运，sing-box 版）。
+// kav2：第 58 点：策略组列表页（v2rayN 策略组一比一搬运，sing-box 版）。
 // 入口在设置页“策略组配置”（第 86 点从链式代理配置页移出）。
 // 点一行进编辑页，右上角 + 新建，长按删。
 class PolicyGroupScreen extends LasyRenderingStatefulWidget {
@@ -14,11 +14,11 @@ class PolicyGroupScreen extends LasyRenderingStatefulWidget {
     return const RouteSettings(name: "PolicyGroupScreen");
   }
 
-  // karing-v2：负载均衡单独设置项（aa 2026-12-19），复用本列表页，
+  // kav2：负载均衡单独设置项（aa 2026-12-19），复用本列表页，
   // 只显示负载均衡组；策略组页只显示非负载均衡组。
   final bool loadBalance;
 
-  // karing-v2：aa 2026-12-19 点名，设置页点「策略组配置/负载均衡
+  // kav2：aa 2026-12-19 点名，设置页点「策略组配置/负载均衡
   // 配置」直接进创建页面，不用再点右上角 +；创建页返回后落到本
   // 列表页，已有项照样能看/编辑/删除，不丢功能。
   final bool directCreate;
@@ -65,7 +65,7 @@ class _PolicyGroupScreenState
     ];
     PolicyGroups.setCache(data);
     await PolicyGroups.save();
-    // karing-v2：第 60 点：策略组同步到节点面板（建/改/删都同步）。
+    // kav2：第 60 点：策略组同步到节点面板（建/改/删都同步）。
     await PolicyGroups.syncToServerGroups();
   }
 

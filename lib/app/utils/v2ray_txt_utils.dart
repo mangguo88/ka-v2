@@ -394,7 +394,7 @@ class V2RayTxtUtils {
         "warp": _parseWarp,
         "tuic": _parseTuic,
         "ssh": _parseSSH,
-        // karing-v2：第 82 点：Anytls 与 Naive。
+        // kav2：第 82 点：Anytls 与 Naive。
         "anytls": _parseAnytls,
         "naive": _parseNaive,
         "naive+https": _parseNaive,
@@ -439,9 +439,9 @@ class V2RayTxtUtils {
           }
           continue;
         } else if (scheme == "tsubasa") {
-          // karing-v2: tsubasa://密码@服务器:端口?obfs=tls&ip=10.9.0.2/24#备注
+          // kav2: tsubasa://密码@服务器:端口?obfs=tls&ip=10.9.0.2/24#备注
           // （aa 2026-12-25，官方链接格式，二次改写解析）
-          // karing-v2 (aa 2026-12-28 全面排查)：没密码/没端口的
+          // kav2 (aa 2026-12-28 全面排查)：没密码/没端口的
           // 链接以前也建节点、端口静默填 15300，启动必失败还看不
           // 出原因；现在直接报解析失败。密码/备注含裸 % 时解码
           // 失败回退原文，不整节点丢掉。
@@ -480,7 +480,7 @@ class V2RayTxtUtils {
                 uri.queryParameters["look-name"] ??
                 "",
             "tun_addr": uri.queryParameters["ip"] ?? "",
-            // karing-v2 (aa 2026-12-27): 速度参数别再丢——传输/
+            // kav2 (aa 2026-12-27): 速度参数别再丢——传输/
             // FEC/CC/streams/端口跳跃/多通道/hello 全部存下，
             // 生成 yamabiko.toml 时写回核心（见 TsubasaCoreManager）。
             "transport": uri.queryParameters["transport"] ??
@@ -1699,7 +1699,7 @@ class V2RayTxtUtils {
     return true;
   }
 
-  // karing-v2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
+  // kav2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
   // 链接格式按 v2rayN 的 AnytlsFmt.ToUri：
   // anytls://密码@地址:端口/?sni=...&insecure=1&fp=...&alpn=...&pbk=...&sid=...#备注
   static Future<bool> _parseAnytls(
@@ -1756,7 +1756,7 @@ class V2RayTxtUtils {
     return true;
   }
 
-  // karing-v2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
+  // kav2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
   // 链接格式按 v2rayN 的 NaiveFmt.ToUri：
   // naive+https://用户名:密码@地址:端口/?insecure-concurrency=N#备注
   // naive+quic://密码@地址:端口/?sni=...#备注（QUIC 开着时）

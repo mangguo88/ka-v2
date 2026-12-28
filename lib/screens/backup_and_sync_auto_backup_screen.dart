@@ -277,7 +277,7 @@ class _BackupAndSyncAutoBackupScreenState
     List<GroupItemOptions> options = [
       GroupItemOptions(
         switchOptions: GroupItemSwitchOptions(
-          // karing-v2：自动备份总开关。
+          // kav2：自动备份总开关。
           name: tcontext.meta.enable,
           switchValue: settingConfig.autoBackup.enable,
           onSwitch: (bool value) async {
@@ -308,7 +308,7 @@ class _BackupAndSyncAutoBackupScreenState
       ),
       GroupItemOptions(
         stringPickerOptions: GroupItemStringPickerOptions(
-          // karing-v2：备份按天保留（7/30/90 天），替代原来的按份数保留。
+          // kav2：备份按天保留（7/30/90 天），替代原来的按份数保留。
           name: "保留天数",
           selected: settingConfig.autoBackup.retentionDays.toString(),
           tupleStrings: [

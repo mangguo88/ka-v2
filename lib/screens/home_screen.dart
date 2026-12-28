@@ -102,20 +102,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     with WidgetsBindingObserver, ProtocolListener, AfterLayoutMixin {
   String? _invalidBackgroundImageUrl;
 
-  // karing-v2：右侧栏宽屏默认打开，功能栏图标已取消（aa
+  // kav2：右侧栏宽屏默认打开，功能栏图标已取消（aa
   // 2026-12-23），靠绿色折叠开关收起/展开。
   final bool _showRightPanel = true;
-  // karing-v2：右侧栏折叠开关与宽度（aa 2026-12-19：默认缩小、
+  // kav2：右侧栏折叠开关与宽度（aa 2026-12-19：默认缩小、
   // 拖边线调宽记住、折叠按钮收起/展开）。
   bool _rightPanelFolded = false;
-  // karing-v2：点展开后右侧栏完整显示（aa 2026-12-24：展开自动
+  // kav2：点展开后右侧栏完整显示（aa 2026-12-24：展开自动
   // 展示全部内容宽度，不要只露出一点）；折叠后恢复渐进显示。
   bool _rightPanelForceFull = false;
   double? _rightPanelWidth;
   final ValueNotifier<List<ConnectionIn>> _connectionsNotifier =
       ValueNotifier<List<ConnectionIn>>([]);
 
-  // karing-v2：顶栏中间控件横向滚动的控制器（aa 2026-12-08：窗口窄时
+  // kav2：顶栏中间控件横向滚动的控制器（aa 2026-12-08：窗口窄时
   // 后面的图标要能滑动查看）。给 Scrollbar 和 SingleChildScrollView
   // 共用，滑块常显、可按住拖动。
   final ScrollController _topBarScrollController = ScrollController();
@@ -218,7 +218,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   bool _working = false;
   FlutterVpnServiceState _state = FlutterVpnServiceState.disconnected;
 
-  // karing-v2：底部栏流量跑动（aa 2026-12-09：节点正常时在底部栏
+  // kav2：底部栏流量跑动（aa 2026-12-09：节点正常时在底部栏
   // 一行显示 proxy/direct 跑动速度，节点不正常（延迟 -1）时不显示）。
   // Clash API 只给总速度、不给 direct 速度，这里用总量差分算：
   // direct 速度 = direct 总量 1 秒增量，proxy 速度 = 总量增量 - direct
@@ -233,19 +233,19 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   Timer? _timerStateChecker;
   Timer? _timerConnectToCore;
   Timer? _timerCurrentUrltest;
-  // karing-v2：定时测速定时器（manual 时不建；hourly/daily 按间隔跑）。
+  // kav2：定时测速定时器（manual 时不建；hourly/daily 按间隔跑）。
   Timer? _timerSpeedTest;
   CurrentServerForUrltest _currentServerForUrltest = CurrentServerForUrltest();
 
   ProxyConfig _currentServer = ProxyConfig();
 
-  // karing-v2：表格当前显示的分组。空表示跟随当前节点所在分组；
+  // kav2：表格当前显示的分组。空表示跟随当前节点所在分组；
   // 点分组胶囊后固定显示该分组，只改表格显示，不改当前节点/订阅。
   String _tableGroupId = "";
 
-  // karing-v2：节点表格的 GlobalKey（顶栏/状态栏调测延迟用）。
+  // kav2：节点表格的 GlobalKey（顶栏/状态栏调测延迟用）。
   final _tableKey = GlobalKey<ServerTableCardState>();
-  // karing-v2：九宫格视图开关（顶栏切换，存设置里下次还用）。
+  // kav2：九宫格视图开关（顶栏切换，存设置里下次还用）。
   bool _isGridView = false;
 
   bool _onInitAllFinished = false;
@@ -470,7 +470,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     AccessibilityUtils.setAccessibilityEnabled(true);
-    // karing-v2：首次使用向导只留两步（aa 2026-12-09 定三步，第 61 点
+    // kav2：首次使用向导只留两步（aa 2026-12-09 定三步，第 61 点
     // aa 2026-12-11 取消第三个分流规则设置步骤：语言→国家与地区，
     // 点下一步直接到节点面板）。协议页已取消；首次使用通知是“隐私政
     // 策与法律声明”（第 38 点种、第 59 点更正恢复），不再弹协议页。
@@ -492,7 +492,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
     tcontext = Translations.of(context);
 
-    // karing-v2：首次使用向导只留两步，电视模式/无障碍这一步也取消，
+    // kav2：首次使用向导只留两步，电视模式/无障碍这一步也取消，
     // 语言之后直接进国家与地区。
     await Navigator.push(
       context,
@@ -514,7 +514,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         (await DiversionCustomRulesPreset.getPreset(regionCode)) ??
         DiversionCustomRules();
 
-    // karing-v2：第 61 点（aa 2026-12-11 19:35：首次使用向导取消第三
+    // kav2：第 61 点（aa 2026-12-11 19:35：首次使用向导取消第三
     // 个分流规则设置步骤）。分流规则设置页不再弹，国家与地区点下一步
     // 直接到节点面板；地区预置分流组仍在后台直接导入（跟原来点下一步
     // 一个效果），不想要预置的话去分流规则页自己改。
@@ -523,7 +523,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     LocalStorage.write(userAgreementAgreedIdKey, "true");
     _agreementApproved = true;
     setState(() {});
-    // karing-v2：国家与地区点下一步直接到节点面板；没有节点也不再
+    // kav2：国家与地区点下一步直接到节点面板；没有节点也不再
     // 自动弹添加页，用户自己点面板上的 + 添加。
     if (Platform.isAndroid) {
       String version = await FlutterVpnService.getSystemVersion();
@@ -588,7 +588,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     _timerStateChecker = null;
   }
 
-  // karing-v2：定时测速：复用首页其它定时器同一套 Timer.periodic 写法。
+  // kav2：定时测速：复用首页其它定时器同一套 Timer.periodic 写法。
   // manual（Duration.zero）不建定时器；hourly/daily 按间隔触发。
   // 触发时只复用手动测速 onTapSpeedTest() 的逻辑；仓库里没有后台测速能力，
   // 也没有测速结果存储，所以自动测速就是在满足下面条件时打开同一个可见
@@ -722,7 +722,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   Future<void> _updateConnections() async {
     String connections = await FlutterVpnService.clashiApiConnections(true);
-    // karing-v2 (aa 2026-12-27): a failed snapshot returns '' and
+    // kav2 (aa 2026-12-27): a failed snapshot returns '' and
     // used to be parsed as all-zero totals, flashing proxy 0 B/s
     // and resetting the diff baseline while traffic flowed.
     // Keep the last real display instead.
@@ -734,7 +734,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       var obj = jsonDecode(connections);
       con.fromJson(obj, true);
     } catch (err) {}
-    // karing-v2: tsubasa 原生 TUN 流量不经 sing-box，底部/右侧改读
+    // kav2: tsubasa 原生 TUN 流量不经 sing-box，底部/右侧改读
     // 虚拟网卡计数（aa 2026-12-26）。
     if (TsubasaCoreManager.isRunning) {
       final counters = await TsubasaCoreManager.trafficCounters();
@@ -761,7 +761,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         _state == FlutterVpnServiceState.connected &&
         !Biz.isTestOnlyServiceStart &&
         TsubasaCoreManager.lastExitInfo.isNotEmpty) {
-      // karing-v2 (aa 2026-12-27): service green but native tunnel
+      // kav2 (aa 2026-12-27): service green but native tunnel
       // dead used to show a bare "暂无连接" with no reason. Show
       // why the tunnel exited so a screenshot is diagnostic.
       final item = ConnectionIn()
@@ -812,7 +812,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         ProxyConfUtils.convertTrafficToStringDouble(con.downloadSpeed) +
         "/s";
 
-    // karing-v2：底部栏一行流量跑动（aa 2026-12-09）。用总量 1 秒
+    // kav2：底部栏一行流量跑动（aa 2026-12-09）。用总量 1 秒
     // 差分算 proxy/direct 速度：direct 增量就是 direct 速度，
     // proxy 增量 = 总量增量 - direct 增量。第一次没上轮总量时不算，
     // 只记下本轮总量、等下一秒再算。负数（服务重启总量回落）按 0 算。
@@ -829,7 +829,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       final proxyDown = (totalDown - directDown).clamp(0, 1 << 62);
       _statusTrafficNotifier.value =
           "proxy ↑${ProxyConfUtils.convertTrafficToStringDouble(proxyUp)}/s "
-          // karing-v2: only proxy traffic shown (aa 2026-12-13).
+          // kav2: only proxy traffic shown (aa 2026-12-13).
           "↓${ProxyConfUtils.convertTrafficToStringDouble(proxyDown)}/s";
     }
     _prevUpTotal = con.uploadTotal;
@@ -877,7 +877,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     //Log.w("_disconnectToService");
     _timerConnectToCore?.cancel();
     _timerConnectToCore = null;
-    // karing-v2：断开后清掉流量差分基线和底部栏流量文字（aa 2026-12-09：
+    // kav2：断开后清掉流量差分基线和底部栏流量文字（aa 2026-12-09：
     // 下次连上重新算，不拿旧总量算出离谱速度；断开时底部栏也不留旧流量）。
     _prevUpTotal = -1;
     _prevDownTotal = -1;
@@ -1113,7 +1113,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     AppLifecycleStateNofity.onStatePaused(hashCode, _onStatePaused);
 
     if (Platform.isWindows || Platform.isLinux) {
-      // karing-v2：第 67 点：一键导入链接三个选项默认都打开；启动时自动注册
+      // kav2：第 67 点：一键导入链接三个选项默认都打开；启动时自动注册
       // kav2/clash/sing-box 三个协议（原来只自动注册 kav2，另外两个要
       // 手动开开关才注册；开关本身读的是系统注册表状态，注册了就显示开）。
       for (final scheme in [
@@ -1156,7 +1156,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         }
       }
     }
-    // karing-v2 (aa 2026-12-26): opening KAV2 must not take over
+    // kav2 (aa 2026-12-26): opening KAV2 must not take over
     // traffic from other proxy apps; no auto-connect on launch
     // even if autoConnectAfterLaunch was saved on. Only the user
     // starting a node captures traffic.
@@ -1517,7 +1517,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     _connectToCurrent();
     _connectToService();
 
-    // karing-v2：打开/切回软件不再自动弹通知条（用户要求取消；未读通知
+    // kav2：打开/切回软件不再自动弹通知条（用户要求取消；未读通知
     // 仍在设置齿轮上打红点，点通知看下一条的逻辑也不动）。
     var setting = SettingManager.getConfig();
     if (setting.ui.tvMode) {
@@ -1551,7 +1551,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     var files = FileUtils.recursionFile(dir, extensionFilter: {".zip"});
-    // karing-v2：按天保留（默认 30 天），删掉超过保留天数的旧备份。
+    // kav2：按天保留（默认 30 天），删掉超过保留天数的旧备份。
     final retentionDays = SettingManager.getConfig().autoBackup.retentionDays;
     final cutoff = now.subtract(Duration(days: retentionDays));
     for (var file in files) {
@@ -1651,7 +1651,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           SettingManager.getConfig().proxyMode ==
               SettingConfig.proxyModeGlobal;
     }
-    // karing-v2 (aa 2026-12-19): switch without dropping the
+    // kav2 (aa 2026-12-19): switch without dropping the
     // network. Single core + fixed ports/TUN cannot pre-start a
     // second core in parallel, so back up the running config
     // before generating the new one; if the switch fails, restore
@@ -1736,12 +1736,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       ),
     );
     await checkAndReload("onTapSetting");
-    // karing-v2：设置页可能改了测速间隔，按新值重建定时器。
+    // kav2：设置页可能改了测速间隔，按新值重建定时器。
     _startSpeedTestTimer();
     setState(() {});
   }
 
-  // karing-v2：扫码添加（aa 2026-12-11：第 47 点）：打开扫码页，扫到
+  // kav2：扫码添加（aa 2026-12-11：第 47 点）：打开扫码页，扫到
   // 二维码内容后自动进添加配置链接页（链接已填好），用户直接改备注
   // 保存；返回后刷新节点列表。扫码页本身已分平台：手机用相机扫，电
   // 脑上截屏扫屏幕上的二维码；这里只复用它，不新写扫码逻辑。
@@ -1998,13 +1998,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：节点表格双击行设为当前节点。
+  /// kav2：节点表格双击行设为当前节点。
   Future<void> _onTableSelectServer(ProxyConfig server) async {
-    // karing-v2：用户双击节点就是真的要连接（aa 2026-12-09：只有双击
+    // kav2：用户双击节点就是真的要连接（aa 2026-12-09：只有双击
     // 节点才连接）。测延迟中途双击，清掉 test-only 标记，测完不再
     // 断开服务。
     Biz.isTestOnlyServiceStart = false;
-    // karing-v2: 选 tsubasa 节点自动切 tsubasa规则，选 sing-box 节点
+    // kav2: 选 tsubasa 节点自动切 tsubasa规则，选 sing-box 节点
     // 自动切回上次 ka/v2 并恢复可选（aa 2026-12-26）。
     final ruleSets = SettingManager.getConfig().ruleSets;
     if (server.type == "tsubasa") {
@@ -2016,7 +2016,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     SettingManager.save();
     if (!_currentServer.isSame(server) || ServerManager.getDirty()) {
       _currentServer = server;
-      // karing-v2：换了当前节点后表格跟随新节点所在分组。
+      // kav2：换了当前节点后表格跟随新节点所在分组。
       _tableGroupId = "";
       _currentServerForUrltest.clear();
       VPNService.setCurrentServerForUrltest(_currentServerForUrltest);
@@ -2028,16 +2028,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           server.type != kOutboundTypeUrltest) {
         use.selectDefault = server.tag;
       }
-      // karing-v2：双击选节点后要启动代理。setServerAndReload 在未连接时
+      // kav2：双击选节点后要启动代理。setServerAndReload 在未连接时
       // 直接 return，之前双击只换了当前节点、代理没开、图标也不转；
       // 未连接时改调 start()（内部先 setServer 再启动服务，起来后
       // 离子圈转、系统代理按设置自动开）。
-      // karing-v2：双击只启动服务、不碰电脑系统代理（aa 2026-12-09：
+      // kav2：双击只启动服务、不碰电脑系统代理（aa 2026-12-09：
       // 双击开代理是绕过大陆模式上网，不是把电脑代理开关也开启——
       // 电脑代理一开就变成全局上网了。系统代理只由“连接后自动设置
       // 系统代理”开关（start()/restart() 里按开关决定）或顶栏代理
       // 开关手动控制，双击不绕过开关直接开）。
-      // karing-v2 (aa 2026-12-27): same instant shield feedback on
+      // kav2 (aa 2026-12-27): same instant shield feedback on
       // double-click start as on the shield tap.
       if (mounted) {
         setState(() {
@@ -2061,7 +2061,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       }
     } else {
       _currentServer = server;
-      // karing-v2：双击已是当前的节点、未连接时同样启动代理。
+      // kav2：双击已是当前的节点、未连接时同样启动代理。
       if (_state == FlutterVpnServiceState.disconnected ||
           _state == FlutterVpnServiceState.invalid) {
         if (mounted) {
@@ -2122,7 +2122,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   // icon in the function bar.
   Future<ReturnResultError?> onTapToggle(String from) async {
     bool started = await VPNService.getStarted();
-    // karing-v2 (aa 2026-12-27): shield click is user intent to
+    // kav2 (aa 2026-12-27): shield click is user intent to
     // connect. If the service is only running for a latency test,
     // do not stop it and do not leave the test-only flag on (that
     // skipped launching the tsubasa native tunnel while sing-box
@@ -2246,7 +2246,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
 
     var state = await VPNService.getState();
-    // karing-v2: Android start while the core is already running (e.g.
+    // kav2: Android start while the core is already running (e.g.
     // latency test started it) must restart with the new config, not
     // fail with wrong state (aa 2026-12-13). stop() waits until the
     // native core is really down, so ports are free before start.
@@ -2399,7 +2399,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   Future<void> onOutboundModeChanged(Mode mode) async {
     await setServerAndReload("outbound_mode");
-    // karing-v2：代理模式联动电脑系统代理（aa 2026-12-09：只有设置
+    // kav2：代理模式联动电脑系统代理（aa 2026-12-09：只有设置
     // 全局代理才打开电脑代理开关，设置别的模式（绕过大陆/规则/
     // 直连）这个开关自动关闭、电脑代理开关也关闭）。放重载后面，
     // 避免 restart() 里按 autoSetSystemProxy 设的代理盖掉这里的
@@ -2582,11 +2582,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       _widgetOptions.profileSubTraffic!.notifier.value = groupid;
     }
 
-    // karing-v2：节点表格数据（当前显示的分组），只读现有 ServerManager 数据。
+    // kav2：节点表格数据（当前显示的分组），只读现有 ServerManager 数据。
     // _tableGroupId 为空时跟随当前节点所在分组；点分组胶囊后固定显示该分组；
     // 选“所有”时显示全部节点的合并列表。
     var tableGroupId = _tableGroupId.isEmpty ? groupid : _tableGroupId;
-    // karing-v2: hide urltest_out placeholder (aa 2026-12-13, option A):
+    // kav2: hide urltest_out placeholder (aa 2026-12-13, option A):
     // when current server is the auto-select placeholder, show all groups
     // instead of a list with only that useless row.
     if (tableGroupId == ServerManager.getUrltestGroupId()) {
@@ -2613,7 +2613,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       canRequestFocus: false,
       skipTraversal: true,
       child: Scaffold(
-        // karing-v2：无壁纸时页面底色用网页版浅色 #f3f8f4 / 深色 #17171a。
+        // kav2：无壁纸时页面底色用网页版浅色 #f3f8f4 / 深色 #17171a。
         backgroundColor: decoration == null
             ? ThemeDefine.webBg(context)
             : null,
@@ -2643,7 +2643,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           height: double.infinity,
           decoration: decoration,
           child: SafeArea(
-            // karing-v2：工具栏位置（aa 2026-12-09：设置里切置顶栏/
+            // kav2：工具栏位置（aa 2026-12-09：设置里切置顶栏/
             // 左侧栏两种模式）。left 时工具栏竖着放左边、分组胶囊留
             // 在主区顶部；top 时就是原来的顶栏。表格/右侧栏/状态栏
             // 两边共用同一份，不分叉。
@@ -2658,7 +2658,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                             // 左侧栏模式：分组胶囊放主区顶部，不带背景框
                             // （aa 2026-12-09：分组栏背景框取消、太难看——
                             // 胶囊直接放页面底色上，底边框也不要）。
-                            // karing-v2：第 74 点：分组栏下边距缩小到与上边距
+                            // kav2：第 74 点：分组栏下边距缩小到与上边距
                             // 一样（aa 2026-12-11：分组栏上下边距不统一）。
                             // 上边距是容器顶 10；下边距原来是容器底 10 +
                             // 表格顶 6 = 16，比上面大。容器底改成 4，
@@ -2674,12 +2674,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                     CrossAxisAlignment.stretch,
                                 children: [
                                   Expanded(
-                                    // karing-v2：表头/九宫格调整栏锁死——卡片不再包在
+                                    // kav2：表头/九宫格调整栏锁死——卡片不再包在
                                     // SingleChildScrollView 里整卡滚，滚动发生在卡片
                                     // 内部的行列表/九宫格上；_scrollController 下传给
                                     // 卡片，键盘上下键翻页行为不变。
                                     child: Padding(
-                                      // karing-v2：节点面板边距（aa 2026-12-09：左右
+                                      // kav2：节点面板边距（aa 2026-12-09：左右
                                       // 12→2，上边 8→6 再往上移 2px），下边 8 不动。
                                       padding: const EdgeInsets.fromLTRB(
                                         2,
@@ -2704,14 +2704,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                       ),
                                     ),
                                   ),
-                                  // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
+                                  // kav2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
                                   if (_showRightPanel)
                                     _buildRightPanelArea(
                                         windowSize.width, true),
                                 ],
                               ),
                             ),
-                            // karing-v2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
+                            // kav2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
                             // 测当前节点延迟）。
                             _buildStatusBar(),
                           ],
@@ -2721,7 +2721,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   )
                 : Column(
                     children: [
-                      // karing-v2：v2rayN 风格顶栏（品牌图标 + 视图切换 + 测延迟 +
+                      // kav2：v2rayN 风格顶栏（品牌图标 + 视图切换 + 测延迟 +
                       // 代理/TUN 开关 + 代理模式 + 主题切换 + 设置）。
                       _buildTopBar(hasSettingBadge),
                       Expanded(
@@ -2729,12 +2729,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              // karing-v2：表头/九宫格调整栏锁死——卡片不再包在
+                              // kav2：表头/九宫格调整栏锁死——卡片不再包在
                               // SingleChildScrollView 里整卡滚，滚动发生在卡片
                               // 内部的行列表/九宫格上；_scrollController 下传给
                               // 卡片，键盘上下键翻页行为不变。
                               child: Padding(
-                                // karing-v2：节点面板边距 2/6/2/8（aa 2026-12-09）。
+                                // kav2：节点面板边距 2/6/2/8（aa 2026-12-09）。
                                 padding:
                                     const EdgeInsets.fromLTRB(2, 6, 2, 8),
                                 child: ServerTableCard(
@@ -2754,13 +2754,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                 ),
                               ),
                             ),
-                            // karing-v2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
+                            // kav2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
                             if (_showRightPanel)
                               _buildRightPanelArea(windowSize.width, false),
                           ],
                         ),
                       ),
-                      // karing-v2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
+                      // kav2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
                       // 测当前节点延迟）。
                       _buildStatusBar(),
                     ],
@@ -2771,12 +2771,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：v2rayN 风格顶栏（网页版效果图）。
+  /// kav2：v2rayN 风格顶栏（网页版效果图）。
   /// 宽屏一行：品牌 → 分组胶囊 → 视图切换 → 代理/TUN 开关 → 代理模式下拉
   /// → 深色切换 → 右侧栏按钮 → 扫码添加 → 设置齿轮；窄屏自动换行
   /// （胶囊占满一行）。
 
-  /// karing-v2：顶栏中间控件（aa 2026-12-09：工具栏位置可切换）。
+  /// kav2：顶栏中间控件（aa 2026-12-09：工具栏位置可切换）。
   /// 横向（top 置顶栏）时控件排成一行、间距用宽；竖向（left 左侧栏）
   /// 时控件上下叠、间距用高。其余逻辑（开关、视图、规则、下拉、深色、
   /// 右侧栏、扫码、设置）两边共用同一份，不分叉。
@@ -2785,18 +2785,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     required bool hasSettingBadge,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // karing-v2：左侧栏间距统一 8px（aa 2026-12-09 定 4px，
+    // kav2：左侧栏间距统一 8px（aa 2026-12-09 定 4px，
     // 2026-12-12 改：竖排图标加大、间距加宽到 8px）；
     // 置顶栏横排不动，还是原来传的 v。
     Widget gap(double v) =>
         vertical ? const SizedBox(height: 8) : SizedBox(width: v);
-      // karing-v2：代理/TUN 两个开关放最前面、列表图标前面（aa 2026-12-07 定）。
+      // kav2：代理/TUN 两个开关放最前面、列表图标前面（aa 2026-12-07 定）。
       // 视图切换两个图标分开排，是两个独立按钮、中间留空隙
       // （原来两个紧挨着、像一个整体；aa 2026-12-06 要求分开）。
       // 列表放前面、九宫格放后面（aa 2026-12-06 定）。
       // 当前激活的那个用主题色高亮；点哪个切哪个。
       final inactiveColor = ThemeDefine.bodyTextColor(context);
-      // karing-v2：模式地球图标状态（aa 2026-12-09：统一用网格地球
+      // kav2：模式地球图标状态（aa 2026-12-09：统一用网格地球
       // 图标；代理未启用蓝色、启用绿色并转动）。只为测延迟启动的
       // 服务不算已连接（aa 2026-12-09：只有双击节点才连接，测延迟
       // 时地球不转、不变绿）。
@@ -2807,7 +2807,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       final globeColor = proxyRunning
           ? ThemeDefine.accentColor(context)
           : Colors.blue;
-      // karing-v2: label shows selected rule type + scheme
+      // kav2: label shows selected rule type + scheme
       // (aa 2026-12-13), e.g. v2 / V4-绕过大陆.
       final ruleSetsLabel = SettingManager.getConfig().ruleSets;
       final modeLabel = _currentServer.type == "tsubasa" &&
@@ -2820,7 +2820,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ? "ka · 全局代理"
                 : "ka · 预设分组分流");
       return [
-        // karing-v2：工具栏位置切换（aa 2026-12-09：默认左侧栏；点这
+        // kav2：工具栏位置切换（aa 2026-12-09：默认左侧栏；点这
         // 个图标在置顶栏/左侧栏之间切换，放在重启图标前面。图标按当
         // 前位置显示要去的那边：左侧栏时显示横向分栏（切到置顶栏），
         // 置顶栏时显示纵向分栏（切到左侧栏）；点完立即生效，不用重启）。
@@ -2840,10 +2840,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
         gap(2),
-        // karing-v2：代理开关前加“重启服务器”图标（aa 2026-12-08：
+        // kav2：代理开关前加“重启服务器”图标（aa 2026-12-08：
         // v2rayN 同款重启服务器功能，不换节点、只把代理核心停掉再用
         // 当前配置重新拉起来；服务未运行时点它会提示“服务未在运行”）。
-        // karing-v2：顶栏间距按预览收紧（aa 2026-12-08：真机与预览
+        // kav2：顶栏间距按预览收紧（aa 2026-12-08：真机与预览
         // 相差太多，几项间距太大）。重启图标后 4 → 2，两个开关后
         // 8 → 4，列表图标后 4 → 2；其余图标本来就紧贴着。
         _topIconBox(
@@ -2864,14 +2864,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           getValue: VPNService.getTunSwitchValue,
           onChanged: _onTunToggle,
           pollOnWindows: true,
-          // karing-v2：竖排时标签在上、开关在下（aa 2026-12-09）。
+          // kav2：竖排时标签在上、开关在下（aa 2026-12-09）。
           vertical: vertical,
         ),
         gap(4),
-        // karing-v2：列表/九宫格两个图表按钮为一组、共一个背景框
+        // kav2：列表/九宫格两个图表按钮为一组、共一个背景框
         // （aa 2026-12-08）。两按钮在框里紧挨着，原来中间 2px
         // 的空去掉了；框与测速组之间留 2px。
-        // karing-v2：竖排时两个图标上下叠、不并排（aa 2026-12-09）。
+        // kav2：竖排时两个图标上下叠、不并排（aa 2026-12-09）。
         _topIconBox(
           vertical: vertical,
           children: [
@@ -2890,24 +2890,24 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
         gap(2),
-        // karing-v2：第 79 点：功能栏的两个测延迟图标都取消（aa
+        // kav2：第 79 点：功能栏的两个测延迟图标都取消（aa
         // 2026-12-11）。测当前组延迟走表头“延迟”列那颗测速表
         // （第 78 点），测全部延迟暂无工具栏入口（切到“所有”分
         // 组再点表头那颗即测全部）。第 84 点（aa 2026-12-12）：
         // 功能栏测着时的转圈提示也取消，改成表头那颗测速表图标
         // 本身转圈（绿色，测完恢复），这里不再另显示一个转圈。
-        // karing-v2：代理模式切换（aa 2026-12-08：折叠图标默认贴着前
+        // kav2：代理模式切换（aa 2026-12-08：折叠图标默认贴着前
         // 面文字，不要固定距离）。不用 DropdownButton——它按最宽的那
         // 项（全局代理/绕过大陆）定宽，选“规则”这种短词时箭头离文字
         // 老远；改成 PopupMenuButton，按钮是“文字+箭头”的紧凑 Row，
         // 宽跟着当前选项走，箭头永远贴着文字。
         PopupMenuButton<String>(
           tooltip: "代理模式：$modeLabel",
-          // karing-v2: menu opens to the right-below so it does not
+          // kav2: menu opens to the right-below so it does not
           // cover the proxy icon (aa 2026-12-13).
           offset: const Offset(48, 0),
           onSelected: (value) {
-            // karing-v2：切换分流规则弹选择面板自己选，不自动帮选好
+            // kav2：切换分流规则弹选择面板自己选，不自动帮选好
             // （aa 2026-12-23）。点具体方案才切换，点标题不切换。
             if (value == "tsubasa") {
               _setTsubasaRule();
@@ -2925,7 +2925,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             final isGlobal =
                 SettingManager.getConfig().proxyMode ==
                 SettingConfig.proxyModeGlobal;
-            // karing-v2: only the rule in use is green+checked,
+            // kav2: only the rule in use is green+checked,
             // others black (aa 2026-12-26); switches all stay on.
             final activeTsubasa =
                 _currentServer.type == "tsubasa" &&
@@ -2933,7 +2933,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             final activeV2 = !activeTsubasa && ruleSets.lastNonTsubasaV2;
             final activeKa = !activeTsubasa && !activeV2;
             return [
-              // karing-v2：分流选中谁谁变绿色，未选正常色不灰
+              // kav2：分流选中谁谁变绿色，未选正常色不灰
               // （aa 2026-12-23）。标题行不再 enabled:false（那会
               // 变灰），点标题不切换、只关面板。
               PopupMenuItem(
@@ -2997,10 +2997,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               ),
             ];
           },
-          // karing-v2：竖排时图标在上、全部字竖着排、箭头在下
+          // kav2：竖排时图标在上、全部字竖着排、箭头在下
           // （aa 2026-12-09：选方案二、图标+全部字体显示；横排时
           // 还是“文字+箭头”横着显示，不动）。
-          // karing-v2：图标统一用网格地球图标（aa 2026-12-09：不分
+          // kav2：图标统一用网格地球图标（aa 2026-12-09：不分
           // 模式都用同一个地球图标；代理未启用蓝色、启用绿色并转动）。
           child: vertical
               ? Column(
@@ -3060,7 +3060,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // karing-v2：置顶栏也一样改（aa 2026-12-09：置顶栏功
+                    // kav2：置顶栏也一样改（aa 2026-12-09：置顶栏功
                     // 能图标向左侧栏一样设计；模式下拉前面也加网格地球
                     // 图标，同样蓝色/绿色+转动）。
                     _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
@@ -3081,7 +3081,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   ],
                 ),
         ),
-        // karing-v2：规则模式与深色切换之间竖排时留 4px（aa 2026-12-09：
+        // kav2：规则模式与深色切换之间竖排时留 4px（aa 2026-12-09：
         // 左侧栏间距统一 4px；原来竖排是 0px 紧挨着。横排不动）。
         if (vertical) gap(4),
         _topIconBox(
@@ -3095,18 +3095,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
         gap(2),
-        // karing-v2：右侧栏开关和设置齿轮也放进中间控件滚动区（aa
+        // kav2：右侧栏开关和设置齿轮也放进中间控件滚动区（aa
         // 2026-12-08：后面两个图标往下移了、全部对齐；设置图标在
         // 缩小版面时也要一样被隐藏、不是锁定不动）。原来它俩在滚动区
         // 外面、直接挂在顶栏 Row 上垂直居中，而滚动区里的图标被底部
         // 8px 留白顶到上面，两边差 6px 左右、看着就是后两个往下掉；
         // 现在全进同一个 Row，同一条基线对齐，窄屏时一起滑走、再
         // 滑回来，跟测延迟/规则/深色这些图标一个待遇。
-        // karing-v2：右侧栏开关也加背景框（aa 2026-12-08：工具图标
+        // kav2：右侧栏开关也加背景框（aa 2026-12-08：工具图标
         // 都加背景框），单个图标一个框。
-        // karing-v2：功能栏右侧栏图标取消（aa 2026-12-23），
+        // kav2：功能栏右侧栏图标取消（aa 2026-12-23），
         // 右侧栏本身保留，靠绿色折叠开关收起/展开。
-        // karing-v2：扫码添加（aa 2026-12-11：第 47 点）：设置图标前面
+        // kav2：扫码添加（aa 2026-12-11：第 47 点）：设置图标前面
         // 加扫码图标，点它扫码加节点。左侧栏竖着排时在设置上面，置顶
         // 栏横着排时在设置左边；跟设置图标一样，两边共用这一份。
         _topIconBox(
@@ -3120,7 +3120,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
         gap(2),
-        // karing-v2：设置齿轮也加背景框（aa 2026-12-08：工具图标
+        // kav2：设置齿轮也加背景框（aa 2026-12-08：工具图标
         // 都加背景框），单个图标一个框。
         _topIconBox(
           children: [
@@ -3131,7 +3131,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 borderRadius: BorderRadius.circular(4),
                 child: Stack(
                   children: [
-                    // karing-v2：设置齿轮跟顶栏图标按钮同尺寸；
+                    // kav2：设置齿轮跟顶栏图标按钮同尺寸；
                     // 竖排时同步加大到 32px 框、20px 图标
                     // （aa 2026-12-12：最下面的设置图标没同步变大）。
                     SizedBox(
@@ -3166,7 +3166,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
 
-  /// karing-v2：分组胶囊栏（aa 2026-12-09：工具栏位置可切换）。
+  /// kav2：分组胶囊栏（aa 2026-12-09：工具栏位置可切换）。
   /// 从 _buildTopBar 里抽出来，置顶栏模式放顶栏第二行、左侧栏模式
   /// 放主区顶部，两边共用同一份。
   Widget _buildPillsBar() {
@@ -3190,7 +3190,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         });
       },
       onGroupsChanged: () => setState(() {}),
-      // karing-v2：创建节点（aa 2026-12-07）：分组菜单“创建节点”
+      // kav2：创建节点（aa 2026-12-07）：分组菜单“创建节点”
       // 里选协议/剪贴板导入，转给表格去建节点并打开编辑框。
       onCreateServer: (gid, type) {
         _tableKey.currentState?.createServer(gid, type);
@@ -3204,16 +3204,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：左侧工具栏（aa 2026-12-09：工具栏位置切到左侧栏）。
+  /// kav2：左侧工具栏（aa 2026-12-09：工具栏位置切到左侧栏）。
   /// 品牌放顶、中间控件竖着叠（共用 _middleControlWidgets 的竖向版），
   /// 控件太多时可上下拖动滚动；分组胶囊不在这里，留在主区顶部。
   Widget _buildLeftToolbar(bool hasSettingBadge) {
-    // karing-v2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
+    // kav2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
     // 只有双击节点才连接，测延迟时图标不转、状态不显示已连接）。
     final connected =
         _state == FlutterVpnServiceState.connected &&
         !Biz.isTestOnlyServiceStart;
-    // karing-v2：左侧栏 KA-V2 字缩小（aa 2026-12-09：原来 22 号字
+    // kav2：左侧栏 KA-V2 字缩小（aa 2026-12-09：原来 22 号字
     // 在 64px 栏里放不下、折成“KA-”/“V2”两行；改 14 号、一行显示、
     // 居中）。品牌图标已在上面，字只是辅助。
     final titleStyle = TextStyle(
@@ -3250,12 +3250,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   Widget _buildTopBar(bool hasSettingBadge) {
-    // karing-v2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
+    // kav2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
     // 只有双击节点才连接，测延迟时图标不转、状态不显示已连接）。
     final connected =
         _state == FlutterVpnServiceState.connected &&
         !Biz.isTestOnlyServiceStart;
-    // karing-v2：顶栏中间控件（视图切换起，到深色切换止）。右侧栏开关和
+    // kav2：顶栏中间控件（视图切换起，到深色切换止）。右侧栏开关和
     // 设置齿轮固定在顶栏最右、不参与横向滚动——之前它们排在可滚动 Row
     // 的末尾，窗口一窄就被挤出可视区，用户以为被删了。
     // 测延迟进行中时在按钮旁显示小转圈（之前表头栏里的转圈，栏删了后
@@ -3263,7 +3263,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     List<Widget> buildMiddleControls() =>
         _middleControlWidgets(hasSettingBadge: hasSettingBadge);
 
-    // karing-v2：分组胶囊单独一行，显示在置顶栏下面（之前跟顶栏挤在
+    // kav2：分组胶囊单独一行，显示在置顶栏下面（之前跟顶栏挤在
     // 同一行，窗口一窄就把后面的齿轮/右侧栏开关挤出可视区）。
     // 胶囊栏抽成 _buildPillsBar，左侧栏模式也复用它。
     final pills = _buildPillsBar();
@@ -3294,7 +3294,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    // karing-v2：顶栏滑条取消、改直接拖动工具栏（aa
+                    // kav2：顶栏滑条取消、改直接拖动工具栏（aa
                     // 2026-12-09：滑条占地方又不好看）。Scrollbar
                     // 整个去掉，底部给滑条留的 8px 空位也收掉；改
                     // 用 ScrollConfiguration 让鼠标也能按住拖动横
@@ -3327,7 +3327,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   },
                 ),
               ),
-              // karing-v2：右侧栏开关和设置齿轮已移进中间控件滚动区
+              // kav2：右侧栏开关和设置齿轮已移进中间控件滚动区
               // （buildMiddleControls 末尾），这里不再单独放一份，
               // 不然窄屏时它俩固定不动、还跟滚动区里的图标上下错位。
             ],
@@ -3342,7 +3342,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：顶栏用的图标按钮——图标 16px 不动、背景框 24px
+  /// kav2：顶栏用的图标按钮——图标 16px 不动、背景框 24px
   /// （原来最小 28px，aa 2026-12-06 说图标间隔太宽）。
   /// 注意：应用主题把 platform 写死成 TargetPlatform.iOS，
   /// ThemeData 默认 materialTapTargetSize 就是 padded，IconButton
@@ -3357,7 +3357,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     required VoidCallback? onPressed,
     Color? color,
   }) {
-    // karing-v2：竖排（左侧栏）时图标加大（aa 2026-12-12）：
+    // kav2：竖排（左侧栏）时图标加大（aa 2026-12-12）：
     // 图标 16→20、按钮 24→32、内边距 4→6；横排保持原样。
     final vertical =
         SettingManager.getConfig().ui.toolbarPosition == "left";
@@ -3378,7 +3378,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：顶栏工具图标的背景框（aa 2026-12-08：图标都加背景框，
+  /// kav2：顶栏工具图标的背景框（aa 2026-12-08：图标都加背景框，
   /// 框不能太大）。盒子贴着图标走：底色 webPanel、边框 webBorder、
   /// 圆角 6，不加内边距；单个 24px 图标的盒子就是 26px（含边框），
   /// 两个图标一组的盒子就是 50px 宽。组内图标紧挨着、不留空。
@@ -3397,14 +3397,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：底部状态栏（网页版效果图）——本地端口 + 当前节点与延迟 +
+  /// kav2：底部状态栏（网页版效果图）——本地端口 + 当前节点与延迟 +
   /// 测当前节点延迟。点节点文字打开选节点页。
   /// 注意：网页版是静态预览、没有连接开关；Flutter 是真实客户端，盾牌按钮
   /// 是唯一启/停代理的入口（onTapToggle 只在这里调），删掉它用户就没法
   /// 启动代理——所以保留，只按网页版收紧成 28px 紧凑按钮（有意的偏差）。
   Widget _buildStatusBar() {
     final tcontext = Translations.of(context);
-    // karing-v2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
+    // kav2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
     // 只有双击节点才连接，测延迟时状态栏不显示已连接/连接中）。
     final working =
         _working ||
@@ -3421,7 +3421,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     } else {
       stateTooltip = tcontext.meta.disconnected;
     }
-    // karing-v2：盾牌图标/颜色也按同一口径（aa 2026-12-09：只为测
+    // kav2：盾牌图标/颜色也按同一口径（aa 2026-12-09：只为测
     // 延迟启动的服务不算已连接，盾牌也要显示红色断开态、不要绿盾）。
     final connected =
         _state == FlutterVpnServiceState.connected &&
@@ -3430,7 +3430,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final proxy = SettingManager.getConfig().proxy;
     final (latencyText, latencyColor) =
         ServerTableCard.latencyStyleOf(_currentServer.latency, context);
-    // karing-v2：状态栏延迟带 ms（表格/卡片只显示数字不带 ms）；
+    // kav2：状态栏延迟带 ms（表格/卡片只显示数字不带 ms）；
     // -1 / — 不加 ms。
     final latencySuffix = latencyText == "—" || latencyText == "-1"
         ? latencyText
@@ -3513,7 +3513,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     onPressed: working
                         ? null
                         : () async {
-                            // karing-v2 (aa 2026-12-27): feedback
+                            // kav2 (aa 2026-12-27): feedback
                             // the instant the shield is tapped.
                             // _working was set without setState, so
                             // nothing repainted until the whole
@@ -3548,7 +3548,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     if (!latencyOk || traffic.isEmpty) {
                       return const SizedBox.shrink();
                     }
-                    // karing-v2: tap proxy traffic opens current
+                    // kav2: tap proxy traffic opens current
                     // connections (aa 2026-12-16 needs the entry).
                     return InkWell(
                       onTap: onConnectionsInfoPressed,
@@ -3589,7 +3589,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：列表/九宫格切换（顶栏），选择记下来下次打开还是它。
+  /// kav2：列表/九宫格切换（顶栏），选择记下来下次打开还是它。
   void _setViewMode(bool isGrid) {
     if (_isGridView == isGrid) {
       return;
@@ -3601,7 +3601,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     SettingManager.save();
   }
 
-  /// karing-v2：浅色/深色切换（顶栏）。深色用默认的深色青。
+  /// kav2：浅色/深色切换（顶栏）。深色用默认的深色青。
   void _toggleTheme() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final next = isDark ? ThemeDefine.kThemeLight : ThemeDefine.kThemeDarkTeal;
@@ -3614,7 +3614,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     setState(() {});
   }
 
-  /// karing-v2：代理模式切换（顶栏下拉），逻辑与原 OutboundModeCard 一致。
+  /// kav2：代理模式切换（顶栏下拉），逻辑与原 OutboundModeCard 一致。
   Future<void> _setOutboundMode(Mode mode) async {
     final state = await VPNService.getState();
     if (state == FlutterVpnServiceState.invalid ||
@@ -3624,7 +3624,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         return;
       }
       SettingManager.getConfig().setProxyMode(proxyModeName(mode));
-      // karing-v2: leaving global mode turns TUN off (aa 2026-12-16).
+      // kav2: leaving global mode turns TUN off (aa 2026-12-16).
       if (mode != Mode.global) {
         SettingManager.getConfig().tun.enable = false;
       }
@@ -3634,7 +3634,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     setState(() {});
   }
 
-  // karing-v2: switch v2/ka rule type from mode menu, synced with
+  // kav2: switch v2/ka rule type from mode menu, synced with
   // diversion settings; restart service so it takes effect at once.
   Future<void> _setTsubasaRule() async {
     final ruleSets = SettingManager.getConfig().ruleSets;
@@ -3675,7 +3675,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：顶栏 TUN 开关，复用 TunCard 的完整逻辑。
+  /// kav2：顶栏 TUN 开关，复用 TunCard 的完整逻辑。
   /// TUN 只在全局模式生效（aa 2026-12-16 定）：非全局不支持开启
   /// TUN，分流规则按所选规则走、国内直连；开 TUN + 全局才全走节点。
   Future<void> _onTunToggle(bool value) async {
@@ -3704,7 +3704,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     await TunCard.setEnabled(context, value, onValueChanged: onTunChanged);
   }
 
-  // karing-v2：右侧栏展开向右展开（aa 2026-12-24 纠正）：展开时
+  // kav2：右侧栏展开向右展开（aa 2026-12-24 纠正）：展开时
   // 窗口向右变宽露出右侧栏，不占用左边表格面积；折叠时窗口
   // 相应收回。最大化时窗口改不了宽，就在原窗口内展开。
   Future<void> _resizeWindowForRightPanel(double deltaWidth) async {
@@ -3729,9 +3729,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     } catch (_) {}
   }
 
-  /// karing-v2：右侧栏区域（aa 2026-12-19）：默认宽度缩小（240）、
+  /// kav2：右侧栏区域（aa 2026-12-19）：默认宽度缩小（240）、
   /// 拖左边线随意调宽并记住、折叠按钮收起成窄条再展开。
-  /// karing-v2：拉宽渐进显示（aa 2026-12-23 纠正）：右侧栏不是到某个
+  /// kav2：拉宽渐进显示（aa 2026-12-23 纠正）：右侧栏不是到某个
   /// 宽度突然跳出来覆盖/挤压前面内容；表格全部内容（含延迟图标）
   /// 显示全之后，窗口再拉宽多少，右侧栏就从左边一点点露出来多少，
   /// 表格保持全宽不被挤；拉到够宽右侧栏全显，再拉宽表格跟着变宽。
@@ -3812,7 +3812,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     if (revealWidth >= totalWidth) {
       return panel;
     }
-    // karing-v2：还没拉够宽时只露出一部分（aa 2026-12-23 渐进显示），
+    // kav2：还没拉够宽时只露出一部分（aa 2026-12-23 渐进显示），
     // 内容保持原宽从左边露出，不挤压表格、不覆盖前面内容。
     return SizedBox(
       width: revealWidth,
@@ -3827,7 +3827,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
-  /// karing-v2：右侧栏一栏显示全部内容（aa 2026-12-19：三栏改一栏、
+  /// kav2：右侧栏一栏显示全部内容（aa 2026-12-19：三栏改一栏、
   /// 每条信息横线分隔；连接信息也在这里显示）。
   Widget _buildRightPanel() {
     final theme = Theme.of(context);
@@ -4048,7 +4048,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
     if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
         event.logicalKey == LogicalKeyboardKey.arrowUp) {
-      // karing-v2：控制器现挂在卡片内部滚动区上，切换列表/九宫格视图的
+      // kav2：控制器现挂在卡片内部滚动区上，切换列表/九宫格视图的
       // 瞬间可能短暂未挂载，先判 hasClients，免得那一刻按键抛错。
       if (!_scrollController.hasClients) {
         return KeyEventResult.ignored;
@@ -4176,7 +4176,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 }
 
-/// karing-v2：顶栏品牌图标（4 号图标 + 离子圈）。
+/// kav2：顶栏品牌图标（4 号图标 + 离子圈）。
 /// 离子圈只在代理开启且有节点生效时转动（网页版效果图），平时静止。
 class _BrandIcon extends StatefulWidget {
   const _BrandIcon({required this.spinning});
@@ -4220,7 +4220,7 @@ class _BrandIconState extends State<_BrandIcon>
 
   @override
   Widget build(BuildContext context) {
-    // karing-v2：品牌图标改小（之前外框 44、核心 34，顶栏里显得太大）。
+    // kav2：品牌图标改小（之前外框 44、核心 34，顶栏里显得太大）。
     return SizedBox(
       width: 32,
       height: 32,
@@ -4234,7 +4234,7 @@ class _BrandIconState extends State<_BrandIcon>
               painter: _IonRingPainter(),
             ),
           ),
-          // karing-v2：4 号图标（地球+K，深绿底）直接用代码画，不读
+          // kav2：4 号图标（地球+K，深绿底）直接用代码画，不读
           // assets 里的 app_icon_128.png——那张图是二进制、推不上 GitHub，
           // CI 打出来的包里还是旧紫蓝图标，顶栏一直显示旧图。
           const BrandIconCore(),
@@ -4256,7 +4256,7 @@ class _ShieldIcon extends StatefulWidget {
   });
 
   final bool connected;
-  // karing-v2 (aa 2026-12-27): starting/stopping. Only the outer
+  // kav2 (aa 2026-12-27): starting/stopping. Only the outer
   // dashed ring rotates from the tap; the shield icon stays still.
   final bool working;
   final double size;
@@ -4357,7 +4357,7 @@ class _DashedRingPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// karing-v2：模式地球图标（aa 2026-12-09：规则模式图标统一用预览图里
+/// kav2：模式地球图标（aa 2026-12-09：规则模式图标统一用预览图里
 /// 的网格地球图标 Icons.public；代理未启用蓝色、启用绿色并转动）。
 /// 停转时复位到 0 度，避免地球图标停在倾斜角度。
 class _ModeGlobeIcon extends StatefulWidget {
@@ -4410,7 +4410,7 @@ class _ModeGlobeIconState extends State<_ModeGlobeIcon>
   }
 }
 
-/// karing-v2：离子圈——一圈轨道圆 + 五边形连线 + 5 个小圆点（网页版效果图）。
+/// kav2：离子圈——一圈轨道圆 + 五边形连线 + 5 个小圆点（网页版效果图）。
 class _IonRingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -4447,7 +4447,7 @@ class _IonRingPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// karing-v2：顶栏用的紧凑开关（代理/TUN），直接读真实状态，不经过首页卡片。
+/// kav2：顶栏用的紧凑开关（代理/TUN），直接读真实状态，不经过首页卡片。
 class _TopBarSwitch extends StatefulWidget {
   const _TopBarSwitch({
     required this.label,
@@ -4461,7 +4461,7 @@ class _TopBarSwitch extends StatefulWidget {
   final Future<bool> Function() getValue;
   final Future<void> Function(bool value) onChanged;
   final bool pollOnWindows;
-  // karing-v2：竖排（aa 2026-12-09：左侧栏里标签和开关各占一行、
+  // kav2：竖排（aa 2026-12-09：左侧栏里标签和开关各占一行、
   // 不并排）。默认 false（置顶栏横排不变）。
   final bool vertical;
 
@@ -4478,7 +4478,7 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
   void initState() {
     super.initState();
     _refresh();
-    // karing-v2：Windows 上系统代理可能被外部改掉，每秒轮询一次保持同步
+    // kav2：Windows 上系统代理可能被外部改掉，每秒轮询一次保持同步
     // （与原 SystemProxyCard 的做法一致）。
     if (widget.pollOnWindows && (Platform.isWindows || Platform.isAndroid)) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => _refresh());
@@ -4508,7 +4508,7 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
       borderRadius: BorderRadius.circular(4),
       child: Text(widget.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFFB8C00))),
     );
-    // karing-v2：开关改成手绘迷你开关（原来 Switch.adaptive +
+    // kav2：开关改成手绘迷你开关（原来 Switch.adaptive +
     // Transform.scale(0.7) 是错的：M3 原生开关布局约 60×48、轨道
     // 51×31，0.7 缩放后视觉仍约 42×34，塞在 26×20 的盒子里向左右
     // 各溢出约 8px——Transform 只缩放绘制、不裁剪，溢出的开关就盖
@@ -4524,7 +4524,7 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
         await _refresh();
       },
     );
-    // karing-v2：竖排时标签在上、开关在下，各占一行、居中
+    // kav2：竖排时标签在上、开关在下，各占一行、居中
     // （aa 2026-12-09：左侧栏里代理/TUN 标签和开关不要并排）。
     if (widget.vertical) {
       return Column(
@@ -4547,7 +4547,7 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
   }
 }
 
-/// karing-v2：顶栏用的迷你开关——轨道 26×13（和 13px 标签字同高），
+/// kav2：顶栏用的迷你开关——轨道 26×13（和 13px 标签字同高），
 /// 白色圆点滑块，140ms 滑动动画；开是主题绿、关是灰。
 /// 点按区 30×20（比视觉大一圈、好点中），视觉本身不溢出、不盖文字。
 class _MiniSwitch extends StatelessWidget {

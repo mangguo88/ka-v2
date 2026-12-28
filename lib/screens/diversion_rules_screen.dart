@@ -7,6 +7,7 @@ import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/routing_scheme_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
+import 'package:kav2/app/utils/tsubasa_routing_utils.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/diversion_group_custom_screen.dart';
 import 'package:kav2/screens/dns_settings_screen.dart';
@@ -16,6 +17,7 @@ import 'package:kav2/screens/file_view_screen.dart';
 import 'package:kav2/screens/routing_preview_screen.dart';
 import 'package:kav2/screens/routing_scheme_screen.dart';
 import 'package:kav2/screens/server_select_screen.dart';
+import 'package:kav2/screens/tsubasa_routing_screen.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/sheet.dart';
@@ -35,7 +37,7 @@ class DiversionRulesScreen extends LasyRenderingStatefulWidget {
 class DiversionRulesScreenState
     extends LasyRenderingState<DiversionRulesScreen> {
   final Set<String> _allOutboundsTags = {};
-  // karing-v2：第 51 点：ka规则的设置（私有网络直连、禁用VPN服务商、
+  // kav2：第 51 点：ka规则的设置（私有网络直连、禁用VPN服务商、
   // 自定义分流组、GeoSite、GeoIP、final）收进“规则配置”里，默认折叠。
   bool _kaRuleConfigExpanded = false;
   @override
@@ -53,8 +55,9 @@ class DiversionRulesScreenState
       null,
       null,
     );
-    // karing-v2：第 40 点：预热 v2rayN 路由方案缓存（开关、方案名、预览都用它）。
+    // kav2：第 40 点：预热 v2rayN 路由方案缓存（开关、方案名、预览都用它）。
     V2rayRoutingSchemes.load();
+    TsubasaRouting.load();
   }
 
   @override
@@ -181,11 +184,11 @@ class DiversionRulesScreenState
 
     final tcontext = Translations.of(context);
     List<GroupItem> groupOptions = [];
-    // karing-v2：第 45 点 v2规则与 ka规则分开两个分组，v2 在前；两种规则
+    // kav2：第 45 点 v2规则与 ka规则分开两个分组，v2 在前；两种规则
     // 不同时开，打开一个就关掉另一个（打开谁就用谁的规则）。
     // 开关改完下次重连生效（跟其他规则改动一样）。
     {
-      // karing-v2：第 49 点 生效规则预览是 v2规则 + 内置 + ka规则 +
+      // kav2：第 49 点 生效规则预览是 v2规则 + 内置 + ka规则 +
       // final 的总预览（按生成顺序排），单独成组放页面第一行，
       // 不再塞进 v2分组里。
       List<GroupItemOptions> options = [
@@ -252,20 +255,20 @@ class DiversionRulesScreenState
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: "ka规则",
-            tips: "Karing 原来的分流规则：预设网站分组（苹果服务、Google、哔哩哔哩、国内直连、国外穿墙等），按分组走直连、拦截或指定节点。默认开。三个开关全部打开都能用，不变灰。",
-            switchValue: settingConfig.ruleSets.enableKaringDiversion,
+            tips: "ka 分流规则：预设网站分组（苹果服务、Google、哔哩哔哩、国内直连、国外穿墙等），按分组走直连、拦截或指定节点。默认开。三个开关全部打开都能用，不变灰。",
+            switchValue: settingConfig.ruleSets.enableKaDiversion,
             onSwitch: (bool value) async {
               if (value) {
                 settingConfig.ruleSets.applyNonTsubasaRouting(false);
               } else {
-                settingConfig.ruleSets.enableKaringDiversion = false;
+                settingConfig.ruleSets.enableKaDiversion = false;
               }
               SettingManager.setDirty(true);
               setState(() {});
             },
           ),
         ),
-        // karing-v2：规则配置属于 ka规则设置，与 ka规则同一栏（aa 2026-12-26）。
+        // kav2：规则配置属于 ka规则设置，与 ka规则同一栏（aa 2026-12-26）。
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
             name: "ka规则配置",
@@ -281,14 +284,15 @@ class DiversionRulesScreenState
       groupOptions.add(GroupItem(options: options));
     }
     {
-      // karing-v2: tsubasa规则（aa 2026-12-25）：与 v2/ka 互斥，
-      // 打开它 v2/ka 变灰不能选；关掉它 v2/ka 恢复可选。
-      // 分流由隧道客户端内部规则做（国内直连、国外进隧道）。
+      // kav2: tsubasa规则（aa 2026-12-25 定、2026-12-26 改定
+      // 三开关全开都能用；2026-12-27 改 SOCKS 通道架构）：
+      // 隧道经本地 SOCKS 通道接入，分流按当前 ka/v2 规则走；
+      // 2026-12-28 加 tsubasa 专属规则文件，排在 ka/v2 之前。
       List<GroupItemOptions> options = [
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: "tsubasa规则",
-            tips: "tsubasa 隧道节点专用：分流由隧道客户端内部规则自动做（国内域名/IP 直连、国外进隧道，规则包自动更新），不使用 v2/ka 规则。默认开，三个开关全部打开都能用，不变灰。第一期只支持 Windows，需选 tsubasa 节点启动。",
+            tips: "tsubasa 隧道节点专用：隧道经本地 SOCKS 通道接入，分流按当前 ka/v2 规则走（国内直连、国外进隧道）；下面的 tsubasa规则配置是专属规则文件，优先级高于 ka/v2。默认开，三个开关全部打开都能用，不变灰。第一期只支持 Windows，需选 tsubasa 节点启动。",
             switchValue: settingConfig.ruleSets.enableTsubasaRouting,
             onSwitch: (bool value) async {
               settingConfig.ruleSets.enableTsubasaRouting = value;
@@ -297,10 +301,29 @@ class DiversionRulesScreenState
             },
           ),
         ),
+        GroupItemOptions(
+          pushOptions: GroupItemPushOptions(
+            name: "tsubasa规则配置",
+            text: TsubasaRouting.loadSync().isEmpty
+                ? "未设置"
+                : "${TsubasaRouting.loadSync().entryCount} 条",
+            textWidthPercent: 0.4,
+            onPush: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  settings: TsubasaRoutingScreen.routeSettings(),
+                  builder: (context) => const TsubasaRoutingScreen(),
+                ),
+              );
+              setState(() {});
+            },
+          ),
+        ),
       ];
       groupOptions.add(GroupItem(options: options));
     }
-    // karing-v2：第 51 点：ka规则的设置先收进这个临时列表，
+    // kav2：第 51 点：ka规则的设置先收进这个临时列表，
     // 展开时再一次性加进 groupOptions（顺序不变）。
     List<GroupItem> kaRuleConfigGroups = [];
 
@@ -319,7 +342,7 @@ class DiversionRulesScreenState
       if (srg.enableDiversionRules) {
         for (var item in group.groups) {
           var selected = getSelected(item);
-          // karing-v2：第 50 点“隐藏未启用的分流规则”已取消，
+          // kav2：第 50 点“隐藏未启用的分流规则”已取消，
           // 没选动作的分组也列出来（默认全部显示）。
           String text = "";
           bool invalid = false;
@@ -457,13 +480,13 @@ class DiversionRulesScreenState
       kaRuleConfigGroups.add(GroupItem(name: tcontext.routeFinal, options: options));
     }
 
-    // karing-v2：第 51 点：“规则配置”展开时才把 ka规则的设置列出来；
+    // kav2：第 51 点：“规则配置”展开时才把 ka规则的设置列出来；
     // 默认折叠，不展示。
     if (_kaRuleConfigExpanded) {
       groupOptions.addAll(kaRuleConfigGroups);
     }
     {
-      // karing-v2：第 52 点 / 第 54 点：私有网络直连、禁用VPN服务商分流规则
+      // kav2：第 52 点 / 第 54 点：私有网络直连、禁用VPN服务商分流规则
       // 单独一项，常驻显示，放在整个“规则配置”折叠块下面
       //（不在折叠里面，展开/收起都不影响它）。
       // 私有网络直连跟 v2/ka 开关无关，两种模式下都生效；

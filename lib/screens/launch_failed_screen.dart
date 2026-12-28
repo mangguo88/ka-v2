@@ -112,7 +112,7 @@ class _LaunchFailedScreenState extends LasyRenderingState<LaunchFailedScreen> {
                         icon: const Icon(Icons.webhook_rounded),
                         label: Text(tcontext.meta.website),
                         onPressed: () async {
-                          // karing-v2: website button goes to our own
+                          // kav2: website button goes to our own
                           // repo releases, not karing.app.
                           await WebviewHelper.loadUrl(
                             context,

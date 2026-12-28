@@ -34,7 +34,7 @@ class AddProfileByLinkOrContentScreen extends LasyRenderingStatefulWidget {
   final bool? autoAdd;
   final bool? xhwid;
   final List<String> outboundDns;
-  // karing-v2：编辑分组时传本分组的 groupid（aa 2026-12-08：分组右
+  // kav2：编辑分组时传本分组的 groupid（aa 2026-12-08：分组右
   // 键“编辑”进这页改链接/备注）。非空时保存走更新本分组，不新建
   // 分组；查重跳过本分组自己的链接和备注。
   final String? editGroupId;
@@ -61,7 +61,7 @@ class _AddProfileByLinkOrContentScreenState
     with AfterLayoutMixin {
   final _textControllerLink = TextEditingController();
   final _textControllerRemark = TextEditingController();
-  // karing-v2：创建分组/订阅面板改版（aa 2026-12-20 批准效果图）：
+  // kav2：创建分组/订阅面板改版（aa 2026-12-20 批准效果图）：
   // 上面保留配置链接/内容一栏，下面 v2rayN 式左名右值。
   final _textControllerRegex = TextEditingController();
   final _textControllerSort = TextEditingController(text: "0");
@@ -270,7 +270,7 @@ class _AddProfileByLinkOrContentScreenState
       return ReturnResultError(
           tcontext.meta.urlTooLong);
     }*/
-    // karing-v2：编辑分组时，同名/同链接的查重跳过本分组自己的值
+    // kav2：编辑分组时，同名/同链接的查重跳过本分组自己的值
     // （aa 2026-12-08：分组右键“编辑”进这页改链接/备注；不改链
     // 接时提交不能报“已存在”）。换成别的分组已有的链接/备注仍报错。
     final editGroup = editGroupId != null
@@ -357,7 +357,7 @@ class _AddProfileByLinkOrContentScreenState
         : intervalMinutes > 0
             ? Duration(minutes: intervalMinutes < 5 ? 5 : intervalMinutes)
             : const Duration(hours: 12);
-    // karing-v2：新建分组不填订阅链接也能建（aa 2026-12-08：点新建
+    // kav2：新建分组不填订阅链接也能建（aa 2026-12-08：点新建
     // 分组直接进这页，有链接就添加订阅，没链接也照样建一个本地空
     // 分组）。链接为空时不走订阅流程，直接建本地分组。
     if (url.isEmpty) {
@@ -369,7 +369,7 @@ class _AddProfileByLinkOrContentScreenState
         DialogUtils.showAlertDialog(context, tcontext.meta.remarkTooLong);
         return;
       }
-      // karing-v2：编辑分组且链接留空时，只改本分组的备注（aa
+      // kav2：编辑分组且链接留空时，只改本分组的备注（aa
       // 2026-12-08：分组右键“编辑”进这页；不新建分组，备注重名只
       // 查重别的分组，没改备注直接返回）。
       final editGroupId = widget.editGroupId;
@@ -404,7 +404,7 @@ class _AddProfileByLinkOrContentScreenState
       if (!mounted) {
         return;
       }
-      // karing-v2：创建分组成功后直接返回，不再弹“添加成功/确定”
+      // kav2：创建分组成功后直接返回，不再弹“添加成功/确定”
       // 对话框（aa 2026-12-08：回车或点勾就直接创建成功，不再
       // 弹出确定按钮）。失败时（备注为空/过长/重名）仍弹提示。
       Navigator.pop(context, true);
@@ -424,7 +424,7 @@ class _AddProfileByLinkOrContentScreenState
     setState(() {});
 
     final result = await ServerManager.addRemoteConfig(
-      // karing-v2：编辑分组时传本分组 groupid，loadFrom 走更新本分
+      // kav2：编辑分组时传本分组 groupid，loadFrom 走更新本分
       // 组（aa 2026-12-08：分组右键“编辑”）；新建时传空串建新分组。
       widget.editGroupId ?? "",
       remark,

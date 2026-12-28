@@ -92,7 +92,7 @@ class GroupItemSwitchOptions {
   final String? tips;
   final bool? reddot;
   final bool? switchValue;
-  // karing-v2: false 时整行变灰、开关不能点（tsubasa规则选中时 v2/ka 灰）。
+  // kav2: false 时整行变灰、开关不能点（tsubasa规则选中时 v2/ka 灰）。
   final bool enabled;
 
   Future<void> Function(bool)? onSwitch;
@@ -138,7 +138,7 @@ class GroupItemPushOptions {
   final TextStyle? textStyle;
   final Color? textColor;
   final double textWidthPercent;
-  // karing-v2：说明提示按钮放行末尾（aa 2026-12-19 点名的几行）。
+  // kav2：说明提示按钮放行末尾（aa 2026-12-19 点名的几行）。
   final bool tipsAtEnd;
   Future<void> Function()? onPush;
   Future<void> Function()? onLongPress;

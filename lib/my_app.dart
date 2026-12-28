@@ -127,7 +127,7 @@ class MyAppState extends State<MyApp>
     }
   }
 
-  // karing-v2：第 83 点：点右上角 X 就是退出软件（aa 2026-12-11：
+  // kav2：第 83 点：点右上角 X 就是退出软件（aa 2026-12-11：
   // “点击它就是退出软件的效果”）。第 73 点改成缩到托盘是理解错了，
   // 改回来：X 点一下就退出，不缩托盘。onWindowClose() 里直接调
   // _quit()；这里返回 exit，放行退出请求。
@@ -256,7 +256,7 @@ class MyAppState extends State<MyApp>
   void onWindowClose() async {
     Log.d("onWindowClose");
     await WindowBounds.saveWindowBounds();
-    // karing-v2：第 83 点：点右上角 X 就是退出软件（aa 2026-12-11），
+    // kav2：第 83 点：点右上角 X 就是退出软件（aa 2026-12-11），
     // 不缩到托盘。第 73 点改成 hide() 是理解错了，改回来：直接调
     // _quit() 退出（跟托盘菜单“退出”同一条路，先 _uninit 再强制退出）。
     await _quit();

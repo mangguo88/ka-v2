@@ -7,13 +7,14 @@ import 'package:kav2/app/modules/setting_manager.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/routing_scheme_utils.dart';
 import 'package:kav2/app/utils/ruleset_codes_utils.dart';
+import 'package:kav2/app/utils/tsubasa_routing_utils.dart';
 import 'package:kav2/screens/group_item_creator.dart';
 import 'package:kav2/screens/group_item_options.dart';
 import 'package:kav2/screens/theme_config.dart';
 import 'package:kav2/screens/widgets/framework.dart';
 import 'package:tuple/tuple.dart';
 
-// karing-v2：第 40 点生效规则预览：只读，按生成配置同一份顺序排列，
+// kav2：第 40 点生效规则预览：只读，按生成配置同一份顺序排列，
 // 标明来源（v2规则 / ka规则 / 内置）与出站；不启动服务。
 // 注意：这里的顺序与 SingboxConfigBuilder.route() 里的顺序保持一致，
 // 改动那边时同步改这里。
@@ -95,6 +96,41 @@ class _RoutingPreviewScreenState
       String regionCode = setting.regionCode.toLowerCase();
       if (!ipcodesHashCode.contains(regionCode.hashCode)) {
         regionCode = "";
+      }
+
+      // 0. tsubasa 专属规则（aa 2026-12-28）：仅当前节点是
+      // tsubasa 且开关开着时编入，排在所有分流规则之前。
+      {
+        var tsubasaRouting = await TsubasaRouting.load();
+        if (!tsubasaRouting.isEmpty) {
+          var section = _PreviewSection();
+          section.title = "tsubasa规则";
+          bool currentIsTsubasa = VPNService.getCurrent().type == "tsubasa";
+          if (!setting.ruleSets.enableTsubasaRouting ||
+              !tsubasaRouting.enable) {
+            var row = _PreviewRow();
+            row.name = "开关已关，不生效";
+            section.rows.add(row);
+          } else if (!currentIsTsubasa) {
+            var row = _PreviewRow();
+            row.name = "当前不是 tsubasa 节点，不生效";
+            section.rows.add(row);
+          } else {
+            void addRows(List<String> entries, String outbound) {
+              for (var e in entries) {
+                var row = _PreviewRow();
+                row.name = e;
+                row.outbound = outbound;
+                section.rows.add(row);
+              }
+            }
+
+            addRows(tsubasaRouting.direct, "直连");
+            addRows(tsubasaRouting.proxy, tagCurrent);
+            addRows(tsubasaRouting.block, "拦截");
+          }
+          sections.add(section);
+        }
       }
 
       // 1. 绕过大陆 cn 直连规则（只在绕过大陆模式，排最前）。
@@ -212,9 +248,9 @@ class _RoutingPreviewScreenState
             diversionResult.data is List) {
           diversionGroups = diversionResult.data ?? [];
         }
-        // karing-v2：第 53 点：跟生成配置同一套过滤——机场组只看
+        // kav2：第 53 点：跟生成配置同一套过滤——机场组只看
         // 禁用开关（跟 ka 开关无关），其他组只在 ka 开着时编入。
-        bool kaOff = !setting.ruleSets.enableKaringDiversion;
+        bool kaOff = !setting.ruleSets.enableKaDiversion;
         for (var item in diversionGroups) {
           var rg = item.item1;
           var pc = item.item2;

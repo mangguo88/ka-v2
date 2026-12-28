@@ -10,7 +10,7 @@ import 'package:kav2/screens/widgets/framework.dart';
 import 'package:kav2/screens/widgets/square_switch.dart';
 import 'package:tuple/tuple.dart';
 
-// karing-v2：第 58 点：策略组编辑页（v2rayN 策略组配置页一比一搬运，
+// kav2：第 58 点：策略组编辑页（v2rayN 策略组配置页一比一搬运，
 // sing-box 版）。配置项：别名、Core 类型（只 sing_box）、策略组类型
 //（最低延迟/故障转移/最稳定）；子配置项一从订阅分组中自动添加（订阅分组
 // + 别名正则过滤 + 自动添加），子配置项二从自建中选择添加，子配置项预览。
@@ -20,7 +20,7 @@ class PolicyGroupEditScreen extends LasyRenderingStatefulWidget {
   }
 
   final PolicyGroup group;
-  // karing-v2：负载均衡单独设置项（aa 2026-12-19），复用本编辑页：
+  // kav2：负载均衡单独设置项（aa 2026-12-19），复用本编辑页：
   // Core 固定 xray、类型固定负载均衡，选节点/分组方式不变。
   final bool loadBalance;
 

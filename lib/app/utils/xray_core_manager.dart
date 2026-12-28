@@ -1,4 +1,4 @@
-// karing-v2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
+// kav2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
 // sing-box 仍当前置（入站 10818/10819、分流、TUN、Clash API），
 // 当前节点选 Xray 时由本类拉起 xray.exe，sing-box 里该节点出站
 // 改成 socks 指向 xray 本地入站。安卓不走这里（第二期）。
@@ -332,7 +332,7 @@ class XrayCoreManager {
       if (!ready) return -1;
       final client = HttpClient();
       client.findProxy = (_) => "PROXY 127.0.0.1:$httpPort";
-      // karing-v2：默认验证书，自签例外看设置开关（aa 2026-12-20）。
+      // kav2：默认验证书，自签例外看设置开关（aa 2026-12-20）。
       client.badCertificateCallback = (cert, host, port) =>
           SettingManager.getConfig().allowInsecureCertificate;
       client.connectionTimeout = const Duration(seconds: 10);

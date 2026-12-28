@@ -29,7 +29,7 @@ class InAppWebViewScreen extends StatefulWidget {
   static WebViewEnvironment? _webViewEnvironment;
   static int _webViewEnvironmentRef = 0;
   static String? _defaultUserAgent;
-  static String _defaultUserAgentWithKaring = "";
+  static String _defaultUserAgentWithKav2 = "";
   static Future<void> _init() async {
     if (_inited != null) {
       return;
@@ -52,7 +52,7 @@ class InAppWebViewScreen extends StatefulWidget {
       } else if (Platform.isIOS || Platform.isMacOS) {
         _defaultUserAgent = "$_defaultUserAgent Safari/605.1.15";
       }
-      _defaultUserAgentWithKaring =
+      _defaultUserAgentWithKav2 =
           "$_defaultUserAgent Karing/${AppUtils.getBuildinVersion()}";
     } else {
       late String userAgent;
@@ -64,7 +64,7 @@ class InAppWebViewScreen extends StatefulWidget {
         userAgent =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/$edgeVer.0.0.0 Safari/537.36";
       }
-      _defaultUserAgentWithKaring =
+      _defaultUserAgentWithKav2 =
           "$userAgent Karing/${AppUtils.getBuildinVersion()}";
     }
     _inited = true;
@@ -257,10 +257,10 @@ class _InAppWebViewScreenState extends State<InAppWebViewScreen> {
       url: WebUri(widget.url),
       headers: widget.headers,
     );
-    String useragent = InAppWebViewScreen._defaultUserAgentWithKaring;
+    String useragent = InAppWebViewScreen._defaultUserAgentWithKav2;
     if (widget.appendMoreKav2ToUseragent.isNotEmpty) {
       useragent =
-          "${InAppWebViewScreen._defaultUserAgentWithKaring} ${widget.appendMoreKav2ToUseragent}";
+          "${InAppWebViewScreen._defaultUserAgentWithKav2} ${widget.appendMoreKav2ToUseragent}";
     }
     _settings = InAppWebViewSettings(
       isInspectable: widget.enableDebug,

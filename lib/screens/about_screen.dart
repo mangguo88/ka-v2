@@ -112,7 +112,7 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
                 },
                 child: Stack(
                   children: [
-                    // karing-v2：关于页图标也用代码画的 4 号图标，不读
+                    // kav2：关于页图标也用代码画的 4 号图标，不读
                     // assets/images/app_icon_128.png（旧紫蓝图标，二进制推不上 GitHub）。
                     const BrandIconCore(size: 128),
                     if (SettingManager.getConfig().dev.devMode) ...[
@@ -190,7 +190,7 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
         GroupItemOptions(
           textOptions: GroupItemTextOptions(
             name: tcontext.meta.version,
-            // karing-v2: show the real package version so each CI
+            // kav2: show the real package version so each CI
             // workflow run's incremented build number is visible.
             // 点击查看更新、选择要更新的版本（aa 2026-12-23）。
             // 有新版发布时版本号前面显示“更新”二字提示
@@ -206,7 +206,7 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
             },
           ),
         ),
-        // karing-v2：项目地址移入关于项，显示地址、点击跳转
+        // kav2：项目地址移入关于项，显示地址、点击跳转
         // （aa 2026-12-23）。
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
@@ -272,7 +272,7 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
           pushOptions: GroupItemPushOptions(
             name: tcontext.meta.privacyPolicy,
             onPush: () async {
-              // karing-v2：隐私政策改成本地 HTML（aa 2026-12-09），不再读
+              // kav2：隐私政策改成本地 HTML（aa 2026-12-09），不再读
               // 上游远程 URL。
               await WebviewHelper.loadLocalHtml(
                 context,
@@ -285,7 +285,7 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
         ),
         GroupItemOptions(
           pushOptions: GroupItemPushOptions(
-            // karing-v2：法律声明与隐私政策拆成两项（aa 2026-12-09）。
+            // kav2：法律声明与隐私政策拆成两项（aa 2026-12-09）。
             // 名称中文直写，未走 i18n：28 个语言文件都要加 key 再重生成
             // 改动太大，且声明页本身已是中文。
             name: "法律声明",
@@ -319,7 +319,7 @@ class _AboutScreenState extends LasyRenderingState<AboutScreen> {
   }
 
 
-  // karing-v2：点版本行查看更新（aa 2026-12-23）：查自己仓库
+  // kav2：点版本行查看更新（aa 2026-12-23）：查自己仓库
   // kav2 的 Releases 列表，选一个版本点开去下载更新；还没有
   // Release 或查不到时提示，并可直接去 Releases 页。
   Future<void> onTapCheckUpdate() async {
