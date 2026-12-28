@@ -15,6 +15,7 @@ import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:kav2/app/utils/routing_scheme_utils.dart';
+import 'package:kav2/app/utils/tsubasa_routing_utils.dart';
 import 'package:kav2/app/utils/singbox_outbound.dart'
     hide SingboxOutboundOptions;
 import 'package:kav2/i18n/strings.g.dart';
@@ -519,7 +520,7 @@ class SingboxInboundMixedOptions extends SingboxInboundListenOptions {
   String type = "mixed";
   String tag = "";
   bool set_system_proxy = false;
-  // karing-v2: inbound auth users; empty means no auth (sing-box
+  // kav2: inbound auth users; empty means no auth (sing-box
   // mixed/socks/http "users" field).
   List<Map<String, String>> users = [];
 
@@ -530,7 +531,7 @@ class SingboxInboundMixedOptions extends SingboxInboundListenOptions {
         'type': type,
         'tag': tag,
         if (users.isNotEmpty) 'users': users,
-        // karing-v2: set_system_proxy is a karing Windows core extension;
+        // kav2: set_system_proxy is a karing Windows core extension;
         // official sing-box (Android libbox) rejects unknown fields.
         if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
         ...super.toJson()
@@ -541,7 +542,7 @@ class SingboxInboundSocksOptions extends SingboxInboundListenOptions {
   String type = "socks";
   String tag = "";
   bool set_system_proxy = false;
-  // karing-v2: inbound auth users; empty means no auth (sing-box
+  // kav2: inbound auth users; empty means no auth (sing-box
   // mixed/socks/http "users" field).
   List<Map<String, String>> users = [];
 
@@ -552,7 +553,7 @@ class SingboxInboundSocksOptions extends SingboxInboundListenOptions {
         'type': type,
         'tag': tag,
         if (users.isNotEmpty) 'users': users,
-        // karing-v2: set_system_proxy is a karing Windows core extension;
+        // kav2: set_system_proxy is a karing Windows core extension;
         // official sing-box (Android libbox) rejects unknown fields.
         if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
         ...super.toJson()
@@ -563,7 +564,7 @@ class SingboxInboundHttpOptions extends SingboxInboundListenOptions {
   String type = "http";
   String tag = "";
   bool set_system_proxy = false;
-  // karing-v2: inbound auth users; empty means no auth (sing-box
+  // kav2: inbound auth users; empty means no auth (sing-box
   // mixed/socks/http "users" field).
   List<Map<String, String>> users = [];
 
@@ -574,7 +575,7 @@ class SingboxInboundHttpOptions extends SingboxInboundListenOptions {
         'type': type,
         'tag': tag,
         if (users.isNotEmpty) 'users': users,
-        // karing-v2: set_system_proxy is a karing Windows core extension;
+        // kav2: set_system_proxy is a karing Windows core extension;
         // official sing-box (Android libbox) rejects unknown fields.
         if (Platform.isWindows) 'set_system_proxy': set_system_proxy,
         ...super.toJson()
@@ -606,7 +607,7 @@ class SingboxInboundTunPlatformOptions {
     if (http_proxy != null) {
       ret['http_proxy'] = http_proxy;
     }
-    // karing-v2: allow_bypass is a karing core extension; official
+    // kav2: allow_bypass is a karing core extension; official
     // sing-box rejects it in config (native side enables bypass itself).
     return ret;
   }
@@ -753,7 +754,7 @@ class SingboxOutboundUrltest extends SingboxOutboundOptions {
     if (default_ != null && Platform.isWindows) {
       ret['default'] = default_;
     }
-    // karing-v2: karing core extension; official sing-box rejects it.
+    // kav2: karing core extension; official sing-box rejects it.
     if (retest_if_network_udpate != null && Platform.isWindows) {
       ret['retest_if_network_udpate'] = retest_if_network_udpate;
     }
@@ -874,7 +875,7 @@ class SingboxConfigBuilder {
     exp.clash_api.external_controller =
         "$externalControllerHost:${setting.proxy.controlPort}";
     exp.clash_api.secret = secret;
-    // karing-v2: Android cache-file lock timeout on restart; disable it
+    // kav2: Android cache-file lock timeout on restart; disable it
     // there (only stores fakeip/urltest cache, not needed for proxying).
     exp.cache_file.enabled = !Platform.isAndroid;
     exp.cache_file.path = cache_file;
@@ -924,7 +925,7 @@ class SingboxConfigBuilder {
         enabled: setting.ntp.enable,
         server: setting.ntp.server,
         server_port: setting.ntp.port,
-        // karing-v2：同步间隔走设置（默认 12h），原来写死 "12h"。
+        // kav2：同步间隔走设置（默认 12h），原来写死 "12h"。
         // sing-box 1.14：不写 detour 默认就是直连拨号；显式写 detour:
         // direct_out 会报 "detour to an empty direct outbound makes no
         // sense"（ERROR，时间同步失败），故不传 detour。
@@ -932,7 +933,7 @@ class SingboxConfigBuilder {
   }
 
   static List<dynamic> endpoints(List<dynamic> outbounds) {
-    // karing-v2：my-tailscale 从出站形态迁移到 Endpoint 形态（sing-box 1.12+，
+    // kav2：my-tailscale 从出站形态迁移到 Endpoint 形态（sing-box 1.12+，
     // 核心版本 1.14.0；出站形态的 tailscale 在 1.12 已移除，继续发进 outbounds
     // 会被核心拒掉）。Endpoint 字段写法与原来出站一致（auth_key/hostname/
     // state_directory/accept_routes/system_interface），外加 exit_node。
@@ -956,7 +957,7 @@ class SingboxConfigBuilder {
         ret.add(ep);
       }
     }
-    // karing-v2：第 62 点：my-warp 从出站形态迁移到 Endpoint 形态
+    // kav2：第 62 点：my-warp 从出站形态迁移到 Endpoint 形态
     //（sing-box 1.13+ wireguard 出站已移除，1.11 已废弃；出站形态继续
     // 发会被核心以 unknown outbound type: wireguard 拒掉，aa 2026-12-11
     // 测延迟时已触发）。Endpoint 字段按 sing-box 1.14
@@ -1083,7 +1084,7 @@ class SingboxConfigBuilder {
       domainResolver: kDnsTagResolver,
     ));
     {
-      // karing-v2：WARP 启用时（规则模式/全局都一样），代理 DNS
+      // kav2：WARP 启用时（规则模式/全局都一样），代理 DNS
       // （默认是 DoH，如 https://1.1.1.1/dns-query）的查询走 WARP 出站。
       final warpDetour =
           (setting.warp.enable && ServerManager.isCustomWarpAvailable())
@@ -1128,7 +1129,7 @@ class SingboxConfigBuilder {
       List<NetInterfacesInfo> interfaces,
       SingboxExportType exportType,
       String? hostAddress, {
-    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
+    // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
     // 端口（分组级）。传了且 > 0 时，SOCKS 入站就用这个端口，不用全局
     // 的 setting.proxy.socksPort；不传或 <= 0 时用全局端口。
     int? customSocksPort,
@@ -1152,11 +1153,11 @@ class SingboxConfigBuilder {
       } else {
         tun.stack = SingboxInboundTunOptions.tunModeGvisor;
       }
-        // karing-v2: Android proxy-only (TUN off, proxy on): no routes,
+        // kav2: Android proxy-only (TUN off, proxy on): no routes,
         // only platform http_proxy so apps use the local proxy port.
-        // karing-v2: TUN capture only in global mode (aa 2026-12-16);
+        // kav2: TUN capture only in global mode (aa 2026-12-16);
         // split mode stays proxy-only even if an old saved TUN flag is on.
-        // karing-v2: split mode captures via TUN internally and
+        // kav2: split mode captures via TUN internally and
         // rules send domestic direct / foreign to node; the TUN
         // switch UI stays global-only (aa approved 2026-12-16 after
         // proxy-only capture missed domestic apps entirely).
@@ -1164,7 +1165,7 @@ class SingboxConfigBuilder {
         tun.strict_route = setting.tun.strictRoute;
 
       tun.address = ["${SingboxInboundTunOptions.i4Address}/30"];
-      // karing-v2: proxy-only split mode carries no IPv6 address;
+      // kav2: proxy-only split mode carries no IPv6 address;
       // apps trying AAAA first hang on the route-less VPN network
       // while browsers fall back (aa 2026-12-16 domestic apps dead).
       if (setting.ipStrategy.index >= IPStrategy.preferIPv4.index) {
@@ -1186,7 +1187,7 @@ class SingboxConfigBuilder {
       }
 
       if (PlatformUtils.isMobile()) {
-        // karing-v2: Android never appends http_proxy (upstream
+        // kav2: Android never appends http_proxy (upstream
         // default off). Apps honoring it entered via mixed inbound
         // and direct outbound carried 0 bytes, while TUN-captured
         // apps (WeChat) worked (aa 2026-12-17 screenshots).
@@ -1231,7 +1232,7 @@ class SingboxConfigBuilder {
 
       inbounds.add(tun.toJson());
     }
-    // karing-v2: accounts set in the UI must really authenticate.
+    // kav2: accounts set in the UI must really authenticate.
     // Local Mixed account always applies; the network-share account
     // applies while other hosts may connect. Both are valid on the
     // shared inbounds (same ports serve local and LAN clients).
@@ -1279,7 +1280,7 @@ class SingboxConfigBuilder {
     }
     //独立 SOCKS 入站：端口为 0 表示不启用；启用时与 mixed_rule 入站一致，
     //不单列 route inbound 规则，走分流规则 + route.final_（规则路由）。
-    // karing-v2：分组自定义 Socks 端口（customSocksPort > 0）优先于
+    // kav2：分组自定义 Socks 端口（customSocksPort > 0）优先于
     // 全局端口；没设就用全局端口。
     int socksPort = (customSocksPort != null && customSocksPort > 0)
         ? customSocksPort
@@ -1321,7 +1322,7 @@ class SingboxConfigBuilder {
     //String tagCurrent =
     //getOutboundFromCurrentSelector(proxyAll, selectOubbound, outbounds);
     List<dynamic> newoutbounds = [];
-    // karing-v2：自动选择总开关关时，urltest interval 写 "-1s"（本仓库约定：
+    // kav2：自动选择总开关关时，urltest interval 写 "-1s"（本仓库约定：
     // 不自动复测），出站本身保留在配置里，手动测延迟与 urltest 分组不受影响。
     String interval = setting.autoSelect.enable
         ? durationTo(setting.autoSelect.timerInterval, "8h")
@@ -1334,7 +1335,7 @@ class SingboxConfigBuilder {
     urltest.method = null;
     urltest.interval = interval;
     urltest.idle_timeout = urltest.interval;
-    // karing-v2：延迟容差写进 urltest.tolerance（单位毫秒；0 不写，保持默认）。
+    // kav2：延迟容差写进 urltest.tolerance（单位毫秒；0 不写，保持默认）。
     if (setting.autoSelect.tolerance.inMilliseconds > 0) {
       urltest.tolerance = setting.autoSelect.tolerance.inMilliseconds;
     }
@@ -1387,7 +1388,7 @@ class SingboxConfigBuilder {
       urltest.outbounds.addAll(value);
       newoutbounds.add(urltest.toJson());
     });*/
-      // karing-v2: per-group front (chain) proxy. sing-box urltest
+      // kav2: per-group front (chain) proxy. sing-box urltest
       // itself rejects a detour field (1.14 check), so each member
       // outbound dials through the front group tag instead. Guards:
       // front group must exist in this config, no preProxy cycles,
@@ -1475,7 +1476,7 @@ class SingboxConfigBuilder {
           for (var outbound in outbounds) {
             String? tag = outbound["tag"];
             String? type = outbound["type"];
-            // karing-v2: sing-box rejects detour on urltest/selector/
+            // kav2: sing-box rejects detour on urltest/selector/
             // block (unknown field) and on direct (unsupported), all
             // verified with sing-box 1.14 check; only real proxy
             // outbounds dial through the chain. Direct stays direct.
@@ -1519,7 +1520,7 @@ class SingboxConfigBuilder {
         if (setting.tls.enableInsecure) {
           tls["insecure"] = true;
         }
-        // karing-v2：全局 TLS 最低版本，写进全部出站的 tls.min_version。
+        // kav2：全局 TLS 最低版本，写进全部出站的 tls.min_version。
         if (setting.tls.minVersion.isNotEmpty) {
           tls["min_version"] = setting.tls.minVersion;
         }
@@ -1597,7 +1598,7 @@ class SingboxConfigBuilder {
     allOutBoundsTags.add(kOutboundTagDirect);
     allOutBoundsTags.add(kOutboundTagBlock);
 
-    // karing-v2：第 41 点：v2rayN 规则的多节点故障转移。B 开着时，
+    // kav2：第 41 点：v2rayN 规则的多节点故障转移。B 开着时，
     // 当前方案里出站为故障转移列表（>=2 个节点）的规则，各生成一个
     // urltest 出站（tag v2-failover-<规则序号>，顺序即用户排的
     // 顺序），规则指向它；节点都健康时 urltest 按延迟挑最快的，
@@ -1661,7 +1662,7 @@ class SingboxConfigBuilder {
       List<int> sitecodesHashCode,
       List<int> ipcodesHashCode,
       List<int> aclcodesHashCode,
-      // karing-v2：代理模式（SettingConfig.proxyMode* 四值）。
+      // kav2：代理模式（SettingConfig.proxyMode* 四值）。
       // 之前这里是 bool proxyAll，现改为模式字符串：proxyAll 只保留
       // “全局代理”语义（mode == global），由下面派生，其余 !proxyAll
       // 分支（分流规则等）行为不变。
@@ -1695,11 +1696,11 @@ class SingboxConfigBuilder {
     // 出站/ntp/规则集下载解析域名会直接 FATAL（缺省解析器）。
     route.default_domain_resolver = {"server": kDnsTagResolver};
 
-    // karing-v2：直连模式 final 就是 direct，不经过任何代理出站；
+    // kav2：直连模式 final 就是 direct，不经过任何代理出站；
     // 其余三种模式 final 仍为当前选中出站。
     route.final_ = directMode ? kOutboundTagDirect : tagCurrent;
 
-    // karing-v2：WARP 全局模式：全部流量走 my-warp（直连模式除外，
+    // kav2：WARP 全局模式：全部流量走 my-warp（直连模式除外，
     // 规则模式不改 final，只参与分流规则）。
     if (!directMode &&
         setting.warp.enable &&
@@ -1781,7 +1782,7 @@ class SingboxConfigBuilder {
         allInboundTags.add(e["tag"] as String);
       }
     }
-    // karing-v2：规则/绕过大陆模式自动开嗅探（aa 2026-12-15：安卓
+    // kav2：规则/绕过大陆模式自动开嗅探（aa 2026-12-15：安卓
     // 分流无效、国内网站软件全走节点）。TUN 抓到的是 IP 没有域名，
     // 不嗅探 TLS/HTTP 里的域名，geosite 与域名规则永远匹配不上，
     // 全落 final 走节点；电脑系统代理自带域名所以没暴露。全局/直连
@@ -1816,7 +1817,7 @@ class SingboxConfigBuilder {
 
     route.rules.add({
       "inbound": [kInboundTagMixedProxy],
-      // karing-v2：直连模式下 forward 入站的流量也直连，不走当前代理。
+      // kav2：直连模式下 forward 入站的流量也直连，不走当前代理。
       "outbound": directMode ? kOutboundTagDirect : tagCurrent,
       "name": directMode ? "direct[mixed-proxy]" : "proxy[all]",
     });
@@ -1837,20 +1838,131 @@ class SingboxConfigBuilder {
     bool enableFakeIp = setting.dns.proxyResolveMode ==
         SettingConfigItemDNSProxyResolveMode.fakeip;
 
-    // karing-v2：直连模式不走任何分流规则（全部流量由 final=direct 兜底）；
+    // kav2：直连模式不走任何分流规则（全部流量由 final=direct 兜底）；
     // 全局模式也不走（原有行为）。绕过大陆与规则模式走本块。
     if (!proxyAll && !directMode) {
       Set<String> geoSiteRuleSets = {};
       Set<String> geoIpRuleSets = {};
-      // karing-v2：绕过大陆：geosite:cn 与 geoip:cn 走 direct，其余走 final
+      // kav2：绕过大陆：geosite:cn 与 geoip:cn 走 direct，其余走 final
       //（当前代理出站）。放在所有分流规则之前；规则集定义由本块末尾的
       // geoSiteRuleSets/geoIpRuleSets 统一生成（与自定义规则的 geosite/geoip
       // 走同一条路：本地有 cn.srs 时走本地，否则走远程下载）。
       // 只在数据可用时加（codes 校验与自定义规则里 geosite/geoip 的写法一致，
       // 避免引用不存在的规则集导致核心加载失败）；不依赖
       // setting.ruleSets.enableGeoSite/enableGeoIp——模式本身就是用户的明确选择。
+      // kav2 (aa 2026-12-28): tsubasa 专属规则文件
+      // (tsubasa_routing.json)。仅当前节点是 tsubasa（指向本地
+      // yamabiko SOCKS 10820）且 tsubasa规则开关开着时编入，
+      // 排在内置/ka/v2 规则之前，优先级最高；普通节点不受影响。
+      // 三组：直连 / 进隧道(tagCurrent) / 拦截。geosite/geoip
+      // 只在本地有数据时引用（与 v2 规则同一套路）。
       {
-        // karing-v2: do NOT resolve first. A leading resolve action
+        bool currentIsTsubasa = outbounds.any((o) =>
+            o is Map &&
+            o["tag"] == tagCurrent &&
+            o["type"] == "socks" &&
+            o["server"] == "127.0.0.1" &&
+            o["server_port"] == 10820);
+        var tsubasaRouting = TsubasaRouting.loadSync();
+        if (currentIsTsubasa &&
+            setting.ruleSets.enableTsubasaRouting &&
+            tsubasaRouting.enable &&
+            !tsubasaRouting.isEmpty) {
+          final groups = <String, List<String>>{
+            kOutboundTagDirect: tsubasaRouting.direct,
+            tagCurrent: tsubasaRouting.proxy,
+            kOutboundTagBlock: tsubasaRouting.block,
+          };
+          final groupNames = <String, String>{
+            kOutboundTagDirect: "tsubasa直连",
+            tagCurrent: "tsubasa进隧道",
+            kOutboundTagBlock: "tsubasa拦截",
+          };
+          groups.forEach((outbound, entries) {
+            List<String> suffix = [];
+            List<String> domain = [];
+            List<String> keyword = [];
+            List<String> ipCidr = [];
+            List<String> ruleSets = [];
+            List<String> dnsRuleSets = [];
+            for (var raw in entries) {
+              String e = raw.trim();
+              if (e.isEmpty) {
+                continue;
+              }
+              String lower = e.toLowerCase();
+              if (lower.startsWith("geosite:")) {
+                String code = lower.substring(8);
+                if (sitecodesHashCode.contains(code.hashCode)) {
+                  geoSiteRuleSets.add(code);
+                  ruleSets.add(getGeoSiteTag(code));
+                  dnsRuleSets.add(getGeoSiteTag(code));
+                }
+              } else if (lower.startsWith("geoip:")) {
+                String code = lower.substring(6);
+                if (ipcodesHashCode.contains(code.hashCode)) {
+                  geoIpRuleSets.add(code);
+                  ruleSets.add(getGeoIpTag(code));
+                }
+              } else if (lower.startsWith("domain:")) {
+                domain.add(lower.substring(7));
+              } else if (lower.startsWith("keyword:")) {
+                keyword.add(e.substring(8));
+              } else if (e.contains("/") ||
+                  NetworkUtils.isIpv4(e) ||
+                  NetworkUtils.isIpv6(e)) {
+                ipCidr.add(e.contains("/")
+                    ? e
+                    : (NetworkUtils.isIpv6(e) ? "$e/128" : "$e/32"));
+              } else {
+                suffix.add(lower);
+              }
+            }
+            Map<String, List<dynamic>> fields = {};
+            if (suffix.isNotEmpty) fields["domain_suffix"] = suffix;
+            if (domain.isNotEmpty) fields["domain"] = domain;
+            if (keyword.isNotEmpty) fields["domain_keyword"] = keyword;
+            if (ipCidr.isNotEmpty) fields["ip_cidr"] = ipCidr;
+            if (ruleSets.isNotEmpty) fields["rule_set"] = ruleSets;
+            if (fields.isEmpty) {
+              return;
+            }
+            String name = "${groupNames[outbound]}[tsubasa规则]";
+            List<dynamic> ruleList = [];
+            fields.forEach((k, v) => ruleList.add({k: v}));
+            route.rules.add({
+              "rules": ruleList,
+              "outbound": outbound,
+              "name": name,
+              "type": "logical",
+              "mode": "or",
+            });
+            // DNS 跟着走：直连域名用直连 DNS、进隧道用代理 DNS、
+            // 拦截回空答案；ip_cidr/geoip 解析时匹配不到，不编。
+            Map<String, List<dynamic>> dnsFields = {};
+            if (suffix.isNotEmpty) dnsFields["domain_suffix"] = suffix;
+            if (domain.isNotEmpty) dnsFields["domain"] = domain;
+            if (keyword.isNotEmpty) dnsFields["domain_keyword"] = keyword;
+            if (dnsRuleSets.isNotEmpty) dnsFields["rule_set"] = dnsRuleSets;
+            if (dnsFields.isNotEmpty) {
+              String dnsRule =
+                  getDnsOutboundFromOutbound(outbound, enableFakeIp);
+              if (setting.dns.enableRule || dnsRule == kDnsTagBlock) {
+                List<dynamic> dnsRuleList = [];
+                dnsFields.forEach((k, v) => dnsRuleList.add({k: v}));
+                _addDiversionDnsRule(dnsOptions, {
+                  "rules": dnsRuleList,
+                  "name": "$name[dns]",
+                  "type": "logical",
+                  "mode": "or",
+                }, dnsRule);
+              }
+            }
+          });
+        }
+      }
+      {
+        // kav2: do NOT resolve first. A leading resolve action
         // forces every domain connection through core DNS before any
         // domain rule can match; when that resolve fails (or returns
         // a fake IP) the connection dies before the outbound and
@@ -1916,7 +2028,7 @@ class SingboxConfigBuilder {
         // fallback below) so domain rules match first.
       }
 
-      // karing-v2：第 40 点 v2rayN 路由：B 开着时，把当前方案里启用的规则
+      // kav2：第 40 点 v2rayN 路由：B 开着时，把当前方案里启用的规则
       // 编在绕过大陆 cn 规则之后、Karing 分流组之前；先匹配先赢，手写规则
       // 优先于预置分组。B 关着时本块不产生任何规则。动作解析与分流规则
       // 同一套口径（direct/block/urltest/currentSelected/指定节点/
@@ -2179,9 +2291,9 @@ class SingboxConfigBuilder {
       Set<String> rSets = {};
       Set<String> ruleSets = {};
       String hostSuffixfix = ".${remoteConfig.host}";
-      // karing-v2：第 40 点：A 关着时 Karing 分流组整段不编入
+      // kav2：第 40 点：A 关着时 Karing 分流组整段不编入
       //（纯 v2rayN 或无规则）；A 开着时与改动前完全一致。
-      // karing-v2：第 53 点：机场（VPN服务商）分流组单独处理——
+      // kav2：第 53 点：机场（VPN服务商）分流组单独处理——
       // 只看“禁用VPN服务商分流规则”开关，跟 ka 开关无关
       //（跟私有网络直连一样，是独立的路由规则）。
       // 其他组（自定义、GeoSite、GeoIP、final、ACL）仍只在 ka 开着时编入。
@@ -2195,7 +2307,7 @@ class SingboxConfigBuilder {
         if (isIspGroup) {
           return !setting.ruleSets.disableISPDiversionGroup;
         }
-        return setting.ruleSets.enableKaringDiversion && !setting.ruleSets.lastNonTsubasaV2;
+        return setting.ruleSets.enableKaDiversion && !setting.ruleSets.lastNonTsubasaV2;
       }).toList();
       for (var item in diversionGroupsToApply) {
         DiversionRulesGroup rg = item.item1;
@@ -2316,7 +2428,7 @@ class SingboxConfigBuilder {
               continue;
             }
           } else {
-            // karing-v2：第 53 点：禁用VPN服务商的判断已移到上面
+            // kav2：第 53 点：禁用VPN服务商的判断已移到上面
             // 的 diversionGroupsToApply 过滤里（跟 ka 开关无关），
             // 这里只看分组自身的启用开关。
             if (!group.enableDiversionRules) {
@@ -2555,7 +2667,7 @@ class SingboxConfigBuilder {
         }
       }
 
-      // karing-v2: expect-IPs fallback after the user's v2/ka rules
+      // kav2: expect-IPs fallback after the user's v2/ka rules
       // so it never preempts them: a domestic domain missed by
       // geosite resolves to a CN IP and goes direct instead of
       // buffering through the node (Bilibili CDN). Resolve sits
@@ -2624,7 +2736,7 @@ class SingboxConfigBuilder {
           option.type = "local";
         }
         if (exportType == SingboxExportType.karing) {
-          option.is_asset = null; // karing-v2: official sing-box rejects is_asset; native side extracts assets to disk
+          option.is_asset = null; // kav2: official sing-box rejects is_asset; native side extracts assets to disk
           option.path = "flutter_assets/assets/datas/geosite/$rs.srs";
         }
 
@@ -2644,7 +2756,7 @@ class SingboxConfigBuilder {
           option.type = "local";
         }
         if (exportType == SingboxExportType.karing) {
-          option.is_asset = null; // karing-v2: official sing-box rejects is_asset; native side extracts assets to disk
+          option.is_asset = null; // kav2: official sing-box rejects is_asset; native side extracts assets to disk
           option.path = "flutter_assets/assets/datas/geoip/$rs.srs";
         }
 
@@ -2664,7 +2776,7 @@ class SingboxConfigBuilder {
           option.type = "local";
         }
         if (exportType == SingboxExportType.karing) {
-          option.is_asset = null; // karing-v2: official sing-box rejects is_asset; native side extracts assets to disk
+          option.is_asset = null; // kav2: official sing-box rejects is_asset; native side extracts assets to disk
           option.path = "flutter_assets/assets/datas/acl/$rs.srs";
         }
 
@@ -2706,7 +2818,7 @@ class SingboxConfigBuilder {
       });
     }
 
-    // karing-v2 (aa 2026-12-27): 当前节点是 tsubasa（sing-box 里
+    // kav2 (aa 2026-12-27): 当前节点是 tsubasa（sing-box 里
     // 是指向本地 yamabiko SOCKS 10820 的 socks 出站）时，代理
     // DNS 固定走隧道：服务器固定为 DoH 1.1.1.1/8.8.8.8（与
     // yamabiko.toml 的 dns 同值），detour 固定指当前出站，不受
@@ -2933,7 +3045,7 @@ class SingboxConfigBuilder {
     if (!canBuildOutbound(config)) {
       return null;
     }
-    // karing-v2 (aa 2026-12-27): tsubasa 改走本地 SOCKS 通道。
+    // kav2 (aa 2026-12-27): tsubasa 改走本地 SOCKS 通道。
     // 原生 adapter/TUN 模式需要管理员权限建网卡、抢默认路由，
     // 与 sing-box TUN/系统代理互相截流，真机反复出现显示已连接
     // 但无流量无网络。yamabiko 的 socks-listen 模式不需管理员、
@@ -2962,7 +3074,7 @@ class SingboxConfigBuilder {
     values.remove("_type");
     values.remove("outlet_ip");
     values.remove("outlet_region");
-    // karing-v2：第 82 点：只存不发的字段绝不能进生成配置——
+    // kav2：第 82 点：只存不发的字段绝不能进生成配置——
     // sing-box 1.14 对出站 JSON 是严格校验，未知字段整个配置失
     // 效、服务起不来（已用 sing-box 1.14.0 实测：raw["mux"] 报
     // unknown field "mux"，raw["finalmask"] 报 unknown field
@@ -2973,9 +3085,9 @@ class SingboxConfigBuilder {
     // 这里当安全网（旧节点还带着 mux 时也不让它漏进去）。
     values.remove("finalmask");
     values.remove("mux");
-    // karing-v2: core_type 是节点内核选择（sing_box/xray），只存节点数据，sing-box 不认。
+    // kav2: core_type 是节点内核选择（sing_box/xray），只存节点数据，sing-box 不认。
     values.remove("core_type");
-    // karing-v2: tls_fragment / tls.tls_tricks are hiddify/karing core
+    // kav2: tls_fragment / tls.tls_tricks are hiddify/karing core
     // extensions; official sing-box (Android) rejects them.
     if (!Platform.isWindows) {
       values.remove("tls_fragment");

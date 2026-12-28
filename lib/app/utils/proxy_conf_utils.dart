@@ -27,7 +27,7 @@ class ProxyConfig extends SingboxOutboundOptions {
 
   Map<String, dynamic> toJson() {
     if (raw != null) {
-      // karing-v2 (aa 2026-12-28 全面排查)：外层字段放 raw 之后。
+      // kav2 (aa 2026-12-28 全面排查)：外层字段放 raw 之后。
       // raw 里也存着 groupid/tag/latency 等同名键（导入/重载后
       // 就有），原来 ...raw 在最后会把合并分组、改名、克隆清延迟
       // 的新值盖回旧值，重启后节点 groupid 指向已删分组删不掉。
@@ -386,20 +386,20 @@ class ServerConfigGroupItem {
   bool reloadAfterProfileUpdate = true;
   bool testLatencyAfterProfileUpdate = false; //更新后自动启动延迟测试
   bool testLatencyAutoRemove = false; //自动移除测试延迟失败的服务器
-  // karing-v2：本分组隐藏 -1 无效节点（分组胶囊右键菜单里按分组开关，
+  // kav2：本分组隐藏 -1 无效节点（分组胶囊右键菜单里按分组开关，
   // 只影响本分组的列表显示；全局开关在设置页）。
   bool hideInvalidServer = false;
-  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换目标
+  // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换目标
   // 类型（转订阅时拼到链接的 target 参数，空=不转换）。
   String convertTarget = "";
-  // karing-v2：前置代理别名 / 落地代理别名（链式代理：前置节点 →
+  // kav2：前置代理别名 / 落地代理别名（链式代理：前置节点 →
   // 本分组节点 → 落地节点；存节点别名，空=不用）。
   String prevProfile = "";
   String nextProfile = "";
-  // karing-v2：自定义 Socks 端口（分组级；选中本组节点时本地 Socks
+  // kav2：自定义 Socks 端口（分组级；选中本组节点时本地 Socks
   // 入站用这个端口；0 或空=用全局端口）。
   int preSocksPort = 0;
-  // karing-v2：启用更新开关（关=不自动更新，updateDuration 为空）。
+  // kav2：启用更新开关（关=不自动更新，updateDuration 为空）。
   bool enableUpdate = true;
   bool enable = true;
   bool editAble = false;
@@ -693,7 +693,7 @@ class ServerConfigGroupItem {
     }
     for (int i = 0; i < servers.length; ++i) {
       if (servers[i].latency.isNotEmpty) {
-        // karing-v2：只删真正测不通的节点（latency == "-1"）。
+        // kav2：只删真正测不通的节点（latency == "-1"）。
         // 之前是 int.tryParse == null 就删，失败时入库的是 "连接超时"
         // 这类错误字符串，一次超时就把节点永久删除。
         // 现在失败统一入库 "-1"，这里只认 -1。

@@ -49,7 +49,7 @@ class VPNService {
   static ProxyConfig _current = ProxyConfig();
   static bool _runAsAdmin = false;
   static List<String> _abis = [];
-  // karing-v2 (aa 2026-12-19): core keepalive watchdog. _wantRunning
+  // kav2 (aa 2026-12-19): core keepalive watchdog. _wantRunning
   // is the user's intent: set on successful start/restart, cleared
   // by stop() (manual stop never auto-restarts). Unexpected
   // disconnect while intent is on restarts the core, max 3 tries
@@ -63,14 +63,14 @@ class VPNService {
   static int _healthFailures = 0;
   static int _tsubasaReviveTries = 0;
   static bool _inWatchdogRestart = false;
-  // karing-v2 (aa 2026-12-26): service started only to test latency
+  // kav2 (aa 2026-12-26): service started only to test latency
   // must not take over traffic: no TUN inbound, no system-proxy
   // change, no tsubasa native tunnel, no watchdog restart. Only a
   // user-started node captures traffic. Biz.isTestOnlyServiceStart
   // delegates here so config generation sees the same flag.
   static bool testOnlyServiceStart = false;
 
-  // karing-v2 (aa 2026-12-19): only a real core process exit (or an
+  // kav2 (aa 2026-12-19): only a real core process exit (or an
   // Android native disconnect) may trigger the watchdog. Explicit
   // stop()/restart() disconnects carry reason=stop and are ignored,
   // so direct traffic is never interrupted by keepalive while the
@@ -103,7 +103,7 @@ class VPNService {
     final last = _lastWatchdogRestartAt;
     if (last != null &&
         DateTime.now().difference(last) < const Duration(seconds: 30)) {
-      // karing-v2: do not drop the retry on debounce (that capped
+      // kav2: do not drop the retry on debounce (that capped
       // keepalive at 1 try); re-check after the remaining window.
       final remain =
           const Duration(seconds: 30) - DateTime.now().difference(last);
@@ -216,7 +216,7 @@ class VPNService {
     await _prepareConfig();
 
     if (Platform.isWindows) {
-      // karing-v2: fake-death probe. Process/port state alone kept
+      // kav2: fake-death probe. Process/port state alone kept
       // the shield green while the core was hung; verify the Clash
       // API answers, 3 consecutive failures = hung core, watchdog
       // restarts it (direct traffic only breaks at that moment).
@@ -234,7 +234,7 @@ class VPNService {
           _healthFailures = 0;
           return;
         }
-        // karing-v2 (aa 2026-12-27): sing-box green is not enough
+        // kav2 (aa 2026-12-27): sing-box green is not enough
         // for a tsubasa node. If the native tunnel died after start
         // (adapter failure a few seconds in), nothing revived it
         // and no traffic ever entered it. Revive here, capped so a
@@ -280,7 +280,7 @@ class VPNService {
 
     if (Platform.isWindows) {
       //启动后就把之前残留的进程杀掉,后续验证端口需要用
-      // karing-v2：第 75 点：启动清理不碰系统代理（见 stop() 的说明）。
+      // kav2：第 75 点：启动清理不碰系统代理（见 stop() 的说明）。
       await stop(clearSystemProxy: false);
     }
   }
@@ -316,7 +316,7 @@ class VPNService {
   }
 
   static Future<bool> getSystemProxyEnable() async {
-    // karing-v2：之前写死 false，顶栏“代理”开关和系统代理卡片永远
+    // kav2：之前写死 false，顶栏“代理”开关和系统代理卡片永远
     // 显示“关”，即使注册表里代理已启用。改成读真实值
     //（Windows 读注册表，见 getSystemProxy；其余平台仍走占位）。
     return getSystemProxy();
@@ -403,7 +403,7 @@ class VPNService {
     config.time_connect = durationToString(setting.timeConnect);
     config.time_disconnect = durationToString(setting.timeDisconnect);
     config.sentry_minversion = RemoteConfigManager.getConfig().sentryMinVersion;
-    // karing-v2：prepareConfig 必须 await——之前 fire-and-forget，
+    // kav2：prepareConfig 必须 await——之前 fire-and-forget，
     // 体里现在全是同步赋值所以无害，但后续一旦加了异步工作就会与
     // 末尾的写文件、start() 的读文件竞态。
     await FlutterVpnService.prepareConfig(
@@ -555,7 +555,7 @@ class VPNService {
         }
         result.err!.message += ":$extra";
       }
-      // karing-v2：同 start()，err 文件里的真实原因拼到报错里。
+      // kav2：同 start()，err 文件里的真实原因拼到报错里。
       final restartErrPath = await PathUtils.serviceStdErrorFilePath();
       final restartErrContent =
           await FileUtils.readAndDelete(restartErrPath);
@@ -566,7 +566,7 @@ class VPNService {
       await stop();
       return convertErr(result.err);
     }
-    // karing-v2：进程已活、控制端口已通，说明重启成功；stderr 里的内容
+    // kav2：进程已活、控制端口已通，说明重启成功；stderr 里的内容
     // 只是启动期警告（规则集/DNS/TUN 警告都走 stderr），不能当致命
     // 错误把一次成功的重启杀掉。只记日志、不停服务（文件照常清掉，
     // 避免残留内容误报下一次）。
@@ -580,21 +580,21 @@ class VPNService {
         await FlutterVpnService.setAlwaysOn(setting.alwayOn);
       }
     }
-    // karing-v2：重载后也要补设系统代理（与 start() 一致）。之前
+    // kav2：重载后也要补设系统代理（与 start() 一致）。之前
     // restart() 不调 setSystemProxy，换节点重载后代理可能没设上。
-    // karing-v2：第 72 点：只有全局模式才自动开电脑系统代理（aa
+    // kav2：第 72 点：只有全局模式才自动开电脑系统代理（aa
     // 2026-12-11：不开全局模式时不要自动打开电脑系统代理开关）。
     // 规则/绕过大陆/直连模式下重载也不碰系统代理。
     // aa 2026-12-14: system proxy = TUN on AND global routing rule;
     // anything else closes ours. Proxy switch does not control it.
-    // karing-v2 (aa 2026-12-27): reload/restart must also revive
+    // kav2 (aa 2026-12-27): reload/restart must also revive
     // a dead tsubasa native tunnel (see _ensureTsubasaNative).
     final tsubasaErr = await _ensureTsubasaNative();
     if (tsubasaErr != null) {
       return tsubasaErr;
     }
     if (Platform.isWindows && !testOnlyServiceStart) {
-      // karing-v2: like v2rayN auto-config, system proxy captures
+      // kav2: like v2rayN auto-config, system proxy captures
       // traffic whenever running (split rules then decide direct
       // vs node); only direct mode leaves it off (aa 2026-12-16).
       await setSystemProxy(
@@ -607,7 +607,7 @@ class VPNService {
     return null;
   }
 
-  // karing-v2 (aa 2026-12-27): a user-started tsubasa node must
+  // kav2 (aa 2026-12-27): a user-started tsubasa node must
   // have its native tunnel actually running. Paths that skip
   // setServer (watchdog restart) or raced a test-only stop could
   // leave sing-box green with the tunnel dead and no traffic.
@@ -702,7 +702,7 @@ class VPNService {
         }
         result.err!.message += ":$extra";
       }
-      // karing-v2：start() 返回的通用错误可能盖住 err 文件里的真实原因
+      // kav2：start() 返回的通用错误可能盖住 err 文件里的真实原因
       //（core 刚起就退时 stderr 写在这里），有内容就拼到报错里。
       String errorPath = await PathUtils.serviceStdErrorFilePath();
       final errContent = await FileUtils.readAndDelete(errorPath);
@@ -712,7 +712,7 @@ class VPNService {
       await stop();
       return convertErr(result.err);
     }
-    // karing-v2：进程已活、控制端口已通，说明服务已起来；stderr 里的
+    // kav2：进程已活、控制端口已通，说明服务已起来；stderr 里的
     // 内容只是启动期警告（规则集/DNS/TUN 警告都走 stderr），不能当
     // 致命错误把一次成功的启动杀掉。只记日志、不停服务（文件照常清掉，
     // 避免残留内容误报下一次）。真正的启动失败（进程退出）由
@@ -735,7 +735,7 @@ class VPNService {
     return null;
   }
 
-  // karing-v2：第 75 点：启动时不碰系统代理（aa 2026-12-11：打开
+  // kav2：第 75 点：启动时不碰系统代理（aa 2026-12-11：打开
   // KAV2 就把正在用的 v2ray 链接断掉了，要重启 v2 才能连）。启动
   // 清理本意只是杀掉上次残留的服务进程，但 stop() 里会调
   // setSystemProxy(false)，而 v2ray 和 KAV2 默认都用 10808/10809，
@@ -758,7 +758,7 @@ class VPNService {
     await FlutterVpnService.stop();
     if (Platform.isWindows) {
       await XrayCoreManager.stop();
-      // karing-v2 (aa 2026-12-27): test-only cleanup passes
+      // kav2 (aa 2026-12-27): test-only cleanup passes
       // stopTsubasa:false; it never launched the native tunnel,
       // so it must not kill a user-started one.
       if (stopTsubasa) {
@@ -776,11 +776,11 @@ class VPNService {
   }
 
   static Future<void> setSystemProxy(bool enable) async {
-    // karing-v2 (aa 2026-12-27): tsubasa now runs as a local SOCKS
+    // kav2 (aa 2026-12-27): tsubasa now runs as a local SOCKS
     // outbound inside sing-box, so system proxy must stay ON like
     // any other node; forcing it off left the browser uncaptured.
     if (Platform.isAndroid) {
-      // karing-v2: Android system proxy = proxy-only VPN (http_proxy,
+      // kav2: Android system proxy = proxy-only VPN (http_proxy,
       // no routes) when TUN is off; with TUN on it appends http proxy.
       var setting = SettingManager.getConfig();
       if (setting.tun.appendHttpProxy != enable) {
@@ -795,7 +795,7 @@ class VPNService {
     }
     if (getSupportSystemProxy()) {
       try {
-        // karing-v2：Windows 走真实现（注册表 + WinINet 通知，HTTP/SOCKS
+        // kav2：Windows 走真实现（注册表 + WinINet 通知，HTTP/SOCKS
         // 端口分开设）；vpn-service 占位包的 setSystemProxy 是空操作，
         // 不走它。macOS/Linux 仍走占位（未实现，与之前一致）。
         if (Platform.isWindows) {
@@ -839,7 +839,7 @@ class VPNService {
       return SettingManager.getConfig().tun.appendHttpProxy;
     }
     if (getSupportSystemProxy()) {
-      // karing-v2：Windows 读注册表真值；其余平台仍走占位。
+      // kav2：Windows 读注册表真值；其余平台仍走占位。
       if (Platform.isWindows) {
         var options = await getSystemProxyOptions();
         var proxy = SettingManager.getConfig().proxy;
@@ -861,15 +861,15 @@ class VPNService {
   }
 
   static Future<bool> getTunMode() async {
-    // karing-v2 (aa 2026-12-26): latency-test-only start never
+    // kav2 (aa 2026-12-26): latency-test-only start never
     // captures via TUN, whatever the saved TUN/global settings.
     if (testOnlyServiceStart) {
       return false;
     }
-    // karing-v2 (aa 2026-12-27): tsubasa is a SOCKS outbound now,
+    // kav2 (aa 2026-12-27): tsubasa is a SOCKS outbound now,
     // sing-box TUN (global mode) captures and routes into it like
     // any node; no second adapter fights for the default route.
-    // karing-v2: TUN only in global mode, all platforms incl. Windows
+    // kav2: TUN only in global mode, all platforms incl. Windows
     // (aa 2026-12-16). Split mode never captures via TUN; Android
     // keeps proxy-only VPN carrying http_proxy for split rules.
     final globalMode = SettingManager.getConfig().proxyMode ==
@@ -1019,7 +1019,7 @@ class VPNService {
     return urltests;
   }
 
-  // karing-v2：第 58 点：策略组编成 urltest 出站（sing-box 版；最低延迟/
+  // kav2：第 58 点：策略组编成 urltest 出站（sing-box 版；最低延迟/
   // 故障转移/最稳定三者都是 urltest）。uniTag 为真时 tag 为 policy-<别名>，
   // 假时 tag 为别名（节点选择页显示用，跟 getUrltests 的 uniTag 一个意思）。
   static List<SingboxOutboundUrltest> getPolicyGroupUrltests(
@@ -1122,14 +1122,14 @@ class VPNService {
       }
 
       for (var server in group.servers) {
-        // karing-v2：my-tailscale 是 Endpoint 形态，不进 outbounds（sing-box
+        // kav2：my-tailscale 是 Endpoint 形态，不进 outbounds（sing-box
         // 1.12+ 出站形态的 tailscale 已移除）；它由
         // SingboxConfigBuilder.endpoints() 另行输出。这里显式排除，避免
         // 将来有人给该节点补了 server/server_port 后又混进出站。
         if (server.type == "tailscale") {
           continue;
         }
-        // karing-v2：第 62 点：my-warp 也是 Endpoint 形态，不进 outbounds
+        // kav2：第 62 点：my-warp 也是 Endpoint 形态，不进 outbounds
         //（sing-box 1.13+ wireguard 出站已移除，继续发会被核心以
         // unknown outbound type: wireguard 拒掉）；它由
         // SingboxConfigBuilder.endpoints() 另行输出。只排除 WARP 分组
@@ -1194,7 +1194,7 @@ class VPNService {
     }
   }
 
-  // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：前置/落地代理
+  // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：前置/落地代理
   // （链式代理）。当前节点所在分组设了前置代理别名（prevProfile）和/
   // 或落地代理别名（nextProfile）时，按别名在全部已启用分组里找节点，
   // 组出一条链：前置节点 → 当前节点 → 落地节点。
@@ -1275,7 +1275,7 @@ class VPNService {
       String? hostAddress,
       String secret,
       String savePath) async {
-    // karing-v2 (aa 2026-12-27): record current before building
+    // kav2 (aa 2026-12-27): record current before building
     // the config; getTunMode()/setSystemProxy() read _current
     // during generation and must see this node, not the previous.
     _current = currentServer;
@@ -1292,13 +1292,13 @@ class VPNService {
       allOutboundsTags,
       allOutbounds.item1,
     );
-    // karing-v2：当前节点是 my-tailscale（Endpoint 形态）时，允许
+    // kav2：当前节点是 my-tailscale（Endpoint 形态）时，允许
     // selectOutboundTags 为空（它不在出站列表里，urltest 测不到它；
     // 路由 final 直接指向 endpoint tag，不依赖 urltest）。
     bool currentIsTailscale =
         currentServer.groupid == ServerManager.getCustomTailscaleGroupId() &&
         currentServer.tag == ServerManager.getCustomTailscaleServerTag();
-    // karing-v2：第 62 点：当前节点是 my-warp（Endpoint 形态）时同样
+    // kav2：第 62 点：当前节点是 my-warp（Endpoint 形态）时同样
     // 允许 selectOutboundTags 为空（同 my-tailscale 的道理）。
     bool currentIsWarp =
         currentServer.groupid == ServerManager.getCustomWarpGroupId() &&
@@ -1311,7 +1311,7 @@ class VPNService {
     Set<String> urltestCustomGroupTags = {};
     List<SingboxOutboundUrltest> urltests =
         getUrltests(allOutboundsTags, uniTag: true, includeEmpty: false);
-    // karing-v2：第 58 点：策略组同样编成 urltest 出站。
+    // kav2：第 58 点：策略组同样编成 urltest 出站。
     List<SingboxOutboundUrltest> policyUrltests =
         getPolicyGroupUrltests(allOutboundsTags);
 
@@ -1333,7 +1333,7 @@ class VPNService {
         }
       }
     }
-    // karing-v2：第 58 点：当前出站是策略组时，校验该策略组存在。
+    // kav2：第 58 点：当前出站是策略组时，校验该策略组存在。
     if (currentServer.groupid == ServerManager.getPolicyGroupId()) {
       String tag = PolicyGroups.tagFor(currentServer.tag);
       bool hasPolicy = false;
@@ -1353,7 +1353,7 @@ class VPNService {
       urltestCustomGroupTags.add(urltest.tag);
     }
 
-    // karing-v2：第 58 点：策略组 urltest 出站进配置。
+    // kav2：第 58 点：策略组 urltest 出站进配置。
     for (var urltest in policyUrltests) {
       allOutbounds.item2.add(urltest.toJson());
       allOutboundsTags.add(urltest.tag);
@@ -1372,7 +1372,7 @@ class VPNService {
           "type": currentServer.type,
         };
       }
-      // karing-v2：第 58 点：当前出站是策略组时，指向该策略组的 urltest 出站。
+      // kav2：第 58 点：当前出站是策略组时，指向该策略组的 urltest 出站。
     } else if (currentServer.groupid == ServerManager.getPolicyGroupId()) {
       if (selectOutboundTags.isEmpty) {
         return ReturnResultError(options.expiredServerError, report: false);
@@ -1392,7 +1392,7 @@ class VPNService {
             options.disabledServerError,
             report: false);
       }
-      // karing-v2：my-tailscale 是 Endpoint 形态，不在 allOutboundsTags 里；
+      // kav2：my-tailscale 是 Endpoint 形态，不在 allOutboundsTags 里；
       // 选它当当前节点时不走出站校验，直接以 endpoint tag 作为当前出站，
       // 路由 final 会指向该 endpoint（sing-box 允许路由指向 endpoint tag）。
       // 若 Tailscale 未启用/节点不存在，则按无效节点处理。
@@ -1410,7 +1410,7 @@ class VPNService {
       } else if (currentServer.groupid ==
               ServerManager.getCustomWarpGroupId() &&
           currentServer.tag == ServerManager.getCustomWarpServerTag()) {
-        // karing-v2：第 62 点：my-warp 也是 Endpoint 形态（同上），选它
+        // kav2：第 62 点：my-warp 也是 Endpoint 形态（同上），选它
         // 当当前节点时直接以 endpoint tag 作为当前出站；若 WARP 未启用/
         // 节点不存在，则按无效节点处理。
         if (!ServerManager.isCustomWarpAvailable()) {
@@ -1439,18 +1439,18 @@ class VPNService {
             .map((e) => Tuple2(e.item1, e.item2))
             .toList();
 
-    // karing-v2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
+    // kav2: Xray 内核切换第一期（Windows，aa 2026-12-17）。
     // 当前节点选 Xray 时先拉起 xray.exe，sing-box 里该节点出站换成
     // socks 指向 xray 本地入站；分流/TUN/入站端口仍归 sing-box，
     // 全局+TUN 也走这条串联。没选 Xray 就停掉旧 xray 进程。
-    // karing-v2：负载均衡（aa 2026-12-19 单独设置项）。当前出站是
+    // kav2：负载均衡（aa 2026-12-19 单独设置项）。当前出站是
     // 负载均衡组时拉起 xray balancer，sing-box 里 policy-<别名> 出站
     // 换成 socks 指向 xray 本地入站（同单节点 Xray 串联）。
-    // karing-v2: every load-balance group in the config (current or
+    // kav2: every load-balance group in the config (current or
     // referenced by diversion rules) runs on a real Xray balancer,
     // not silently as urltest. One xray process, one socks inbound
     // per group, combined with a single Xray current node if any.
-    // karing-v2: tsubasa规则（aa 2026-12-25，2026-12-27 改架构）：
+    // kav2: tsubasa规则（aa 2026-12-25，2026-12-27 改架构）：
     // 当前节点是 tsubasa 时拉起 yamabiko SOCKS 模式常驻，sing-box
     // 出站指向它分流；原生 TUN 需管理员且抢路由已弃用。
     if (TsubasaCoreManager.isTsubasa(currentServer) &&
@@ -1473,7 +1473,7 @@ class VPNService {
         .where((g) =>
             allOutboundsTags.contains(PolicyGroups.tagFor(g.remark)))
         .toList();
-    // karing-v2: group custom Socks port set -> current node runs on
+    // kav2: group custom Socks port set -> current node runs on
     // Xray (v2rayN custom-config semantics), socks inbound uses it.
     final currentGroupForSocks =
         ServerManager.getByGroupId(currentServer.groupid);
@@ -1553,7 +1553,7 @@ class VPNService {
       await XrayCoreManager.stop();
     }
 
-    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：前置/落地代理
+    // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：前置/落地代理
     // （链式代理）。当前节点所在分组设了前置代理别名 / 落地代理别名时，
     // 按别名找节点组链：前置节点 → 当前节点 → 落地节点；sing-box 里用
     // detour 实现，路由 final 指向链的最后一跳。
@@ -1564,7 +1564,7 @@ class VPNService {
       allOutboundsTags,
     );
 
-    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
+    // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
     // 端口（分组级）。当前节点所在分组设了自定义端口（> 0）时，SOCKS
     // 入站就用这个端口，不用全局端口；没设就用全局的。
     int? customSocksPort;
@@ -1610,7 +1610,7 @@ class VPNService {
       String? hostAddress,
       String secret,
       String savePath, {
-    // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
+    // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
     // 端口（分组级），> 0 时 SOCKS 入站用这个端口。
     int? customSocksPort,
   }) async {
@@ -1756,7 +1756,7 @@ class VPNService {
         outbounds,
         selectOutbound,
         allOutboundsTags,
-        // karing-v2: the chain-proxy UI writes chainProxy; generation
+        // kav2: the chain-proxy UI writes chainProxy; generation
         // used to read frontProxy, which nothing writes, so the chain
         // never took effect. Feed chainProxy (legacy frontProxy only
         // as fallback for old saved configs).
@@ -1765,7 +1765,7 @@ class VPNService {
             : setting.frontProxy,
         exportType);
 
-    // karing-v2：my-tailscale 以 Endpoint 形态发进 config.endpoints
+    // kav2：my-tailscale 以 Endpoint 形态发进 config.endpoints
     //（sing-box 1.12+，含 exit_node）；出站里已不含它。
     config.endpoints = SingboxConfigBuilder.endpoints(config.outbounds);
 

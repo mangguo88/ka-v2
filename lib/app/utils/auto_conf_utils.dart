@@ -316,7 +316,7 @@ abstract final class AutoConfUtils {
         proxyItem.urlOrPath = url;
       }
 
-      // karing-v2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换
+      // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：订阅转换
       // 目标类型。分组设了转换目标时，订阅链接先走转换服务
       // （subconverter）转成目标格式再取，做法和 v2rayN 一致：
       // {转换服务}{原链接编码}&target={目标}&config={配置}；转换

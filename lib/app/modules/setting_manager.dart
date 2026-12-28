@@ -33,16 +33,16 @@ Map<String, dynamic> removeNotMap(Map<String, dynamic> object) {
 
 //UI
 class SettingConfigItemUICloudflareWarp {
-  // karing-v2：WARP 模式（网页版两档）：rule 规则模式（默认，WARP 参与
+  // kav2：WARP 模式（网页版两档）：rule 规则模式（默认，WARP 参与
   // 分流规则、DNS 也走 WARP）/ global 全局（全部流量走 WARP）。
   static const String modeRule = "rule";
   static const String modeGlobal = "global";
 
   WarpAccount account = WarpAccount();
   String license = "";
-  // karing-v2：全局 WARP 启用开关，默认关。
+  // kav2：全局 WARP 启用开关，默认关。
   bool enable = false;
-  // karing-v2：WARP 模式，默认 rule（规则模式）。
+  // kav2：WARP 模式，默认 rule（规则模式）。
   String mode = modeRule;
   Map<String, dynamic> toJson() => {
     //'account': warpAccount,
@@ -59,7 +59,7 @@ class SettingConfigItemUICloudflareWarp {
     license = map["license"] ?? "";
     enable = map["enable"] ?? false;
     mode = map["mode"] ?? modeRule;
-    // karing-v2：旧值 warp / warp+doh 都迁到 rule（规则模式）。
+    // kav2：旧值 warp / warp+doh 都迁到 rule（规则模式）。
     if (mode == "warp" || mode == "warp+doh") {
       mode = modeRule;
     }
@@ -79,7 +79,7 @@ class SettingConfigItemUICloudflareWarp {
 }
 
 class SettingConfigItemUITailscale {
-  // karing-v2：启用开关（默认关）、主机名（默认 "" 表示用自动生成的
+  // kav2：启用开关（默认关）、主机名（默认 "" 表示用自动生成的
   // tailscaleDevice-<系统>）、出口节点（默认 "" 表示不指定；填出口节点名/IP）。
   // 出口节点对应 sing-box 1.12+ Endpoint 形态的 exit_node（string）；
   // advertise_exit_node 语义相反（把自己通告为出口节点），这里不用。
@@ -114,7 +114,7 @@ class SettingConfigItemUITailscale {
 }
 
 class SettingConfigItemAutobackup {
-  // karing-v2：总开关（默认开）与按天保留（默认 30 天），替代原来的按份数保留。
+  // kav2：总开关（默认开）与按天保留（默认 30 天），替代原来的按份数保留。
   bool enable = true;
   bool addProfile = true;
   bool removeProfile = false;
@@ -182,7 +182,7 @@ class SettingConfigItemStatistics {
 
 class SettingConfigItemUI {
   String theme = "light";
-  // karing-v2：主题色（7 种拾取器，见 ThemeDefine.kThemeAccents），默认绿色。
+  // kav2：主题色（7 种拾取器，见 ThemeDefine.kThemeAccents），默认绿色。
   String themeAccent = "green";
   bool autoOrientation = false;
   bool hideDockIcon = false; //macos
@@ -197,30 +197,30 @@ class SettingConfigItemUI {
   String diversionRuleDetectDomain = "google.com";
   bool tvMode = false; // Initialize with a default value
 
-  // karing-v2：首页节点表格各列宽度（JSON 字符串），拖动表头分隔线后保存。
+  // kav2：首页节点表格各列宽度（JSON 字符串），拖动表头分隔线后保存。
   String serverTableColumnWidths = "";
 
-  // karing-v2：首页节点表格视图模式（false=列表，true=九宫格）与九宫格卡片宽度。
+  // kav2：首页节点表格视图模式（false=列表，true=九宫格）与九宫格卡片宽度。
   bool serverTableGridView = false;
   int serverGridCardWidth = 164;
 
-  // karing-v2：首页显示开关（当前节点/实时速度/延迟/分流分组），默认全显。
+  // kav2：首页显示开关（当前节点/实时速度/延迟/分流分组），默认全显。
   bool showCurrentServer = true;
   bool showSpeed = true;
   bool showLatency = true;
   bool showDiversionGroup = true;
 
-  // karing-v2：字体大小倍率（设置页“界面”组“字体大小”：0.9 小 / 1.0 标准 /
+  // kav2：字体大小倍率（设置页“界面”组“字体大小”：0.9 小 / 1.0 标准 /
   // 1.15 大 / 1.3 特大，默认 1.0 即现在字号不变；表格/九宫格/胶囊/
   // 状态栏的字号都乘这个倍率，改完立即生效，不用重启）。
   double fontScale = 1.0;
 
-  // karing-v2：工具栏位置（aa 2026-12-09：设置里加工具栏位置切换，
+  // kav2：工具栏位置（aa 2026-12-09：设置里加工具栏位置切换，
   // 两种模式——left 左侧栏显示（默认）、top 置顶栏显示（工具栏竖着
   // 放左边）。改完立即生效，不用重启。
   String toolbarPosition = "left";
 
-  // karing-v2：右侧信息栏宽度（aa 2026-12-19：默认缩小、拖边线调宽记住）。
+  // kav2：右侧信息栏宽度（aa 2026-12-19：默认缩小、拖边线调宽记住）。
   int rightPanelWidth = 240;
 
   Map<String, dynamic> toJson() => {
@@ -262,14 +262,14 @@ class SettingConfigItemUI {
     showLatency = map["show_latency"] ?? true;
     showDiversionGroup = map["show_diversion_group"] ?? true;
     fontScale = (map["font_scale"] as num?)?.toDouble() ?? 1.0;
-    // karing-v2：字体倍率只认 0.9/1.0/1.15/1.3 四档，非法值回落到 1.0。
+    // kav2：字体倍率只认 0.9/1.0/1.15/1.3 四档，非法值回落到 1.0。
     if (fontScale != 0.9 &&
         fontScale != 1.0 &&
         fontScale != 1.15 &&
         fontScale != 1.3) {
       fontScale = 1.0;
     }
-    // karing-v2：工具栏位置只认 top/left，非法值回落到 left。
+    // kav2：工具栏位置只认 top/left，非法值回落到 left。
     toolbarPosition = map["toolbar_position"] ?? "left";
     rightPanelWidth = (map["right_panel_width"] as num?)?.toInt() ?? 240;
     if (toolbarPosition != "top" && toolbarPosition != "left") {
@@ -304,7 +304,7 @@ class SettingConfigItemUI {
       case "system":
         theme = "system";
         break;
-      // karing-v2 新增配色：原样保留，不被重置为 light。
+      // kav2 新增配色：原样保留，不被重置为 light。
       case "dark_teal":
       case "dark_green":
       case "dark_blue":
@@ -340,7 +340,7 @@ class SettingConfigItemWindow {
   static Size kMinWindowSize = Platform.isLinux
       ? const Size(400, 740)
       : const Size(400, 700);
-  // karing-v2：Win 默认打开宽度（aa 2026-12-23）：横向刚好显示
+  // kav2：Win 默认打开宽度（aa 2026-12-23）：横向刚好显示
   // 表格全部内容（延迟数值+图标完整露出），表格右边隔两个空格
   // 宽度再显示右侧栏。左侧栏 64 + 表格 747 + 边距 + 间距 16 +
   // 拖宽柄 8 + 右侧栏 240 ≈ 1080。
@@ -380,7 +380,7 @@ class SettingConfigItemUIScreen {
   static bool fastCachedImageConfigInited = false;
   List<String> widgets = [];
   int widgetsAlpha = 255;
-  // karing-v2：节点信息栏背景透明度（aa 2026-12-09：背景图被节点
+  // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被节点
   // 面板完全遮住，面板要在图片上展示、单独调透明度）。0=全透、
   // 255=不透明，默认 255（与原来一致）。
   int serverTableAlpha = 255;
@@ -519,7 +519,7 @@ class SettingConfigItemUIScreen {
     return 255;
   }
 
-  // karing-v2：节点信息栏背景透明度（同 widgetsAlpha 口径：没设背景
+  // kav2：节点信息栏背景透明度（同 widgetsAlpha 口径：没设背景
   // 图时一律不透明 255；有背景图时按设定值取整到 0/20/50/100/255）。
   static List<int> serverTableAlphaInt = [0, 20, 50, 100, 255];
 
@@ -659,7 +659,7 @@ class SettingConfigItemNTP {
     "ntp.aliyun.com",
     "ntp.iranet.ir",
   ];
-  // karing-v2：NTP 默认开启、默认服务器 aliyun、同步间隔默认 6h（网页版）。
+  // kav2：NTP 默认开启、默认服务器 aliyun、同步间隔默认 6h（网页版）。
   bool enable = true;
   String server = getServer();
   int port = 123;
@@ -682,7 +682,7 @@ class SettingConfigItemNTP {
     enable = map["enable"] ?? true;
     server = map["server"] ?? getServer();
     interval = map["interval"] ?? "6h";
-    // karing-v2：网页版 NTP 间隔只有 1/6/24 小时；旧值 12h 迁到 6h。
+    // kav2：网页版 NTP 间隔只有 1/6/24 小时；旧值 12h 迁到 6h。
     if (interval == "12h") {
       interval = "6h";
     }
@@ -891,7 +891,7 @@ class SettingConfigItemTUN {
   }
 
   static bool getTun() {
-    // karing-v2: TUN 默认关闭（aa 2026-12-12），所有平台一致。
+    // kav2: TUN 默认关闭（aa 2026-12-12），所有平台一致。
     return false;
   }
 
@@ -1272,7 +1272,7 @@ class SettingConfigItemDNS {
     if (!Platform.isAndroid) {
       _direct.add(SettingConfigItemDNS.kDNSDHCP);
     }
-    // karing-v2：直连 DNS 默认改成阿里 223.5.5.5（原来是 8.8.8.8/8.8.4.4）。
+    // kav2：直连 DNS 默认改成阿里 223.5.5.5（原来是 8.8.8.8/8.8.4.4）。
     _direct.add("udp://223.5.5.5");
     if (regioncode.toLowerCase() == "cn") {
       _direct.add("udp://223.6.6.6");
@@ -1314,7 +1314,7 @@ class SettingConfigItemDNS {
     List<String> newDns = dns.toList();
     if (Platform.isAndroid) {
       newDns.remove(SettingConfigItemDNS.kDNSDHCP);
-      // karing-v2：安卓跳过本地 DNS（aa 2026-12-15：分流后国内
+      // kav2：安卓跳过本地 DNS（aa 2026-12-15：分流后国内
       // 网站软件打不开）。安卓核心没接 localDNSTransport，本地 DNS
       // 解析不通，而它排在直连 DNS 第一位、规则只认第一条，国内
       // 域名全解析失败；有其它 DNS 时去掉本地那条，直连走
@@ -1343,7 +1343,7 @@ class SettingConfigItemTLS {
   bool enablePadding = false;
   String paddingSize = SettingConfigItemTLS.kPaddingSize;
   bool removeRealityX25519MLKEM768 = true;
-  // karing-v2：全局 TLS 最低版本（网页版只有 1.2/1.3 两档，默认 1.2；
+  // kav2：全局 TLS 最低版本（网页版只有 1.2/1.3 两档，默认 1.2；
   // 写进全部出站的 tls.min_version）。
   String minVersion = "1.2";
 
@@ -1377,7 +1377,7 @@ class SettingConfigItemTLS {
     paddingSize = map["padding_size"] ?? SettingConfigItemTLS.kPaddingSize;
     removeRealityX25519MLKEM768 = map["remove_reality_x25519mlkem768"] ?? true;
     minVersion = map["min_version"] ?? "1.2";
-    // karing-v2：网页版只有 1.2/1.3 两档；旧值 ""/1.0/1.1 一律迁到 1.2。
+    // kav2：网页版只有 1.2/1.3 两档；旧值 ""/1.0/1.1 一律迁到 1.2。
     if (minVersion != "1.2" && minVersion != "1.3") {
       minVersion = "1.2";
     }
@@ -1393,7 +1393,7 @@ class SettingConfigItemTLS {
 class SettingConfigItemMux {
   bool enable = false;
   bool padding = false;
-  // karing-v2：Mux 协议默认 smux（网页版默认值；可选 smux/yamux/h2mux）。
+  // kav2：Mux 协议默认 smux（网页版默认值；可选 smux/yamux/h2mux）。
   String protocol = "smux";
   int? maxConnections;
   int? minStream = 1;
@@ -1447,7 +1447,7 @@ class SettingConfigItemMux {
   }
 }
 
-// karing-v2：系统代理绕过域名默认值，按网页版效果图对齐为本机三项。
+// kav2：系统代理绕过域名默认值，按网页版效果图对齐为本机三项。
 // 只改默认值，已有用户配置里存的值不动。
 const List<String> proxyBypassDoaminsDefault = [
   "localhost",
@@ -1460,7 +1460,7 @@ class SettingConfigItemProxy {
   static const String hostNetwork = '0.0.0.0';
 
   static int controlPortDefault = 3057;
-  // karing-v2：端口默认值（混合 10810 不变；SOCKS/HTTP 默认改 10818/
+  // kav2：端口默认值（混合 10810 不变；SOCKS/HTTP 默认改 10818/
   // 10819，aa 2026-12-09：10808/10809 跟 v2rayN 默认撞端口，每次都
   // 要手动改太麻烦）。
   // 规则/直连/转发三路混合端口只有规则端口在网页版设置里出现，默认 10810；
@@ -1482,7 +1482,7 @@ class SettingConfigItemProxy {
   int mixedDirectPort = kMixedDirectPortDefault;
   int mixedForwardPort = kMixedForwardPortDefault;
   //独立 SOCKS/HTTP 端口：0 表示不启用，>0 才启用并建对应入站。
-  // karing-v2：独立 SOCKS/HTTP 端口（默认 SOCKS 10818、HTTP 10819）。
+  // kav2：独立 SOCKS/HTTP 端口（默认 SOCKS 10818、HTTP 10819）。
   // 0 = 不启用（回落到混合端口）；已有配置沿用存的值，新配置默认 10818/10819。
   int socksPort = 10818;
   int httpPort = 10819;
@@ -1639,7 +1639,7 @@ class SettingConfigItemProxy {
   }
 
   static bool getAutoSetSystemProxyDefault() {
-    // karing-v2：默认不自动开启系统代理（aa 2026-12-06 定：默认关闭，不要自动打开）。
+    // kav2：默认不自动开启系统代理（aa 2026-12-06 定：默认关闭，不要自动打开）。
     // 只影响新配置，已有配置里存的值不动；用户仍可在设置里手动打开。
     return false;
   }
@@ -1656,13 +1656,13 @@ class SettingConfigItemRuleSets {
   bool enableGeoSite = true;
   bool enableGeoIp = true;
   bool enableAcl = true;
-  // karing-v2：第 40 点 v2rayN 路由两个开关：A Karing 分流（默认开）、
+  // kav2：第 40 点 v2rayN 路由两个开关：A Karing 分流（默认开）、
   // B v2rayN 路由（默认关）。
-  bool enableKaringDiversion = true;
+  bool enableKaDiversion = true;
   bool enableV2rayRouting = true;
-  // karing-v2: tsubasa规则（aa 2026-12-25），选中时 ka/v2 变灰。
+  // kav2: tsubasa规则（aa 2026-12-25），选中时 ka/v2 变灰。
   bool enableTsubasaRouting = true;
-  // karing-v2: tsubasa 前上次用的 ka/v2，选回 sing-box 节点自动恢复。
+  // kav2: tsubasa 前上次用的 ka/v2，选回 sing-box 节点自动恢复。
   bool lastNonTsubasaV2 = false;
 
   // aa 2026-12-26：三个开关全部默认打开、都能点不灰，不互斥关；
@@ -1676,7 +1676,7 @@ class SettingConfigItemRuleSets {
     if (v2) {
       enableV2rayRouting = true;
     } else {
-      enableKaringDiversion = true;
+      enableKaDiversion = true;
     }
     lastNonTsubasaV2 = v2;
   }
@@ -1697,7 +1697,7 @@ class SettingConfigItemRuleSets {
       'enable_geosite': enableGeoSite,
       'enable_geoip': enableGeoIp,
       'enable_acl': enableAcl,
-      'enable_karing_diversion': enableKaringDiversion,
+      'enable_karing_diversion': enableKaDiversion,
       'enable_v2ray_routing': enableV2rayRouting,
       'enable_tsubasa_routing': enableTsubasaRouting,
       'last_non_tsubasa_v2': lastNonTsubasaV2,
@@ -1723,13 +1723,13 @@ class SettingConfigItemRuleSets {
         map["enable_geosite"] ?? getEnableGeositeDefault(regionCode);
     enableGeoIp = map["enable_geoip"] ?? true;
     enableAcl = map["enable_acl"] ?? true;
-    enableKaringDiversion = map["enable_karing_diversion"] ?? true;
+    enableKaDiversion = map["enable_karing_diversion"] ?? true;
     enableV2rayRouting = map["enable_v2ray_routing"] ?? true;
     enableTsubasaRouting = map["enable_tsubasa_routing"] ?? true;
     // aa 2026-12-26：升级后三个开关先全部打开一次，之后手动关的
     // 选择正常保存。
     if (map["rule_switches_all_on_v1"] != true) {
-      enableKaringDiversion = true;
+      enableKaDiversion = true;
       enableV2rayRouting = true;
       enableTsubasaRouting = true;
     }
@@ -1858,10 +1858,10 @@ class SettingConfigItemPerapp {
 }
 
 class SettingConfigItemAutoSelect {
-  // karing-v2：总开关（默认开；关时 urltest 出站 interval 写 "-1s"，即不自动复测）。
+  // kav2：总开关（默认开；关时 urltest 出站 interval 写 "-1s"，即不自动复测）。
   bool enable = true;
   Duration interval = const Duration(hours: 8);
-  // karing-v2：延迟容差默认 50ms、上限 1000ms（写进 urltest.tolerance）。
+  // kav2：延迟容差默认 50ms、上限 1000ms（写进 urltest.tolerance）。
   Duration tolerance = const Duration(milliseconds: 50);
   bool prioritizeMyFav = false;
   bool filter = false;
@@ -2022,17 +2022,17 @@ class SettingConfig {
   static int htmlBoardPortDefault = 3072;
   static const String kCoreVersion = "1.14.0";
   static const List<String> kSpeedTestList = [
-    // karing-v2：测速地址补下载参数（10MB），与网页版一致。
+    // kav2：测速地址补下载参数（10MB），与网页版一致。
     "https://speed.cloudflare.com/__down?bytes=10485760",
     "https://speedtest.net/",
     "https://ipcheck.ing/",
     "https://web1.cachefly.net/speedtest/index.html",
   ];
-  // karing-v2：测速间隔：manual 仅手动、hourly 每小时、daily 每天。
+  // kav2：测速间隔：manual 仅手动、hourly 每小时、daily 每天。
   static const String speedTestIntervalManual = "manual";
   static const String speedTestIntervalHourly = "hourly";
   static const String speedTestIntervalDaily = "daily";
-  // karing-v2：代理模式：rule 规则 / global 全局 / bypass 绕过大陆 / direct 直连。
+  // kav2：代理模式：rule 规则 / global 全局 / bypass 绕过大陆 / direct 直连。
   static const String proxyModeRule = "rule";
   static const String proxyModeGlobal = "global";
   static const String proxyModeBypass = "bypass";
@@ -2044,7 +2044,7 @@ class SettingConfig {
     proxyModeDirect,
   ];
   static const List<String> kUrlTestList = [
-    // karing-v2：默认测延迟地址改谷歌（aa 2026-12-16）。
+    // kav2：默认测延迟地址改谷歌（aa 2026-12-16）。
     "https://www.google.com/generate_204",
     "https://www.gstatic.com/generate_204",
     "http://www.msftconnecttest.com/connecttest.txt",
@@ -2102,14 +2102,14 @@ class SettingConfig {
   SettingConfigItemSniff sniff = SettingConfigItemSniff();
   SettingConfigItemAds ads = SettingConfigItemAds();
 
-  // karing-v2：开机自启默认关（aa 2026-12-09：没双击节点、服务不要
+  // kav2：开机自启默认关（aa 2026-12-09：没双击节点、服务不要
   // 自动显示已连接状态——开机后不自动连，只有双击节点用节点时才连）。
   bool autoConnectAfterLaunch = false;
   bool autoConnectAtBoot = false; //android
   List<String> allowedSenderPackages = []; //android
   IPStrategy ipStrategy = IPStrategy.ipv4Only;
   bool proxyAll = false;
-  // karing-v2：代理模式（proxyMode* 四值之一，默认规则模式）。
+  // kav2：代理模式（proxyMode* 四值之一，默认规则模式）。
   // proxyAll 只保留“全局代理”语义：proxyMode == global 时为 true，
   // 其余三种模式均为 false；两者由 setProxyMode()/fromJson() 同步维护，
   // 不要直接改 proxyAll（直接改会与 proxyMode 脱节）。
@@ -2138,9 +2138,9 @@ class SettingConfig {
   List<String> userAgents = [];
   List<String> speedTestList = [];
   String speedTest = kSpeedTestList[0];
-  // karing-v2：测速间隔，默认 manual（仅手动，不自动跑）。
+  // kav2：测速间隔，默认 manual（仅手动，不自动跑）。
   String speedTestInterval = speedTestIntervalManual;
-  // karing-v2：测速间隔换算成定时器周期；manual 返回 Duration.zero 表示不跑。
+  // kav2：测速间隔换算成定时器周期；manual 返回 Duration.zero 表示不跑。
   Duration get speedTestIntervalDuration {
     switch (speedTestInterval) {
       case speedTestIntervalHourly:
@@ -2161,7 +2161,7 @@ class SettingConfig {
   String autoUpdateChannel = "stable"; //stable, beta
   bool checkByProxy = false;
   bool autoDownloadUpdatePkg = false;
-  // karing-v2：证书校验默认开启（aa 2026-12-20）；自签订阅打不开时
+  // kav2：证书校验默认开启（aa 2026-12-20）；自签订阅打不开时
   // 打开此开关放行不安全证书。
   bool allowInsecureCertificate = false;
   String originSBProfile = "";
@@ -2301,7 +2301,7 @@ class SettingConfig {
           : IPStrategy.ipv4Only;
     }
 
-    // karing-v2：优先读 proxy_mode；老配置没有该字段时按 proxy_all 推导
+    // kav2：优先读 proxy_mode；老配置没有该字段时按 proxy_all 推导
     //（true → 全局代理，false/缺失 → 规则模式），行为与之前一致。
     var proxyMode_ = map["proxy_mode"];
     if (proxyMode_ is String && proxyModes.contains(proxyMode_)) {
@@ -2375,7 +2375,7 @@ class SettingConfig {
       speedTest = kSpeedTestList[0];
     }
 
-    // karing-v2：测速间隔；非法值回落到 manual（仅手动）。
+    // kav2：测速间隔；非法值回落到 manual（仅手动）。
     speedTestInterval = map["speed_test_interval"] ?? speedTestIntervalManual;
     if (speedTestInterval != speedTestIntervalHourly &&
         speedTestInterval != speedTestIntervalDaily) {
@@ -2397,7 +2397,7 @@ class SettingConfig {
     }
 
     urlTest = map["url_test"] ?? "";
-    // karing-v2：小米/vivo/华为/苹果测延迟地址已取消（aa 2026-12-14），
+    // kav2：小米/vivo/华为/苹果测延迟地址已取消（aa 2026-12-14），
     // 当前正选着其中一个的，更新后自动切回默认地址。
     const removedUrlTests = {
       "http://connect.rom.miui.com/generate_204",
@@ -2470,7 +2470,7 @@ class SettingConfig {
   }
 
   static int maxLatencyCheckConcurrency() {
-    // karing-v2：测延迟并发降下来（aa 2026-12-20），安卓 10 并发互抢
+    // kav2：测延迟并发降下来（aa 2026-12-20），安卓 10 并发互抢
     // 导致数值偏高；电脑 20->10，手机 10->5。
     return PlatformUtils.isPC() ? 10 : 5;
   }
@@ -2483,11 +2483,11 @@ class SettingManager {
   static Future<void> init({bool fromBackupRestore = false}) async {
     _fileSaver.setSavePath(await PathUtils.settingFilePath());
     await load();
-    // karing-v2: sync the automation whitelist to where the Android
+    // kav2: sync the automation whitelist to where the Android
     // broadcast receiver reads it, so an already-saved whitelist
     // takes effect without waiting for the next settings save.
     await _syncAutomationWhitelist();
-    // karing-v2: 恢复备份后也不强制开 TUN（默认关闭，aa 2026-12-12）。
+    // kav2: 恢复备份后也不强制开 TUN（默认关闭，aa 2026-12-12）。
 
     bool needSave = await parseConfig();
     if (needSave) {
@@ -2579,7 +2579,7 @@ class SettingManager {
   }
 
   static Future<void> save() async {
-    // karing-v2: TUN only takes effect with global mode (aa
+    // kav2: TUN only takes effect with global mode (aa
     // 2026-12-16); never persist a tun.enable residual in non-global
     // modes, whichever screen or import wrote it.
     if (_config.proxyMode != SettingConfig.proxyModeGlobal) {
@@ -2589,7 +2589,7 @@ class SettingManager {
     await _syncAutomationWhitelist();
   }
 
-  // karing-v2: AutomationCommandReceiver (Android) cannot read the
+  // kav2: AutomationCommandReceiver (Android) cannot read the
   // Flutter profile dir reliably, so mirror allowed_sender_packages
   // into vpn_service.json in the setting file's directory and its
   // parent (filesDir on Android, where the receiver looks).
@@ -2622,7 +2622,7 @@ class SettingManager {
   static void setDirty(bool dirty) {
     _dirty = dirty;
     if (dirty) {
-      // karing-v2: persist promptly instead of only on dispose, so a
+      // kav2: persist promptly instead of only on dispose, so a
       // force-quit does not lose the change. Debounced 300ms.
       _saveTimer?.cancel();
       _saveTimer = Timer(const Duration(milliseconds: 300), () {

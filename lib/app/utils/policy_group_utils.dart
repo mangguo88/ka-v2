@@ -10,7 +10,7 @@ import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:path/path.dart' as path;
 
-// karing-v2：第 58 点 sing-box 版策略组（v2rayN 策略组一比一搬运，
+// kav2：第 58 点 sing-box 版策略组（v2rayN 策略组一比一搬运，
 // 不要 Xray core）。策略组就是一组节点 + 一个挑选策略，流量走到这个组时
 // 按策略自动挑节点用。sing-box 能跑的策略都编成 urltest 出站。
 // 策略组类型：lowestLatency（最低延迟）/ failover（故障转移）/
@@ -75,7 +75,7 @@ class PolicyGroup {
 class PolicyGroups {
   static const String kFileName = "kav2_policy_groups.json";
   static const String kCoreSingBox = "sing_box";
-  // karing-v2：负载均衡走 Xray balancer（aa 2026-12-19 单独设置项）。
+  // kav2：负载均衡走 Xray balancer（aa 2026-12-19 单独设置项）。
   static const String kCoreXray = "xray";
   static const String kStrategyLowestLatency = "lowestLatency";
   static const String kStrategyFailover = "failover";
@@ -277,7 +277,7 @@ class PolicyGroups {
     _cache = data;
   }
 
-  // karing-v2：第 60 点：策略组同步到节点面板。每个策略组在节点面板里
+  // kav2：第 60 点：策略组同步到节点面板。每个策略组在节点面板里
   // 对应一个真实分组（分组 id 为 policy_<别名>），里面放策略组生效节
   // 点的快照（clone，groupid 改成该分组 id）。节点面板的胶囊栏和表格
   // 直接用这个分组显示，无需改表。快照只在策略组保存时刷新；订阅更新

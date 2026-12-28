@@ -44,7 +44,7 @@ android {
         minSdk = 26 // apk size(android:extractNativeLibs):
         // https://github.com/flutter/website/blob/ada9edc19074cce17e92b129eec0759bad7c3c7c/src/content/platform-integration/android/c-interop.md?plain=1#L180
         targetSdk = 35
-        // karing-v2: every CI workflow run gets a higher build number
+        // kav2: every CI workflow run gets a higher build number
         // without editing build.yml: GitHub Actions provides
         // GITHUB_RUN_NUMBER (increments per run) and
         // GITHUB_RUN_ATTEMPT (increments per re-run) as env vars.
@@ -140,7 +140,7 @@ flutter { source = "../.." }
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.browser:browser:1.8.0")
-    // karing-v2: libbox.aar (sing-box core, built in CI) must be an app
+    // kav2: libbox.aar (sing-box core, built in CI) must be an app
     // dependency; AGP rejects direct local .aar deps in library modules.
     implementation(files("../../vpn-service/android/libs/libbox.aar"))
 }

@@ -37,7 +37,7 @@ abstract final class ClashToSingbox {
       },
       "tuic": {"type": SingboxOutboundType.tuic.name, "fun": convertTuic},
       "ssh": {"type": SingboxOutboundType.ssh.name, "fun": convertSSH},
-      // karing-v2：第 82 点：Anytls 与 Naive。
+      // kav2：第 82 点：Anytls 与 Naive。
       "anytls": {
         "type": SingboxOutboundType.anytls.name,
         "fun": convertAnytls
@@ -712,7 +712,7 @@ abstract final class ClashToSingbox {
     return null;
   }
 
-  // karing-v2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
+  // kav2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
   // 始终走 TLS；tls 字段 sing-box 标准 TLSOptions，makeTls 可用。
   static ReturnResultError? convertAnytls(
       ClashYamlOubboundOptions clash, SingboxJsonOptions singbox) {
@@ -720,7 +720,7 @@ abstract final class ClashToSingbox {
     singbox.anytls ??= SingboxJsonOutboundAnytlsOptions();
     singbox.anytls!.password = anytls.password ?? "";
     singbox.anytls!.tls = makeTls(clash, anytls.tls_opts, true, null);
-    // karing-v2：第 82 点：Reality（导入链接里 pbk/sid 带过来时）。
+    // kav2：第 82 点：Reality（导入链接里 pbk/sid 带过来时）。
     if (anytls.tls_opts.reality_public_key != null &&
         anytls.tls_opts.reality_public_key!.isNotEmpty) {
       singbox.anytls!.tls!.reality = SingboxJsonRealityOptions(
@@ -736,7 +736,7 @@ abstract final class ClashToSingbox {
     return null;
   }
 
-  // karing-v2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
+  // kav2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
   // 注意：Naive 的 tls 只认 server_name/证书/ECH，insecure/
   // alpn/utls 写了就校验失败（已实测），所以不能走 makeTls
   // （它会写 utls 与 insecure），只取 server_name。

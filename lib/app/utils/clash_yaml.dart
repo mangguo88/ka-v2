@@ -373,7 +373,7 @@ class ClashYamlOutboundTlsOptions {
   List<String>? alpn;
   String? sni;
   bool? disable_sni;
-  // karing-v2：第 82 点：Reality 公钥与 ShortID（Anytls 导入用，
+  // kav2：第 82 点：Reality 公钥与 ShortID（Anytls 导入用，
   // 见 v2ray_txt_utils 的 _parseAnytls；makeTls 不读这两项，
   // 只在 convertAnytls 里用，不影响其他协议）。
   String? reality_public_key;
@@ -1022,7 +1022,7 @@ class ClashYamlOutboundTuicOptions {
   }
 }
 
-// karing-v2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
+// kav2：第 82 点：Anytls（aa 2026-12-11：一比一补全）。
 // 字段按 sing-box anytls 出站；给分享链接导入用。
 class ClashYamlOutboundAnytlsOptions {
   String? password;
@@ -1046,7 +1046,7 @@ class ClashYamlOutboundAnytlsOptions {
   }
 }
 
-// karing-v2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
+// kav2：第 82 点：Naive（aa 2026-12-11：一比一补全）。
 // 字段按 sing-box naive 出站；给分享链接导入用。
 class ClashYamlOutboundNaiveOptions {
   String? username;
@@ -1165,10 +1165,10 @@ class ClashYamlOubboundOptions {
   ClashYamlOutboundTuicOptions? tuic;
   ClashYamlOutboundWireguardOptions? wg;
   ClashYamlOutboundSSHOptions? ssh;
-  // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
+  // kav2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
   ClashYamlOutboundAnytlsOptions? anytls;
   ClashYamlOutboundNaiveOptions? naive;
-  // karing-v2 (aa 2026-12-28)：tsubasa 字段原样存（password/obfs/
+  // kav2 (aa 2026-12-28)：tsubasa 字段原样存（password/obfs/
   // look/sni/ip/速度参数），Clash 订阅里不再被丢弃。
   Map<String, dynamic>? tsubasa;
 
@@ -1250,7 +1250,7 @@ class ClashYamlOubboundOptions {
       case "ssh":
         ssh = ClashYamlOutboundSSHOptions.fromYamlStatic(map);
         break;
-      // karing-v2：第 82 点：Anytls 与 Naive。
+      // kav2：第 82 点：Anytls 与 Naive。
       case "anytls":
         anytls = ClashYamlOutboundAnytlsOptions.fromYamlStatic(map);
         break;

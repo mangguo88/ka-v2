@@ -13,7 +13,7 @@ class AutomationCommandReceiver : BroadcastReceiver() {
         const val ACTION_DISCONNECT = "com.nebula.karing.action.DISCONNECT"
         const val ACTION_RECONNECT = "com.nebula.karing.action.RECONNECT"
     }
-    // karing-v2: the whitelist lives in the Flutter setting file
+    // kav2: the whitelist lives in the Flutter setting file
     // (filesDir/app_flutter/karing_setting.json); SettingManager also
     // sync-writes vpn_service.json next to it and in filesDir on every
     // save. Read the setting file first (authoritative, so revoking a
@@ -58,7 +58,7 @@ class AutomationCommandReceiver : BroadcastReceiver() {
                 } else {
                     null
                 }
-        // karing-v2: default deny. An empty whitelist (or an unknown
+        // kav2: default deny. An empty whitelist (or an unknown
         // sender on old Android) must not let any app control the
         // connection; the user has to whitelist a package first.
         val allowedSenderPackagesSet = readAllowedSenderPackages(context)

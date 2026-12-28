@@ -68,7 +68,7 @@ class ServerConfig {
       return;
     }
 
-    // karing-v2：先清空再加——loadServerConfig 每次都调 fromJson，
+    // kav2：先清空再加——loadServerConfig 每次都调 fromJson，
     // 不清空会把同一批分組重复追加（表格/胶囊出现重复分组）。
     items.clear();
     var tempItems = map["items"] ?? [];
@@ -443,7 +443,7 @@ class ServerManager {
   static final List<ServerConfigGroupItem> _updatedConfigs = [];
   static final Set<ServerConfigGroupItem> _latencyUpdatedConfigs = {};
   static final Map<String, TestOutboundPair> _testingOutboundServerLatency = {};
-  // karing-v2：手动测延迟的时间戳（tag → 测完时间）。选节点页每 3 秒
+  // kav2：手动测延迟的时间戳（tag → 测完时间）。选节点页每 3 秒
   // 用 /group/delayhistory 的旧历史回填延迟，会把刚手动测出的新值盖
   // 回去；60 秒内手动测过的节点不参与历史回填。
   static final Map<String, DateTime> _manualLatencyAt = {};
@@ -897,7 +897,7 @@ class ServerManager {
       _serverConfig.items.insert(0, item);
       return;
     }
-    // karing-v2 防丢：主文件损坏/为空时回退 .bak，绝不以空数据
+    // kav2 防丢：主文件损坏/为空时回退 .bak，绝不以空数据
     // 启动后再保存覆盖原文件（aa 2026-12-21 节点被清空）。
     for (String path in [filePath, "$filePath.bak"]) {
       try {
@@ -905,7 +905,7 @@ class ServerManager {
         if (content.isEmpty) {
           continue;
         }
-        // karing-v2：大节点文件 JSON 解析挪后台 isolate，不卡 UI 线程
+        // kav2：大节点文件 JSON 解析挪后台 isolate，不卡 UI 线程
         // （aa 2026-12-20 启动优化）。
         var config = content.length > 65536
             ? await compute(jsonDecode, content)
@@ -1511,7 +1511,7 @@ class ServerManager {
         );
       }
       if (result.error == null) {
-        // karing-v2：冷测预热（aa 2026-12-20），第一次含 DNS+握手+TLS
+        // kav2：冷测预热（aa 2026-12-20），第一次含 DNS+握手+TLS
         // 偏高，成功后再测一次取较小值，更接近 v2rayN 的数值。
         var second = config.type == "tsubasa"
             ? result
@@ -1546,7 +1546,7 @@ class ServerManager {
       }
     }
 
-    // karing-v2：记下这次手动测试完成的时间（成功失败都记），供
+    // kav2：记下这次手动测试完成的时间（成功失败都记），供
     // updateLatencyByHistory 跳过 60 秒内刚测过的节点。
     _manualLatencyAt["$groupid|$tag"] = DateTime.now();
 
@@ -1596,7 +1596,7 @@ class ServerManager {
     if ((value['delay'] != null) && (value['delay'] != 0)) {
       config.latency = value['delay'].toString();
     } else {
-      // karing-v2：失败时入库固定 "-1"（测不通），不要存错误字符串。
+      // kav2：失败时入库固定 "-1"（测不通），不要存错误字符串。
       // 之前存的是 "连接超时" 这类错误文本：一是数据层与显示层不一致
       //（显示层把非数字映射成 -1，数据层却不是 -1）；二是
       // removeLatencyError() 按 int.tryParse == null 删节点，一次超时
@@ -1720,7 +1720,7 @@ class ServerManager {
     item.updateDuration = duration;
 
     diversionGroupItem.groupid = item.groupid;
-    // karing-v2 (aa 2026-12-28 全面排查)：单链接建组也要保存
+    // kav2 (aa 2026-12-28 全面排查)：单链接建组也要保存
     // 原链接，不然编辑分组链接框为空、查重永不命中可重复建组。
     // http(s) 时 AutoConfUtils 会覆盖成规范化地址，不冲突。
     item.urlOrPath = urlOrPath;
@@ -2314,7 +2314,7 @@ class ServerManager {
     return null;
   }
 
-  // karing-v2：Tailscale 主机名：设置里填了就用设置的，否则用自动生成的
+  // kav2：Tailscale 主机名：设置里填了就用设置的，否则用自动生成的
   // tailscaleDevice-<系统>。
   static String resolveCustomTailscaleHostname() {
     var hostname = SettingManager.getConfig().tailscale.hostname.trim();
@@ -2324,7 +2324,7 @@ class ServerManager {
     return "tailscaleDevice-${Platform.operatingSystem}";
   }
 
-  // karing-v2：把设置里的 authKey/hostname/exitNode 同步写进已存在的 my-tailscale
+  // kav2：把设置里的 authKey/hostname/exitNode 同步写进已存在的 my-tailscale
   // 节点：设置里有值就以设置为准（节点 authKey 原来为空的补上，设置页改了
   // 新 key 的也跟着换；hostname 有值就用设置的），设置里为空则不动节点
   // 现有值；改动了就写回 raw 并标脏。没有节点时返回 false。
@@ -2374,7 +2374,7 @@ class ServerManager {
     }
     getOrCreateCustomGroup();
 
-    // karing-v2：修 bug：authKey 不再写死 ""，读设置里的值（没有就空）；
+    // kav2：修 bug：authKey 不再写死 ""，读设置里的值（没有就空）；
     // hostname 同样读设置，设置为空时用自动生成的 tailscaleDevice-<系统>；
     // exitNode 读设置（空表示不指定出口节点）。
     var settingConfig = SettingManager.getConfig();
@@ -2410,7 +2410,7 @@ class ServerManager {
     return _serverConfig.items[1];
   }
 
-  // karing-v2：Tailscale 节点是否已建好且所在分组处于启用状态（可进 sing-box 配置）。
+  // kav2：Tailscale 节点是否已建好且所在分组处于启用状态（可进 sing-box 配置）。
   static bool isCustomTailscaleAvailable() {
     var group = getCustomTailscaleGroup();
     if (group == null || !group.enable) {
@@ -2419,7 +2419,7 @@ class ServerManager {
     return getCustomTailscaleServer() != null;
   }
 
-  // karing-v2：启用 Tailscale：确保节点存在（没有就建，有就复用并把设置里的
+  // kav2：启用 Tailscale：确保节点存在（没有就建，有就复用并把设置里的
   // authKey/hostname 同步进去），再打开分组。不把 tailscale 节点设为当前节点。
   static Future<void> enableCustomTailscaleServer() async {
     var group = getCustomTailscaleGroup();
@@ -2435,7 +2435,7 @@ class ServerManager {
     }
   }
 
-  // karing-v2：停用 Tailscale：正在用的 tailscale 节点切到直连（当前节点、
+  // kav2：停用 Tailscale：正在用的 tailscale 节点切到直连（当前节点、
   // 最近使用都改掉），再把 Tailscale 分组关掉，之后生成的 sing-box 配置里
   // 不再包含该出站。正在运行的代理要下次连接/重连后才真正切走（同 WARP）。
   static Future<void> disableCustomTailscaleServer() async {
@@ -2453,7 +2453,7 @@ class ServerManager {
     }
   }
 
-  // karing-v2：WARP 出站节点（复用 warp:// 链接同一套 WireGuard 生成逻辑，
+  // kav2：WARP 出站节点（复用 warp:// 链接同一套 WireGuard 生成逻辑，
   // 只是不经过订阅导入，而是由设置页的 WARP 开关直接建一个专用分组节点）。
   static String getCustomWarpGroupId() {
     return "custom-warp";
@@ -2487,7 +2487,7 @@ class ServerManager {
     return null;
   }
 
-  // karing-v2：WARP 节点是否已建好且所在分组处于启用状态（可进 sing-box 配置）。
+  // kav2：WARP 节点是否已建好且所在分组处于启用状态（可进 sing-box 配置）。
   static bool isCustomWarpAvailable() {
     var group = getCustomWarpGroup();
     if (group == null || !group.enable) {
@@ -2496,7 +2496,7 @@ class ServerManager {
     return getCustomWarpServer() != null;
   }
 
-  // karing-v2：按 WireGuardConfig 建 WARP 节点（字段映射与
+  // kav2：按 WireGuardConfig 建 WARP 节点（字段映射与
   // v2ray_txt_utils._parseWarp 保持一致：local_address 加 /32、/128 后缀，
   // reserved 由 clientId base64 解码而来）。
   static ServerConfigGroupItem createCustomWarpServer(WireGuardConfig wg) {
@@ -2574,7 +2574,7 @@ class ServerManager {
     return item;
   }
 
-  // karing-v2：确保有一个 WARP 出站节点可用：已有就直接复用（分组被关掉就重新打开），
+  // kav2：确保有一个 WARP 出站节点可用：已有就直接复用（分组被关掉就重新打开），
   // 没有就注册一个新账号生成（有 license 就用 license 绑，无 license 就免费生成，
   // genFreeWarpConfig 内部会在 license 长度不对时回落到设置里的 license）。
   static Future<ReturnResult<ProxyConfig>> ensureCustomWarpServer() async {
@@ -2598,7 +2598,7 @@ class ServerManager {
     return ReturnResult(data: getCustomWarpServer());
   }
 
-  // karing-v2：停用 WARP：正在用的 WARP 节点切到直连（当前节点、最近使用都改掉），
+  // kav2：停用 WARP：正在用的 WARP 节点切到直连（当前节点、最近使用都改掉），
   // 再把 WARP 分组关掉，之后生成的 sing-box 配置里不再包含该出站。
   // 注意：设置页没有重建 sing-box 配置的公开入口（setServerAndReload 是首页私有方法），
   // 正在运行的代理要下次连接/重连后才真正切走。
@@ -2989,7 +2989,7 @@ class ServerManager {
           for (var config in item.servers) {
             var value = history[config.tag];
             if (value != null) {
-              // karing-v2：60 秒内刚手动测过的节点不参与历史回填，
+              // kav2：60 秒内刚手动测过的节点不参与历史回填，
               // 否则 urltest 的旧历史会把刚测出的新延迟盖回去。
               final markedAt = _manualLatencyAt["${item.groupid}|${config.tag}"];
               if (markedAt != null &&
@@ -3066,7 +3066,7 @@ class ServerManager {
     return pc;
   }
 
-  // karing-v2：第 58 点：策略组当当前出站时的占位节点（tag 为策略组别名）。
+  // kav2：第 58 点：策略组当当前出站时的占位节点（tag 为策略组别名）。
   static ProxyConfig getPolicyGroup({String? tag}) {
     ProxyConfig pc = ProxyConfig();
     pc.type = getPolicyGroupId();
@@ -3105,7 +3105,7 @@ class ServerManager {
     return kOutboundTypeUrltest;
   }
 
-  // karing-v2：第 58 点：策略组分组 id（跟自定义自动选择的 urltest 分开）。
+  // kav2：第 58 点：策略组分组 id（跟自定义自动选择的 urltest 分开）。
   static String getPolicyGroupId() {
     return "policy_group";
   }
@@ -3296,7 +3296,7 @@ class ServerManager {
     }
   }
 
-  /// karing-v2：导入到指定分组（aa 2026-12-22）：只把备份包里
+  /// kav2：导入到指定分组（aa 2026-12-22）：只把备份包里
   /// 我的配置的节点合并进指定分组（重名加后缀），不覆盖其他分组。
   static Future<ReturnResultError?> importServersToGroup(
     String zipPath,

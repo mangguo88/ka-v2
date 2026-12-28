@@ -275,7 +275,7 @@ abstract final class ClashApi {
         "http://127.0.0.1:$port/proxies/${Uri.encodeComponent(name)}/delay?timeout=$timeout&url=${Uri.encodeComponent(url)}",
         null,
         headers,
-        // karing-v2：timeout 在上面已经是毫秒（timeoutSeconds * 1000），
+        // kav2：timeout 在上面已经是毫秒（timeoutSeconds * 1000），
         // 这里之前写成 Duration(seconds: timeout + 1000)，15 秒超时会
         // 变成 16000 秒（约 4.4 小时），core 半死不活时单节点测延迟
         // 不快速失败、还占着一个并发槽。改成毫秒。

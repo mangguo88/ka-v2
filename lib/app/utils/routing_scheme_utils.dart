@@ -11,7 +11,7 @@ import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
 import 'package:path/path.dart' as path;
 
-// karing-v2：第 40 点 v2rayN 风格路由方案。
+// kav2：第 40 点 v2rayN 风格路由方案。
 // 写法仿照 DiversionCustomRule/DiversionCustomRules（diversion_custom_utils.dart）。
 // 第 41 点：规则表一比一照抄 v2rayN（别名/规则类型/outboundTag/port/
 // protocol/inboundTag/network/domain/ip/process），预设方案 4 个，
@@ -349,7 +349,7 @@ class V2rayRoutingSchemes {
     if (schemes.isEmpty) {
       schemes.addAll(buildPresetSchemes());
     }
-    // karing-v2：规则名后面的英文不显示（aa 2026-12-23），已存的
+    // kav2：规则名后面的英文不显示（aa 2026-12-23），已存的
     // 预设方案名一并去掉英文括号，只动三个预设、用户自建的不动。
     const presetNames = {
       kPresetBypassCnId: "V4-绕过大陆",

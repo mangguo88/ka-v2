@@ -26,7 +26,7 @@ class Biz {
   static void Function()? onEventExit;
   static void Function(bool)? onEventVPNStateChanged;
 
-  // karing-v2：服务是不是只为测延迟启动的（aa 2026-12-09：点测延迟
+  // kav2：服务是不是只为测延迟启动的（aa 2026-12-09：点测延迟
   // 不应变成已连接、不应开系统代理；只有双击节点才连接）。测延迟的
   // 表在启动服务前设 true，测完断开服务时设 false；首页据此不把
   // “已连接”、图标转动当成用户已连接来显示。用户双击节点连接时也
@@ -96,7 +96,7 @@ class Biz {
       return false;
     }
     final tcontext = Translations.of(context);
-    // karing-v2：测延迟不弹“连接中”（aa 2026-12-23，这步多余）。
+    // kav2：测延迟不弹“连接中”（aa 2026-12-23，这步多余）。
     if (showConnecting) {
       DialogUtils.showLoadingDialog(context, text: tcontext.meta.connecting);
     }

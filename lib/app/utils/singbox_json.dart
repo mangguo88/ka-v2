@@ -29,7 +29,7 @@ enum SingboxOutboundType {
   tuic(name: "tuic"),
   tor(name: "tor"),
   ssh(name: "ssh"),
-  // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
+  // kav2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
   anytls(name: "anytls"),
   naive(name: "naive");
 
@@ -3568,7 +3568,7 @@ class SingboxJsonOutboundTrojanOptions extends SingboxJsonServerOptions {
   }
 }
 
-// karing-v2：第 82 点：Anytls 出站（aa 2026-12-11：一比一补全）。
+// kav2：第 82 点：Anytls 出站（aa 2026-12-11：一比一补全）。
 // sing-box 1.11+ 原生支持，字段只有密码 + TLS。给导入链路用
 // （ClashToSingbox.convert → SingboxJsonOptions），编辑器是
 // _editServer，不走这里的 getWidgetOptions（沿用基类的）。
@@ -3623,7 +3623,7 @@ class SingboxJsonOutboundAnytlsOptions extends SingboxJsonServerOptions {
   }
 }
 
-// karing-v2：第 82 点：Naive 出站（aa 2026-12-11：一比一补全）。
+// kav2：第 82 点：Naive 出站（aa 2026-12-11：一比一补全）。
 // sing-box 1.13+ 原生支持。字段按 sing-box naive 出站文档；
 // tls 只认 server_name/证书/ECH（见 _editServer 里的处理）。
 class SingboxJsonOutboundNaiveOptions extends SingboxJsonServerOptions {
@@ -5347,10 +5347,10 @@ class SingboxJsonOptions {
   SingboxJsonOutboundTUICOptions? tuic;
   SingboxJsonOutboundTorOptions? tor;
   SingboxJsonOutboundSSHOptions? ssh;
-  // karing-v2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
+  // kav2：第 82 点：Anytls 与 Naive（aa 2026-12-11：一比一补全）。
   SingboxJsonOutboundAnytlsOptions? anytls;
   SingboxJsonOutboundNaiveOptions? naive;
-  // karing-v2 (aa 2026-12-28)：tsubasa 等无专用结构的字段原样带出。
+  // kav2 (aa 2026-12-28)：tsubasa 等无专用结构的字段原样带出。
   Map<String, dynamic>? extra;
 
   SingboxJsonOptions(
@@ -5407,7 +5407,7 @@ class SingboxJsonOptions {
     if (ssh != null) {
       ret.addAll(ssh!.toJson());
     }
-    // karing-v2：第 82 点：Anytls 与 Naive。
+    // kav2：第 82 点：Anytls 与 Naive。
     if (anytls != null) {
       ret.addAll(anytls!.toJson());
     }
@@ -5474,7 +5474,7 @@ class SingboxJsonOptions {
       case "ssh":
         ssh = SingboxJsonOutboundSSHOptions.fromJsonStatic(map);
         break;
-      // karing-v2：第 82 点：Anytls 与 Naive。
+      // kav2：第 82 点：Anytls 与 Naive。
       case "anytls":
         anytls = SingboxJsonOutboundAnytlsOptions.fromJsonStatic(map);
         break;
@@ -5558,7 +5558,7 @@ class SingboxJsonOptions {
     if (ssh != null) {
       return ssh!.getWidgetOptions(context, setstate);
     }
-    // karing-v2：第 82 点：Anytls 与 Naive（沿用基类的服务器/端口项）。
+    // kav2：第 82 点：Anytls 与 Naive（沿用基类的服务器/端口项）。
     if (anytls != null) {
       return anytls!.getWidgetOptions(context, setstate);
     }

@@ -6,7 +6,7 @@ abstract final class AppUtils {
   static Future<String> getPackgetVersion() async {
     try {
       PackageInfo packageInfo = await PackageInfo.fromPlatform();
-      // karing-v2: CI builds already carry the build number as the
+      // kav2: CI builds already carry the build number as the
       // last version component (1.2.27.<build>); don't duplicate it.
       // Windows: productVersion has no "+<build>", so buildNumber is
       // empty and version already is 1.2.27.<build> — appending
@@ -39,7 +39,7 @@ abstract final class AppUtils {
   }
 
   static String getId() {
-    // karing-v2: Android applicationId is com.mangguo.kav2;
+    // kav2: Android applicationId is com.mangguo.kav2;
     // per-app lists must match the real package (2026-12-16).
     if (Platform.isAndroid) {
       return "com.mangguo.kav2";

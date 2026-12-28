@@ -98,17 +98,17 @@ class RemoteConfig {
   static const String kDefaultFaq = "https://github.com/mangguo88/kav2";
   static const String kDefaultRulesets =
       "https://github.com/KaringX/karing-ruleset";
-  // karing-v2：更新下载指向自己的仓库，不跳上游 karing.app（aa 2026-12-19）。
+  // kav2：更新下载指向自己的仓库，不跳上游 karing.app（aa 2026-12-19）。
   static const String kDefaultDownload =
       "https://github.com/mangguo88/kav2/releases";
-  // karing-v2：Telegram 群链接取消（aa 2026-12-09：不要了）。
+  // kav2：Telegram 群链接取消（aa 2026-12-09：不要了）。
   // 原来是上游 Karing 的群 https://t.me/KaringApp，现在默认值改空；
   // 界面上已没有任何地方用 remoteConfig.telegram（第 20 点已删
   // “联系我们”），字段和序列化留着无害，兼容旧配置。
   static const String kDefaultTelegram = "";
   static const String kDefaultFollow = "https://github.com/KaringX/karing";
   static const String kDefaultHtmlTools = "https://tools.karing.app/";
-  // karing-v2：机场登录残留删除（aa 2026-12-20），默认连接地址改空。
+  // kav2：机场登录残留删除（aa 2026-12-20），默认连接地址改空。
   static const String kDefaultConnect = "";
   static const String kDefaultDnsLeakDetection = "https://browserleaks.com/dns";
   static const String kDefaultProxyLeakDetection =

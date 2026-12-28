@@ -54,7 +54,7 @@ class NoticeItem {
 
 class Notice {
   String latestCheck = "";
-  // karing-v2：有新版发布时记下新版号和当时正在用的版本号，
+  // kav2：有新版发布时记下新版号和当时正在用的版本号，
   // 关于页据此在版本号前面显示“更新”（aa 2026-12-23）；装了
   // 新版后当前版本号变了，这个标记就不再显示。
   String latestVersionTag = "";
@@ -221,7 +221,7 @@ class NoticeLoadAndCheck {
         return;
       }
       _duration = _checkDuration;
-      // karing-v2：第 59 点更正（aa 2026-12-11 19:34）：远端通知
+      // kav2：第 59 点更正（aa 2026-12-11 19:34）：远端通知
       // notice2.json 里有标题与内容都空的占位条目（Windows 那条），
       // 之前直接插进列表，通知页里多一条空白。标题与内容都空就不插。
       if (gnotice.data!.title.isEmpty && gnotice.data!.content.isEmpty) {
@@ -286,7 +286,7 @@ class NoticeManager {
     _selfNotice.filePath = await PathUtils.noticeFilePath();
     _selfNotice.checkUpdate = _onCheckUpdate;
     await _selfNotice.load();
-    // karing-v2：第 59 点更正（aa 2026-12-11 19:34：我理解错了，不是
+    // kav2：第 59 点更正（aa 2026-12-11 19:34：我理解错了，不是
     // 取消这条通知，是把空白通知改成法律声明与隐私政策内容）。恢复第
     // 38 点的 _seedFirstUseNotice：首次使用在通知列表为空时种一条
     // “隐私政策与法律声明”通知（标题 + 全文内容），本地生成、不走
@@ -319,7 +319,7 @@ class NoticeManager {
     return [_selfNotice.notice];
   }
 
-  // karing-v2：有新版发布、且还没装上时返回 true，关于页在
+  // kav2：有新版发布、且还没装上时返回 true，关于页在
   // 版本号前面显示“更新”二字（aa 2026-12-23）。
   static bool hasNewVersion(String currentVersion) {
     final notice = _selfNotice.notice;
@@ -358,7 +358,7 @@ class NoticeManager {
       "本项目可能因法律法规、行业标准或业务变化等原因，不定期更新本声明，或停止分享本项目，恕不另行通知。请定期查阅本声明，以了解最新内容。";
 
   static void _seedFirstUseNotice() {
-    // karing-v2：通知内容对应法律声明新版（aa 2026-12-23），已有
+    // kav2：通知内容对应法律声明新版（aa 2026-12-23），已有
     // 这条通知的直接更新正文，不重复种一条。
     for (var item in _selfNotice.notice.items) {
       if (item.title == "隐私政策与法律声明") {
@@ -386,7 +386,7 @@ class NoticeManager {
 
   static bool _checkingNewVersion = false;
 
-  // karing-v2：以后有新版发布自动发一条通知并附项目地址跳转链接
+  // kav2：以后有新版发布自动发一条通知并附项目地址跳转链接
   // （aa 2026-12-23）。查自己仓库 kav2 的 Releases 最新版；首次
   // 只记基线不通知已有版本，之后发布的新版每个版本只通知一次，
   // 点通知跳项目地址（Releases 页）。
