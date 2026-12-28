@@ -816,6 +816,10 @@ class FlutterVpnService {
     _prevUploadTotal = 0;
     _prevDownloadTotal = 0;
     _prevTrafficAt = null;
+    // karing-v2 (aa 2026-12-28 全面排查)：Windows stop 也清直连
+    // 累计，不然重连后总量归零、direct 还是上一会话的，proxy
+    // 总量为负显示空白（安卓分支本来就清）。
+    _directConnMax.clear();
     _serviceStartTime = null;
     _fireState(FlutterVpnServiceState.disconnected, const {'reason': 'stop'});
   }

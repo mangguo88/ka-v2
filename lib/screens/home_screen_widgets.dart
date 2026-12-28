@@ -5274,8 +5274,19 @@ class ServerTableCardState extends State<ServerTableCard> {
   Future<void> _testSelected(List<ProxyConfig> selected) async {
     final xrayServers =
         selected.where((e) => XrayCoreManager.useXray(e)).toList();
-    final normalServers =
-        selected.where((e) => !XrayCoreManager.useXray(e)).toList();
+    // karing-v2 (aa 2026-12-28 全面排查)：多选测延迟把 tsubasa
+    // 分出来直测，不起 test-only 服务（同单测/分组口径）。
+    final tsubasaServers =
+        selected.where((e) => e.type == "tsubasa").toList();
+    final normalServers = selected
+        .where((e) => !XrayCoreManager.useXray(e) && e.type != "tsubasa")
+        .toList();
+    for (final item in tsubasaServers) {
+      if (!mounted) {
+        return;
+      }
+      await _testOne(item);
+    }
     for (final item in xrayServers) {
       if (!mounted) {
         return;

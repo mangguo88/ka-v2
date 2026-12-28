@@ -252,7 +252,8 @@ class VPNService {
                 "last=${TsubasaCoreManager.lastExitInfo}");
             final err = await _ensureTsubasaNative();
             if (err == null && TsubasaCoreManager.isRunning) {
-              _tsubasaReviveTries = 0;
+              // 不清零：起来几秒就死的隧道会无限复活。计数只在
+              // 健康检查确认隧道持续在跑时（下面 else 路径）清。
               Log.w("VPNService health: tsubasa tunnel revived");
             } else {
               Log.w("VPNService health: tsubasa revive failed "

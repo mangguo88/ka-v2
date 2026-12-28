@@ -772,7 +772,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       item.metadata.host = "tsubasa 隧道未运行";
       item.metadata.destinationPort = "";
       item.metadata.protocol = "tun";
-      con.connectionsIn = [item];
+      // 提示项追加不替换，国内直连的真实连接不消失。
+      con.connectionsIn = [item, ...con.connectionsIn];
     }
     _connectionsNotifier.value = con.connectionsIn;
     if (con.startTime != null) {

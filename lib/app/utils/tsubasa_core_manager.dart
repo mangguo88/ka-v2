@@ -368,6 +368,13 @@ class TsubasaCoreManager {
         final s = await Socket.connect("127.0.0.1", socksPort,
             timeout: const Duration(milliseconds: 50));
         await s.close();
+        // karing-v2 (aa 2026-12-28 全面排查)：10820 能连上不等于
+        // 自己拉起的进程在监听——孤儿 yamabiko/别的程序占口时新
+        // 进程 bind 失败退出，连上的却是旧配置。确认进程还活着。
+        await Future.delayed(const Duration(milliseconds: 150));
+        if (exited) {
+          break;
+        }
         _lastExitInfo = "";
         _diag("startSocks ok pid=${process.pid}");
         return null;
@@ -377,6 +384,16 @@ class TsubasaCoreManager {
     }
     await Future.delayed(const Duration(milliseconds: 50));
     _diag("startSocks failed exited=$exited stderr=${_stderrTail.trim()}");
+    // 失败清理：不 kill 不清状态的话之后同节点启动直接假成功、
+    // 健康检查看 isRunning 为真不复活，绿着指向死口。
+    if (identical(_process, process)) {
+      _process = null;
+      _currentTag = "";
+      _currentFingerprint = "";
+    }
+    try {
+      process.kill();
+    } catch (_) {}
     return "yamabiko 启动失败：${_stderrTail.trim()}";
   }
 
@@ -506,14 +523,38 @@ class TsubasaCoreManager {
   /// 真测延迟：隧道已在跑就直接请求测速地址（流量进 TUN）；
   /// 没跑就临时拉起 yamabiko SOCKS 模式，经隧道请求后关掉。
   /// 成功返回毫秒，失败返回 null。
+  // karing-v2 (aa 2026-12-28 全面排查)：tsubasa 测延迟全局串行。
+  // 并行临时实例同配置文件、同内层地址互相踩，延迟记错节点。
+  static Future<void> _latencyQueue = Future.value();
+
   static Future<int?> testLatency(
+      ProxyConfig server, String url, int timeoutSec) {
+    final run = _latencyQueue.then((_) => _testLatencyInner(server, url, timeoutSec));
+    _latencyQueue = run.then((_) {}, onError: (_) {});
+    return run;
+  }
+
+  static Future<int?> _testLatencyInner(
+      ProxyConfig server, String url, int timeoutSec) async {
+    try {
+      return await _testLatencyBody(server, url, timeoutSec);
+    } catch (err) {
+      Log.w("tsubasa testLatency: $err");
+      return null;
+    }
+  }
+
+  static Future<int?> _testLatencyBody(
       ProxyConfig server, String url, int timeoutSec) async {
     if (!Platform.isWindows) return null;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return null;
     final timeout = Duration(seconds: timeoutSec.clamp(3, 15));
-    if (_process != null) {
-      // SOCKS 通道在跑：经它测真往返，不拉第二个 yamabiko。
+    if (_process != null &&
+        _currentFingerprint == _fingerprintOf(server)) {
+      // SOCKS 通道在跑且就是这个节点：经它测真往返。
+      // 隧道跑的是别的 tsubasa 节点时不能拿它的延迟记到这个
+      // 节点头上，走下面临时实例测自己的。
       return _httpDelayViaSocks(socksPort, uri, timeout);
     }
     final exe = exePath();
