@@ -7960,6 +7960,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (server.tag == _hoveredTag) {
       return ThemeDefine.webRowHover(context);
     }
+    if (ThemeDefine.isCardRowLayout && !isAlt) {
+      return ThemeDefine.webPanel(context);
+    }
     return isAlt ? ThemeDefine.webRowAlt(context) : Colors.transparent;
   }
 
@@ -7991,8 +7994,38 @@ class ServerTableCardState extends State<ServerTableCard> {
           });
         }
       },
-      child: Material(
-        color: _rowBg(server, isAlt),
+      child: Container(
+        margin: ThemeDefine.isCardRowLayout
+            ? EdgeInsets.fromLTRB(8, ThemeDefine.appearanceTheme()!.rowGap / 2,
+                8, ThemeDefine.appearanceTheme()!.rowGap / 2)
+            : EdgeInsets.zero,
+        decoration: BoxDecoration(
+          color: _rowBg(server, isAlt),
+          borderRadius: BorderRadius.circular(
+              ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
+          border: ThemeDefine.isCardRowLayout
+              ? Border.all(
+                  color: ThemeDefine.appearanceLayout == "neon"
+                      ? ThemeDefine.accentColor(context).withValues(alpha: 0.65)
+                      : ThemeDefine.webBorderSoft(context))
+              : null,
+          boxShadow: const {"glass", "neon", "apple", "warm"}
+                  .contains(ThemeDefine.appearanceLayout)
+              ? [
+                  BoxShadow(
+                    color: ThemeDefine.accentColor(context)
+                        .withValues(alpha: ThemeDefine.appearanceLayout == "neon" ? 0.28 : 0.10),
+                    blurRadius: ThemeDefine.appearanceLayout == "neon" ? 12 : 8,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+              : null,
+        ),
+        child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(
+            ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
             // kav2：已选中的节点（当前节点，实心主题色底）鼠标放上去
             // 时背景色不要消失（aa 2026-12-08）。InkWell 的 hoverColor
@@ -8064,11 +8097,14 @@ class ServerTableCardState extends State<ServerTableCard> {
             },
             onSecondaryTap: () => _showRowMenu(server),
             child: Container(
-              height: 40,
+              height: ThemeDefine.appearanceTheme()?.rowHeight ?? 40,
               decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: ThemeDefine.webBorder(context)),
-                ),
+                border: ThemeDefine.isCardRowLayout
+                    ? null
+                    : Border(
+                        bottom:
+                            BorderSide(color: ThemeDefine.webBorder(context)),
+                      ),
               ),
               child: Row(
                 children: [
@@ -8137,6 +8173,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             ),
           ),
         ),
+        ),
       );
   }
 
@@ -8180,7 +8217,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                   context,
                 ).withAlpha(tableAlpha),
                 border: Border.all(color: ThemeDefine.webBorder(context)),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
               ),
               // kav2：九宫格栏上下边距缩短（aa 2026-12-08）。
               // 栏上面板顶边距 8→4，只在九宫格视图下生效，表格视图
@@ -8260,7 +8297,12 @@ class ServerTableCardState extends State<ServerTableCard> {
   Widget _buildTable(bool narrowTable, double tableWidth) {
     final header = Container(
       key: _headerKey,
+      margin: ThemeDefine.isCardRowLayout
+          ? const EdgeInsets.fromLTRB(8, 8, 8, 2)
+          : EdgeInsets.zero,
       decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(
+            ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
         color: ThemeDefine.webThead(
           context,
         ).withAlpha(SettingManager.getConfig().uiScreen.getServerTableAlpha()),

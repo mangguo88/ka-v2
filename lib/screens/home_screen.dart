@@ -2554,6 +2554,93 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     super.dispose();
   }
 
+  bool get _effectiveLeftToolbar {
+    final layout = ThemeDefine.appearanceLayout;
+    if (layout == "topnav" || layout == "pro") return false;
+    if (layout != "default") return true;
+    return SettingManager.getConfig().ui.toolbarPosition == "left";
+  }
+
+  Widget _layoutStatusBar() {
+    final layout = ThemeDefine.appearanceLayout;
+    if (layout == "default" || layout == "pro" || layout == "navy") {
+      return _buildStatusBar();
+    }
+    final bar = Container(
+      decoration: BoxDecoration(
+        color: ThemeDefine.webToolbar(context),
+        border: Border.all(color: ThemeDefine.webBorder(context)),
+        borderRadius: BorderRadius.circular(
+            layout == "forest" ? 999 : ThemeDefine.appearanceRadius),
+        boxShadow: [
+          BoxShadow(
+              color: ThemeDefine.accentColor(context).withValues(alpha: 0.18),
+              blurRadius: 14,
+              offset: const Offset(0, 3))
+        ],
+      ),
+      child: _buildStatusBar(),
+    );
+    if (layout == "forest") {
+      // J: bottom floating dock, centred, not full width.
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Center(
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760), child: bar),
+        ),
+      );
+    }
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: bar);
+  }
+
+  Widget _themeDataCards(int nodeCount, int groupCount) {
+    // E: top-nav data cards row (no search, aa removed it).
+    Widget card(String label, String value, IconData icon) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: ThemeDefine.webPanel(context),
+              border: Border.all(color: ThemeDefine.webBorderSoft(context)),
+              borderRadius:
+                  BorderRadius.circular(ThemeDefine.appearanceRadius),
+            ),
+            child: Row(children: [
+              Icon(icon, color: ThemeDefine.accentColor(context), size: 20),
+              const SizedBox(width: 10),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 11, color: ThemeDefine.webDim(context))),
+                Text(value,
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: ThemeDefine.bodyTextColor(context))),
+              ]),
+            ]),
+          ),
+        );
+    final latency = _currentServer.latency.isEmpty
+        ? "—"
+        : "${_currentServer.latency} ms";
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+      child: Row(children: [
+        card("节点", "$nodeCount", Icons.dns_outlined),
+        const SizedBox(width: 10),
+        card("分组", "$groupCount", Icons.folder_outlined),
+        const SizedBox(width: 10),
+        card("当前延迟", latency, Icons.speed_outlined),
+        const SizedBox(width: 10),
+        card("当前节点",
+            _currentServer.tag.isEmpty ? "未选择" : _currentServer.tag,
+            Icons.shield_outlined),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -2655,7 +2742,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             // 左侧栏两种模式）。left 时工具栏竖着放左边、分组胶囊留
             // 在主区顶部；top 时就是原来的顶栏。表格/右侧栏/状态栏
             // 两边共用同一份，不分叉。
-            child: SettingManager.getConfig().ui.toolbarPosition == "left"
+            child: _effectiveLeftToolbar
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -2689,10 +2776,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                     child: Padding(
                                       // kav2：节点面板边距（aa 2026-12-09：左右
                                       // 12→2，上边 8→6 再往上移 2px），下边 8 不动。
-                                      padding: const EdgeInsets.fromLTRB(
-                                        2,
+                                      padding: EdgeInsets.fromLTRB(
+                                        ThemeDefine.isCardRowLayout ? 10 : 2,
                                         6,
-                                        2,
+                                        ThemeDefine.isCardRowLayout ? 10 : 2,
                                         8,
                                       ),
                                       child: ServerTableCard(
@@ -2721,7 +2808,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                             ),
                             // kav2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
                             // 测当前节点延迟）。
-                            _buildStatusBar(),
+                            _layoutStatusBar(),
                           ],
                         ),
                       ),
@@ -2732,6 +2819,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       // kav2：v2rayN 风格顶栏（品牌图标 + 视图切换 + 测延迟 +
                       // 代理/TUN 开关 + 代理模式 + 主题切换 + 设置）。
                       _buildTopBar(hasSettingBadge),
+                      if (ThemeDefine.appearanceLayout == "topnav")
+                        _themeDataCards(
+                            tableServers.length, tableGroups.length),
                       Expanded(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2743,8 +2833,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                               // 卡片，键盘上下键翻页行为不变。
                               child: Padding(
                                 // kav2：节点面板边距 2/6/2/8（aa 2026-12-09）。
-                                padding:
-                                    const EdgeInsets.fromLTRB(2, 6, 2, 8),
+                                padding: EdgeInsets.fromLTRB(
+                                    ThemeDefine.isCardRowLayout ? 10 : 2,
+                                    6,
+                                    ThemeDefine.isCardRowLayout ? 10 : 2,
+                                    8),
                                 child: ServerTableCard(
                                   key: _tableKey,
                                   servers: tableServers,
@@ -2770,7 +2863,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       ),
                       // kav2：底部状态栏（连接开关 + 当前节点与延迟 + 本地端口 +
                       // 测当前节点延迟）。
-                      _buildStatusBar(),
+                      _layoutStatusBar(),
                     ],
                   ),
           ),
@@ -3226,12 +3319,31 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       fontWeight: ThemeDefine.kFontWeightBody,
       color: ThemeDefine.bodyTextColor(context),
     );
+    final layout = ThemeDefine.appearanceLayout;
     return Container(
-      width: 64,
+      width: layout == "navy"
+          ? 52
+          : layout == "apple"
+              ? 84
+              : layout == "glass"
+                  ? 72
+                  : 64,
+      margin: const {"glass", "apple", "warm", "forest"}.contains(layout)
+          ? const EdgeInsets.fromLTRB(10, 10, 0, 10)
+          : EdgeInsets.zero,
       padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
-        border: Border(right: BorderSide(color: ThemeDefine.webBorder(context))),
+        borderRadius: const {"glass", "apple", "warm", "forest"}
+                .contains(layout)
+            ? BorderRadius.circular(ThemeDefine.appearanceRadius)
+            : BorderRadius.zero,
+        border: Border(
+            right: BorderSide(
+                color: layout == "navy" || layout == "neon"
+                    ? ThemeDefine.accentColor(context)
+                    : ThemeDefine.webBorder(context),
+                width: layout == "navy" ? 1.5 : 1)),
       ),
       child: Column(
         children: [
@@ -3365,7 +3477,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // kav2：竖排（左侧栏）时图标加大（aa 2026-12-12）：
     // 图标 16→20、按钮 24→32、内边距 4→6；横排保持原样。
     final vertical =
-        SettingManager.getConfig().ui.toolbarPosition == "left";
+        _effectiveLeftToolbar;
     return Tooltip(
       message: tooltip,
       child: IconButton(
@@ -3844,10 +3956,30 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// kav2：右侧栏一栏显示全部内容（aa 2026-12-19：三栏改一栏、
   /// 每条信息横线分隔；连接信息也在这里显示）。
   Widget _buildRightPanel() {
-    final theme = Theme.of(context);
+    return Container(
+      margin: ThemeDefine.isCardRowLayout
+          ? const EdgeInsets.fromLTRB(0, 6, 10, 8)
+          : EdgeInsets.zero,
+      decoration: BoxDecoration(
+        color: ThemeDefine.webPanel(context),
+        border: ThemeDefine.isCardRowLayout
+            ? Border.all(color: ThemeDefine.webBorderSoft(context))
+            : null,
+        borderRadius: BorderRadius.circular(
+            ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(
+            ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
+        child: _buildRightPanelInner(),
+      ),
+    );
+  }
+
+  Widget _buildRightPanelInner() {
     return Container(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
+        color: ThemeDefine.webPanel(context),
       ),
       child: Column(
         children: [
