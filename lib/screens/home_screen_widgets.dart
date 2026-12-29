@@ -2871,6 +2871,14 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
     }
   }
 
+  bool get _themedPill => ThemeDefine.appearanceLayout != "default";
+  double get _pillRadius =>
+      const {"pro", "navy"}.contains(ThemeDefine.appearanceLayout)
+          ? 4
+          : _themedPill
+              ? 999
+              : 4;
+
   Widget _pill(String label, String groupid, {bool isAll = false}) {
     final selected = groupid == widget.currentGroupId;
     final accent = ThemeDefine.accentColor(context);
@@ -2898,14 +2906,15 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             }
           : null,
       onDoubleTap: Platform.isAndroid ? () => _showGroupMenu(groupid) : null,
-      borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
+      borderRadius: BorderRadius.circular(_pillRadius),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 26),
+        constraints: BoxConstraints(minHeight: _themedPill ? 34 : 26),
         margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        padding: EdgeInsets.symmetric(
+            horizontal: _themedPill ? 16 : 12, vertical: _themedPill ? 7 : 2),
         decoration: BoxDecoration(
           color: selected ? accent : ThemeDefine.webPanel(context),
-          borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
+          borderRadius: BorderRadius.circular(_pillRadius),
           border: Border.all(
             color: selected ? accent : ThemeDefine.webBorder(context),
           ),
@@ -2978,8 +2987,8 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
               // 又带 alignment: center，在 Wrap 里会撑满整行宽、
               // 一个加号占一整行，跟 _pill 同款 bug）；定死尺寸后
               // alignment 只把加号居中在 32x26 框里，不再撑宽。
-              width: 32,
-              height: 26,
+              width: _themedPill ? 36 : 32,
+              height: _themedPill ? 36 : 26,
               decoration: BoxDecoration(
                 // kav2：“+”新建分组默认绿色底、白加号，跟激活的
                 // “所有”胶囊同色（aa 2026-12-06 定）。
@@ -3326,6 +3335,16 @@ class ServerTableCardState extends State<ServerTableCard> {
     ("group", "分组", 60),
     ("latency", "延迟", 105),
   ];
+
+  // Themed panels (aa 2026-12-29): preview layouts show only
+  // index/type/alias/address/port/latency; transport/TLS/group
+  // columns belong to the default panel only.
+  static bool get _themed => ThemeDefine.appearanceLayout != "default";
+  static List<(String, String, double)> get _visibleColumns => _themed
+      ? _columns
+          .where((c) => !{"transport", "tls", "group"}.contains(c.$1))
+          .toList()
+      : _columns;
 
   final Map<String, double> _widths = {};
   List<ProxyConfig> _orderedServers = [];
@@ -7677,6 +7696,15 @@ class ServerTableCardState extends State<ServerTableCard> {
             // 变为 10 + 32 + 2 = 44；表头两颗图标间隔 14，排序框
             // 起点 = 6 + 24 + 14 = 44，仍与 ⚡ 同一条竖线。两个对
             // 齐都保留。
+            if (_themed)
+              Padding(
+                padding: const EdgeInsets.only(left: 6, right: 2),
+                child: Text("延迟",
+                    style: TextStyle(
+                        fontSize: ThemeDefine.scaledFontSize(13),
+                        fontWeight: ThemeDefine.kFontWeightBody,
+                        color: ThemeDefine.webDim(context))),
+              ),
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: SizedBox(
@@ -7710,20 +7738,20 @@ class ServerTableCardState extends State<ServerTableCard> {
                   style: TextStyle(
                     fontSize: ThemeDefine.scaledFontSize(13),
                     fontWeight: ThemeDefine.kFontWeightBody,
-                    color: ThemeDefine.bodyTextColor(context),
+                    color: _themed ? ThemeDefine.webDim(context) : ThemeDefine.bodyTextColor(context),
                   ),
                 ),
               ),
             ),
           // kav2：数列栏不给拖列宽手柄（固定窄栏），只留一条 1px
           // 分隔线；其他列照旧。
-          if (key == "index")
+          if (key == "index" && !_themed)
             Container(
               width: 1,
               height: 18,
               color: ThemeDefine.webBorder(context),
             ),
-          if (key != "index" && !isLast) ...[
+          if (key != "index" && !isLast && !_themed) ...[
             MouseRegion(
               cursor: SystemMouseCursors.resizeColumn,
               // kav2：拖列宽优先于表格横向滑动（aa 2026-12-15：
@@ -7786,7 +7814,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       // kav2：单元格 padding 8px 10px（网页版）；数列栏左右只留
       // 4px（窄栏，3 位数字刚好放下）。
       padding: padding,
-      decoration: isLast
+      decoration: isLast || _themed
           ? null
           : BoxDecoration(
               border: Border(
@@ -7834,8 +7862,14 @@ class ServerTableCardState extends State<ServerTableCard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: ThemeDefine.webProtoBg(context),
-        borderRadius: BorderRadius.circular(5),
+        color: ThemeDefine.appearanceLayout == "navy"
+            ? Colors.transparent
+            : ThemeDefine.webProtoBg(context),
+        border: ThemeDefine.appearanceLayout == "navy"
+            ? Border.all(color: ThemeDefine.accentColor(context))
+            : null,
+        borderRadius: BorderRadius.circular(
+            ThemeDefine.appearanceLayout == "navy" ? 2 : 999),
       ),
       child: Text(
         type.toLowerCase(),
@@ -7944,6 +7978,13 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 底区分开；多选行文字仍是正文色，浅色底上对比度足够。
   Color _rowBg(ProxyConfig server, bool isAlt) {
     if (server.tag == widget.currentTag) {
+      if (_themed) {
+        final a = const {"glass", "forest", "neon"}
+                .contains(ThemeDefine.appearanceLayout)
+            ? 0.38
+            : 0.18;
+        return ThemeDefine.accentColor(context).withValues(alpha: a);
+      }
       return ThemeDefine.accentColor(context);
     }
     // kav2：单点节点显示淡绿色（aa 2026-12-08：单点节点要能看
@@ -7960,7 +8001,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (server.tag == _hoveredTag) {
       return ThemeDefine.webRowHover(context);
     }
-    if (ThemeDefine.isCardRowLayout && !isAlt) {
+    if (ThemeDefine.isCardRowLayout) {
       return ThemeDefine.webPanel(context);
     }
     return isAlt ? ThemeDefine.webRowAlt(context) : Colors.transparent;
@@ -7970,7 +8011,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     // kav2：选中行实心主题色底（网页版效果图），文字黑色粗体
     // （浅色纯黑、深色纯白）；延迟数字保持绿/黄/红不变色。
     final selected = server.tag == widget.currentTag;
-    final Color textColor = selected
+    final Color textColor = selected && !_themed
         ? ThemeDefine.selectedTextColor(context)
         : ThemeDefine.bodyTextColor(context);
     // kav2：行背景改由 _rowBg（Material 色）统一算，InkWell
@@ -8155,15 +8196,18 @@ class ServerTableCardState extends State<ServerTableCard> {
                     'port',
                     _cellText(server.serverport.toString(), color: textColor),
                   ),
-                  _cell(
+                  if (!_themed)
+                    _cell(
                     'transport',
                     _cellText(_transportOf(server), color: textColor),
                   ),
-                  _cell(
+                  if (!_themed)
+                    _cell(
                     'tls',
                     _cellText(_tlsOf(server), color: textColor),
                   ),
-                  _cell(
+                  if (!_themed)
+                    _cell(
                     'group',
                     _cellText(_groupRemark(server.groupid), color: textColor),
                   ),
@@ -8201,9 +8245,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
-            final tableWidth =
-                24.0 +
-                _widths.values.fold<double>(0.0, (a, b) => a + b);
+            final tableWidth = 24.0 +
+                _visibleColumns.fold<double>(
+                    0.0, (a, c) => a + (_widths[c.$1] ?? c.$3));
             // kav2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
             // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
@@ -8213,11 +8257,18 @@ class ServerTableCardState extends State<ServerTableCard> {
                 .getServerTableAlpha();
             return Container(
               decoration: BoxDecoration(
-                color: ThemeDefine.webPanel(
-                  context,
-                ).withAlpha(tableAlpha),
-                border: Border.all(color: ThemeDefine.webBorder(context)),
-                borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
+                color: ThemeDefine.appearanceLayout == "topnav"
+                    ? ThemeDefine.webPanel(context)
+                    : _themed
+                        ? Colors.transparent
+                        : ThemeDefine.webPanel(context).withAlpha(tableAlpha),
+                border: _themed && ThemeDefine.appearanceLayout != "topnav"
+                    ? null
+                    : Border.all(color: ThemeDefine.webBorder(context)),
+                borderRadius: BorderRadius.circular(
+                    ThemeDefine.appearanceLayout == "topnav"
+                        ? 16
+                        : ThemeDefine.appearanceRadius),
               ),
               // kav2：九宫格栏上下边距缩短（aa 2026-12-08）。
               // 栏上面板顶边距 8→4，只在九宫格视图下生效，表格视图
@@ -8303,20 +8354,26 @@ class ServerTableCardState extends State<ServerTableCard> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(
             ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
-        color: ThemeDefine.webThead(
-          context,
-        ).withAlpha(SettingManager.getConfig().uiScreen.getServerTableAlpha()),
-        border: Border(
-          bottom: BorderSide(color: ThemeDefine.webBorder(context)),
-        ),
+        color: _themed
+            ? Colors.transparent
+            : ThemeDefine.webThead(context).withAlpha(
+                SettingManager.getConfig().uiScreen.getServerTableAlpha()),
+        border: ThemeDefine.isCardRowLayout
+            ? null
+            : Border(
+                bottom: BorderSide(
+                    color: ThemeDefine.appearanceLayout == "navy"
+                        ? ThemeDefine.accentColor(context)
+                        : ThemeDefine.webBorder(context)),
+              ),
       ),
       child: Row(
         children: [
-          for (int i = 0; i < _columns.length; i++)
+          for (int i = 0; i < _visibleColumns.length; i++)
             _headerCell(
-              _columns[i].$1,
-              _columns[i].$2,
-              isLast: i == _columns.length - 1,
+              _visibleColumns[i].$1,
+              _visibleColumns[i].$2,
+              isLast: i == _visibleColumns.length - 1,
             ),
         ],
       ),
