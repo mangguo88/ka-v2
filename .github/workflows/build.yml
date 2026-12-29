@@ -99,6 +99,23 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/vpn-service/android/libs"
           cp libbox.aar "$GITHUB_WORKSPACE/vpn-service/android/libs/libbox.aar"
           ls -la "$GITHUB_WORKSPACE/vpn-service/android/libs/"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Build yamabiko Android core (tsubasa, official v312.25)
+        run: |
+          # kav2 (aa 2026-12-29 scheme A): same official core as
+          # Windows, cross-compiled as libyamabiko.so in jniLibs
+          # and exec'd from nativeLibraryDir in socks-listen mode.
+          # CGO=1 with NDK clang so Go uses the Android resolver.
+          git clone --depth 1 --branch v312.25 https://github.com/AFK-in-RL/yamabiko.git /tmp/yamabiko
+          NDK_BIN="$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a"
+          cd /tmp/yamabiko
+          CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$NDK_BIN/aarch64-linux-android26-clang" go build -trimpath -buildmode=pie -ldflags="-s -w -X github.com/AFK-in-RL/tsubasa/version.Version=312.25" -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libyamabiko.so" ./cmd/yamabiko
+          CGO_ENABLED=1 GOOS=android GOARCH=arm GOARM=7 CC="$NDK_BIN/armv7a-linux-androideabi26-clang" go build -trimpath -buildmode=pie -ldflags="-s -w -X github.com/AFK-in-RL/tsubasa/version.Version=312.25" -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a/libyamabiko.so" ./cmd/yamabiko
+          ls -la "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a"
       - run: flutter pub get
       - name: Restore KAV2 signing keystore
         env:
