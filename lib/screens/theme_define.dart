@@ -12,6 +12,49 @@ class ThemeAccentInfo {
   final Color light;
 }
 
+
+/// kav2：外观主题色板（aa 2026-12-29 选定 A/B/C/D/E/G/J/P，
+/// 当前面板为默认主题）。只换色彩与圆角，不改版面功能；E/G 的
+/// 搜索框按 aa 要求不做。自定义色彩叠加时只替换 accent。
+class AppearanceThemeInfo {
+  const AppearanceThemeInfo({
+    required this.key,
+    required this.name,
+    required this.dark,
+    required this.bg,
+    required this.panel,
+    required this.toolbar,
+    required this.rowAlt,
+    required this.rowHover,
+    required this.thead,
+    required this.border,
+    required this.borderSoft,
+    required this.text,
+    required this.dim,
+    required this.protoBg,
+    required this.protoText,
+    required this.accent,
+    required this.radius,
+  });
+  final String key;
+  final String name;
+  final bool dark;
+  final Color bg;
+  final Color panel;
+  final Color toolbar;
+  final Color rowAlt;
+  final Color rowHover;
+  final Color thead;
+  final Color border;
+  final Color borderSoft;
+  final Color text;
+  final Color dim;
+  final Color protoBg;
+  final Color protoText;
+  final Color accent;
+  final double radius;
+}
+
 class ThemeDefine {
   static const kColorBlue = Colors.blue;
   static final kColorBlueWithAlpha = Colors.blue[400];
@@ -72,6 +115,39 @@ class ThemeDefine {
     ),
   ];
 
+
+  static const List<AppearanceThemeInfo> kAppearanceThemes = [
+    AppearanceThemeInfo(key:"a_dark_glass",name:"A · 深色玻璃",dark:true,bg:Color(0xFF0B1026),panel:Color(0xFF151B33),toolbar:Color(0xFF10172E),rowAlt:Color(0xFF18203C),rowHover:Color(0xFF1E2A4A),thead:Color(0xFF1B2748),border:Color(0xFF2A3A66),borderSoft:Color(0xFF22315A),text:Color(0xFFF2F5FF),dim:Color(0xFF9AA8CC),protoBg:Color(0xFF123B2A),protoText:Color(0xFF4ADE80),accent:Color(0xFF00C853),radius:14),
+    AppearanceThemeInfo(key:"b_apple",name:"B · 苹果极简",dark:false,bg:Color(0xFFF5F5F7),panel:Colors.white,toolbar:Color(0xFFFBFBFD),rowAlt:Color(0xFFF5F5F7),rowHover:Color(0xFFEAF3FF),thead:Color(0xFFEDEEF2),border:Color(0xFFD9DCE3),borderSoft:Color(0xFFE6E8EE),text:Color(0xFF1D1D1F),dim:Color(0xFF6E6E73),protoBg:Color(0xFFE3F0FF),protoText:Color(0xFF0066CC),accent:Color(0xFF0071E3),radius:12),
+    AppearanceThemeInfo(key:"c_neon",name:"C · 霓虹赛博",dark:true,bg:Color(0xFF0D0618),panel:Color(0xFF170B2E),toolbar:Color(0xFF120826),rowAlt:Color(0xFF1D0F3A),rowHover:Color(0xFF2A1450),thead:Color(0xFF241047),border:Color(0xFF4A1D8F),borderSoft:Color(0xFF34156B),text:Color(0xFFF5EEFF),dim:Color(0xFFB39DDB),protoBg:Color(0xFF2A1450),protoText:Color(0xFF00E5FF),accent:Color(0xFFFF00C8),radius:12),
+    AppearanceThemeInfo(key:"d_warm",name:"D · 暖色圆润",dark:false,bg:Color(0xFFFFF6EC),panel:Colors.white,toolbar:Color(0xFFFFEEDD),rowAlt:Color(0xFFFFF1E2),rowHover:Color(0xFFFFE4C7),thead:Color(0xFFFFE0BD),border:Color(0xFFF0C9A0),borderSoft:Color(0xFFF7DCC0),text:Color(0xFF3D2A1A),dim:Color(0xFF8A6D55),protoBg:Color(0xFFFFE4C7),protoText:Color(0xFFC75B00),accent:Color(0xFFF97316),radius:16),
+    AppearanceThemeInfo(key:"e_topnav",name:"E · 顶部导航",dark:false,bg:Color(0xFFEEF0FF),panel:Colors.white,toolbar:Color(0xFFFFFFFF),rowAlt:Color(0xFFF1F2FF),rowHover:Color(0xFFE4E6FF),thead:Color(0xFFE8EAFF),border:Color(0xFFCBD0F5),borderSoft:Color(0xFFDEE1FA),text:Color(0xFF1E1B4B),dim:Color(0xFF6366A3),protoBg:Color(0xFFE0E3FF),protoText:Color(0xFF4338CA),accent:Color(0xFF4F46E5),radius:14),
+    AppearanceThemeInfo(key:"g_pro",name:"G · 专业数据表",dark:true,bg:Color(0xFF0A1628),panel:Color(0xFF0F2038),toolbar:Color(0xFF0C1B30),rowAlt:Color(0xFF12263F),rowHover:Color(0xFF173354),thead:Color(0xFF162E4D),border:Color(0xFF24466B),borderSoft:Color(0xFF1B3656),text:Color(0xFFE6F0FA),dim:Color(0xFF8FB0CC),protoBg:Color(0xFF173354),protoText:Color(0xFF38BDF8),accent:Color(0xFF0284C7),radius:4),
+    AppearanceThemeInfo(key:"j_forest",name:"J · 森林深绿",dark:true,bg:Color(0xFF061A12),panel:Color(0xFF0B2A1C),toolbar:Color(0xFF082216),rowAlt:Color(0xFF0F3524),rowHover:Color(0xFF14452E),thead:Color(0xFF123D29),border:Color(0xFF1E5C3D),borderSoft:Color(0xFF174A31),text:Color(0xFFECFDF3),dim:Color(0xFF8FC7A6),protoBg:Color(0xFF14452E),protoText:Color(0xFFA3E635),accent:Color(0xFF84CC16),radius:14),
+    AppearanceThemeInfo(key:"p_navy_gold",name:"P · 海军鎏金",dark:true,bg:Color(0xFF070D24),panel:Color(0xFF0B1430),toolbar:Color(0xFF091128),rowAlt:Color(0xFF101B3D),rowHover:Color(0xFF16244D),thead:Color(0xFF131F42),border:Color(0xFF8A6D2F),borderSoft:Color(0xFF2A3560),text:Color(0xFFF5EEDD),dim:Color(0xFFA8A29E),protoBg:Color(0xFF1A2447),protoText:Color(0xFFFACC15),accent:Color(0xFFD4A017),radius:4),
+  ];
+
+  static AppearanceThemeInfo? appearanceTheme() {
+    final key = SettingManager.getConfig().ui.appearanceTheme;
+    for (final t in kAppearanceThemes) {
+      if (t.key == key) return t;
+    }
+    return null;
+  }
+
+  static String appearanceThemeName() =>
+      appearanceTheme()?.name ?? "默认主题";
+
+  static Color? customThemeColor() {
+    var v = SettingManager.getConfig().ui.customThemeColor.trim();
+    if (v.startsWith("#")) v = v.substring(1);
+    if (v.length != 6) return null;
+    final n = int.tryParse(v, radix: 16);
+    return n == null ? null : Color(0xFF000000 | n);
+  }
+
+  static double get appearanceRadius => appearanceTheme()?.radius ?? 4;
+
   /// 按 key 取主题色信息，未知 key 回落到默认绿色。
   static ThemeAccentInfo accentInfo(String key) {
     for (final accent in kThemeAccents) {
@@ -92,7 +168,9 @@ class ThemeDefine {
   /// 浅色和深色都用用户在设置页选的主题色；深色下选中行文字仍为白色、
   /// 浅色下为深色文字（见 home_screen_widgets.dart，那边不动）。
   static Color accentColor(BuildContext context) {
-    return accentInfo(SettingManager.getConfig().ui.themeAccent).main;
+    return customThemeColor() ??
+        appearanceTheme()?.accent ??
+        accentInfo(SettingManager.getConfig().ui.themeAccent).main;
   }
 
   /// kav2：九宫格卡片宽度（网页版效果图：默认 164、紧凑 120、宽松 198，
@@ -155,27 +233,38 @@ class ThemeDefine {
       Theme.of(context).brightness == Brightness.light;
 
   static Color webBg(BuildContext context) =>
-      isLightTheme(context) ? kWebBgLight : kWebBgDark;
+      appearanceTheme()?.bg ??
+      (isLightTheme(context) ? kWebBgLight : kWebBgDark);
   static Color webPanel(BuildContext context) =>
-      isLightTheme(context) ? kWebPanelLight : kWebPanelDark;
+      appearanceTheme()?.panel ??
+      (isLightTheme(context) ? kWebPanelLight : kWebPanelDark);
   static Color webToolbar(BuildContext context) =>
-      isLightTheme(context) ? kWebToolbarLight : kWebToolbarDark;
+      appearanceTheme()?.toolbar ??
+      (isLightTheme(context) ? kWebToolbarLight : kWebToolbarDark);
   static Color webRowAlt(BuildContext context) =>
-      isLightTheme(context) ? kWebRowAltLight : kWebRowAltDark;
+      appearanceTheme()?.rowAlt ??
+      (isLightTheme(context) ? kWebRowAltLight : kWebRowAltDark);
   static Color webRowHover(BuildContext context) =>
-      isLightTheme(context) ? kWebRowHoverLight : kWebRowHoverDark;
+      appearanceTheme()?.rowHover ??
+      (isLightTheme(context) ? kWebRowHoverLight : kWebRowHoverDark);
   static Color webThead(BuildContext context) =>
-      isLightTheme(context) ? kWebTheadLight : kWebTheadDark;
+      appearanceTheme()?.thead ??
+      (isLightTheme(context) ? kWebTheadLight : kWebTheadDark);
   static Color webBorder(BuildContext context) =>
-      isLightTheme(context) ? kWebBorderLight : kWebBorderDark;
+      appearanceTheme()?.border ??
+      (isLightTheme(context) ? kWebBorderLight : kWebBorderDark);
   static Color webBorderSoft(BuildContext context) =>
-      isLightTheme(context) ? kWebBorderSoftLight : kWebBorderSoftDark;
+      appearanceTheme()?.borderSoft ??
+      (isLightTheme(context) ? kWebBorderSoftLight : kWebBorderSoftDark);
   static Color webDim(BuildContext context) =>
-      isLightTheme(context) ? kWebDimLight : kWebDimDark;
+      appearanceTheme()?.dim ??
+      (isLightTheme(context) ? kWebDimLight : kWebDimDark);
   static Color webProtoBg(BuildContext context) =>
-      isLightTheme(context) ? kWebProtoBgLight : kWebProtoBgDark;
+      appearanceTheme()?.protoBg ??
+      (isLightTheme(context) ? kWebProtoBgLight : kWebProtoBgDark);
   static Color webProtoText(BuildContext context) =>
-      isLightTheme(context) ? kWebProtoTextLight : kWebProtoTextDark;
+      appearanceTheme()?.protoText ??
+      (isLightTheme(context) ? kWebProtoTextLight : kWebProtoTextDark);
 
   /// 延迟三档颜色（网页版阈值：<250 绿、≤600 黄、>600 与 -1 红）。
   static Color webLatGood(BuildContext context) =>
@@ -195,11 +284,14 @@ class ThemeDefine {
 
   /// 正文主色：浅色纯黑、深色纯白。
   static Color bodyTextColor(BuildContext context) =>
-      isLightTheme(context) ? Colors.black : Colors.white;
+      appearanceTheme()?.text ??
+      (isLightTheme(context) ? Colors.black : Colors.white);
 
   /// 选中行/选中胶囊的文字色：浅色纯黑、深色纯白（绿底上对比度足够）。
   static Color selectedTextColor(BuildContext context) =>
-      isLightTheme(context) ? Colors.black : Colors.white;
+      accentColor(context).computeLuminance() > 0.45
+          ? Colors.black
+          : Colors.white;
 
   // ------------------------------------------------------------------
   // kav2：字体大小倍率（设置页“界面”组“字体大小”，默认 1.0）。

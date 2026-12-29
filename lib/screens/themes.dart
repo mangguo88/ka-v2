@@ -29,11 +29,62 @@ class Themes with ChangeNotifier {
     notifyListeners();
   }
 
+  void refresh() => notifyListeners();
+
   String theme() {
     return _theme;
   }
 
+
+  ThemeData? _appearanceData(BuildContext context) {
+    final t = ThemeDefine.appearanceTheme();
+    if (t == null) return null;
+    final base = t.dark
+        ? ThemeDataDark.theme(context)
+        : ThemeDataLight.theme(context);
+    final accent = ThemeDefine.accentColor(context);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: t.dark ? Brightness.dark : Brightness.light,
+      primary: accent,
+      surface: t.bg,
+      surfaceContainerLow: t.panel,
+      secondaryContainer: t.toolbar,
+      onSurface: t.text,
+    );
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(t.radius),
+    );
+    return base.copyWith(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: t.bg,
+      cardTheme: CardThemeData(color: t.panel, shape: shape),
+      dialogTheme: DialogThemeData(backgroundColor: t.panel, shape: shape),
+      popupMenuTheme: PopupMenuThemeData(color: t.panel, shape: shape),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: t.panel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(t.radius),
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: shape),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: shape),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: shape),
+      ),
+      chipTheme: ChipThemeData(shape: shape),
+    );
+  }
+
   ThemeData getTheme(BuildContext context) {
+    final appearance = _appearanceData(context);
+    if (appearance != null) return appearance;
     var brightness = MediaQuery.platformBrightnessOf(context);
     switch (_theme) {
       case ThemeDefine.kThemeLight:
@@ -54,6 +105,8 @@ class Themes with ChangeNotifier {
   }
 
   Color? getThemeColor(BuildContext context) {
+    final appearance = ThemeDefine.appearanceTheme();
+    if (appearance != null) return appearance.bg;
     var brightness = MediaQuery.platformBrightnessOf(context);
     switch (_theme) {
       case ThemeDefine.kThemeLight:
@@ -89,6 +142,10 @@ class Themes with ChangeNotifier {
   }
 
   ThemeMode themeMode() {
+    final appearance = ThemeDefine.appearanceTheme();
+    if (appearance != null) {
+      return appearance.dark ? ThemeMode.dark : ThemeMode.light;
+    }
     switch (_theme) {
       case ThemeDefine.kThemeSystem:
         return ThemeMode.system;
@@ -104,6 +161,8 @@ class Themes with ChangeNotifier {
   }
 
   ThemeData themeData(BuildContext context) {
+    final appearance = _appearanceData(context);
+    if (appearance != null) return appearance;
     var brightness = MediaQuery.platformBrightnessOf(context);
     switch (_theme) {
       case ThemeDefine.kThemeSystem:

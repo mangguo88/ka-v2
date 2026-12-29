@@ -25,6 +25,7 @@ import 'package:kav2/app/utils/singbox_outbound.dart';
 import 'package:kav2/app/utils/system_scheme_utils.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/about_screen.dart';
+import 'package:kav2/screens/appearance_theme_screen.dart';
 import 'package:kav2/screens/dialog_utils.dart';
 import 'package:kav2/screens/group_helper.dart';
 import 'package:kav2/screens/group_item_creator.dart';
@@ -512,6 +513,25 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
               name: "",
               text: "",
               child: _buildThemeAccentSwatches(),
+            ),
+          ),
+          GroupItemOptions(
+            pushOptions: GroupItemPushOptions(
+              name: "外观主题",
+              icon: Icons.palette_outlined,
+              text: ThemeDefine.appearanceThemeName(),
+              onPush: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    settings: AppearanceThemeScreen.routeSettings(),
+                    builder: (context) => const AppearanceThemeScreen(),
+                  ),
+                );
+                if (mounted) {
+                  setState(() {});
+                }
+              },
             ),
           ),
           // kav2：字体大小（表格/九宫格/胶囊/状态栏的字号倍率，

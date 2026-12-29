@@ -3133,7 +3133,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               message: "设置",
               child: InkWell(
                 onTap: onTapSetting,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
                 child: Stack(
                   children: [
                     // kav2：设置齿轮跟顶栏图标按钮同尺寸；
@@ -3394,7 +3394,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       decoration: BoxDecoration(
         color: ThemeDefine.webPanel(context),
         border: Border.all(color: ThemeDefine.webBorder(context)),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
       ),
       child: vertical
           ? Column(mainAxisSize: MainAxisSize.min, children: children)
@@ -4519,7 +4519,7 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
   @override
   Widget build(BuildContext context) {
     final labelWidget = InkWell(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
       child: Text(widget.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFFB8C00))),
     );
     // kav2：开关改成手绘迷你开关（原来 Switch.adaptive +
@@ -4594,7 +4594,7 @@ class _MiniSwitch extends StatelessWidget {
               width: 26,
               height: 13,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
                 color: value ? accent : offColor,
               ),
               child: Stack(

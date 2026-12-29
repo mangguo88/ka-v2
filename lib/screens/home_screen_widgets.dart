@@ -2898,14 +2898,14 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             }
           : null,
       onDoubleTap: Platform.isAndroid ? () => _showGroupMenu(groupid) : null,
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
       child: Container(
         constraints: const BoxConstraints(minHeight: 26),
         margin: const EdgeInsets.only(right: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
         decoration: BoxDecoration(
           color: selected ? accent : ThemeDefine.webPanel(context),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
           border: Border.all(
             color: selected ? accent : ThemeDefine.webBorder(context),
           ),
@@ -2972,7 +2972,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
               _groupTapPosition = details.globalPosition;
             },
             onTap: _createGroup,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
             child: Container(
               // kav2：加号定死 32x26（原来只写 minWidth/minHeight
               // 又带 alignment: center，在 Wrap 里会撑满整行宽、
@@ -2984,7 +2984,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
                 // kav2：“+”新建分组默认绿色底、白加号，跟激活的
                 // “所有”胶囊同色（aa 2026-12-06 定）。
                 color: accent,
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
                 border: Border.all(color: accent),
               ),
               alignment: Alignment.center,
@@ -5877,7 +5877,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                     Theme.of(dialogContext).colorScheme.surface,
                 elevation: 8,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: ConstrainedBox(
@@ -8220,7 +8220,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         // 不盖节点信息（aa 2026-12-15）。
                         crossAxisMargin: -5,
                         thickness: 8,
-                        radius: const Radius.circular(4),
+                        radius: Radius.circular(ThemeDefine.appearanceRadius),
                         child: _marqueeArea(_buildGrid()),
                       ),
                     ),
@@ -8241,7 +8241,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         // 不盖节点信息（aa 2026-12-15）。
                         crossAxisMargin: -5,
                         thickness: 8,
-                        radius: const Radius.circular(4),
+                        radius: Radius.circular(ThemeDefine.appearanceRadius),
                         child: _marqueeArea(
                           _buildTable(narrowTable, tableWidth),
                         ),
@@ -8425,7 +8425,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           decoration: BoxDecoration(
             color: ThemeDefine.webPanel(context),
             border: Border.all(color: ThemeDefine.webBorder(context)),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -8473,7 +8473,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           decoration: BoxDecoration(
             color: ThemeDefine.webPanel(context),
             border: Border.all(color: ThemeDefine.webBorder(context)),
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -8704,7 +8704,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                     ),
                     decoration: BoxDecoration(
                       color: ThemeDefine.webProtoBg(context),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
                     ),
                     child: Text(
                       server.getShowType().toLowerCase(),
