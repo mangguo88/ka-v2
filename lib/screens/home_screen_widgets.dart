@@ -3753,28 +3753,34 @@ class ServerTableCardState extends State<ServerTableCard> {
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
     // 系统代理，测完再断开恢复未连接。
+    // kav2 (aa 2026-12-29): spin first, then start the service.
+    // The spinner used to appear only after the whole core start
+    // (seconds), so the tap looked dead for 3-4s.
+    _clearLatency([server]);
+    setState(() {
+      _testingTag = "${server.groupid}|${server.tag}";
+    });
     final wasStarted = await VPNService.getStarted();
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
-    if (ok) {
-      await ServerManager.autoPickUrlTest();
-    }
     if (!ok || !mounted) {
+      _testingTags.remove("${server.groupid}|${server.tag}");
+      _testingTag = "";
+      if (mounted) setState(() {});
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
       }
       return;
     }
-    _clearLatency([server]);
     if (!await _ensureServiceForTest()) {
+      _testingTags.remove("${server.groupid}|${server.tag}");
+      _testingTag = "";
+      if (mounted) setState(() {});
       _stopTestOnlyService();
       return;
     }
-    setState(() {
-      _testingTag = "${server.groupid}|${server.tag}";
-    });
     final err = await ServerManager.testOutboundLatencyForServer(
       server.tag,
       server.groupid,
@@ -3823,30 +3829,39 @@ class ServerTableCardState extends State<ServerTableCard> {
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
     // 系统代理，测完再断开恢复未连接。
+    setState(() {
+      _setTestingAll(true);
+    });
+    _clearLatency(
+      ServerManager.getConfig().items.expand((g) => g.servers),
+    );
     final wasStarted = await VPNService.getStarted();
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
-    if (ok) {
-      await ServerManager.autoPickUrlTest();
-    }
     if (!ok || !mounted) {
+      _testingTags.clear();
+      if (mounted) {
+        setState(() {
+          _setTestingAll(false);
+        });
+      }
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
       }
       return;
     }
-    setState(() {
-      _setTestingAll(true);
-    });
     // kav2：并行排队各分组，收集立即失败的错误；全部失败时没有
     // 测试事件能把转圈翻回来，这里显式复位并提示。至少一组排队成功时，
     // onEventTestLatency 回调会把测试状态翻回来。
-    _clearLatency(
-      ServerManager.getConfig().items.expand((g) => g.servers),
-    );
     if (!await _ensureServiceForTest()) {
+      _testingTags.clear();
+      if (mounted) {
+        setState(() {
+          _setTestingAll(false);
+        });
+      }
       _stopTestOnlyService();
       return;
     }
@@ -3897,25 +3912,34 @@ class ServerTableCardState extends State<ServerTableCard> {
     // 才连接）。测试前服务没跑时，服务是只为这次测试启动的：启动前
     // 先记 test-only（首页据此不显示已连接、不转图标），启动后不碰
     // 系统代理，测完再断开恢复未连接。
+    setState(() {
+      _setTestingAll(true);
+    });
+    _clearLatency(_orderedServers);
     final wasStarted = await VPNService.getStarted();
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
-    if (ok) {
-      await ServerManager.autoPickUrlTest();
-    }
     if (!ok || !mounted) {
+      _testingTags.clear();
+      if (mounted) {
+        setState(() {
+          _setTestingAll(false);
+        });
+      }
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
       }
       return;
     }
-    setState(() {
-      _setTestingAll(true);
-    });
-    _clearLatency(_orderedServers);
     if (!await _ensureServiceForTest()) {
+      _testingTags.clear();
+      if (mounted) {
+        setState(() {
+          _setTestingAll(false);
+        });
+      }
       _stopTestOnlyService();
       return;
     }
@@ -5296,22 +5320,27 @@ class ServerTableCardState extends State<ServerTableCard> {
     if (normalServers.isEmpty) {
       return;
     }
+    _clearLatency(normalServers);
     final wasStarted = await VPNService.getStarted();
     if (!wasStarted) {
       Biz.isTestOnlyServiceStart = true;
     }
     final ok = await Biz.startOrRestartIfDirtyVPN(context, "ServerTableCard", showConnecting: false);
-    if (ok) {
-      await ServerManager.autoPickUrlTest();
-    }
     if (!ok || !mounted) {
+      for (final item in normalServers) {
+        _testingTags.remove("${item.groupid}|${item.tag}");
+      }
+      if (mounted) setState(() {});
       if (!wasStarted) {
         Biz.isTestOnlyServiceStart = false;
       }
       return;
     }
-    _clearLatency(normalServers);
     if (!await _ensureServiceForTest()) {
+      for (final item in normalServers) {
+        _testingTags.remove("${item.groupid}|${item.tag}");
+      }
+      if (mounted) setState(() {});
       _stopTestOnlyService();
       return;
     }

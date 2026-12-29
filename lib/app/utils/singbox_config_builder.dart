@@ -1133,6 +1133,7 @@ class SingboxConfigBuilder {
     // 端口（分组级）。传了且 > 0 时，SOCKS 入站就用这个端口，不用全局
     // 的 setting.proxy.socksPort；不传或 <= 0 时用全局端口。
     int? customSocksPort,
+    bool excludeSelfPackage = false,
   }) {
     var setting = SettingManager.getConfig();
     if (exportType == SingboxExportType.tvos) {
@@ -1172,7 +1173,23 @@ class SingboxConfigBuilder {
         tun.address.add("${SingboxInboundTunOptions.i6Address}/126");
       }
 
-      if (Platform.isAndroid) {
+      if (Platform.isAndroid && excludeSelfPackage) {
+        // See caller: yamabiko child must bypass TUN capture.
+        // Per-app include mode lists apps to capture; dropping
+        // ourselves there has the same bypass effect.
+        if (setting.perapp.enable &&
+            setting.perapp.isInclude &&
+            setting.perapp.list.isNotEmpty) {
+          tun.include_package = List.of(setting.perapp.list)
+            ..remove(AppUtils.getId());
+        } else {
+          tun.exclude_package = <String>{
+            AppUtils.getId(),
+            if (setting.perapp.enable && !setting.perapp.isInclude)
+              ...setting.perapp.list,
+          }.toList();
+        }
+      } else if (Platform.isAndroid) {
         if (setting.perapp.enable) {
           if (setting.perapp.list.isNotEmpty) {
             //vpn自身必须走代理，不然会无法进行网络连接 https://github.com/dawei101/shadowsocks-android-java/blob/master/app/src/main/java/com/vm/shadowsocks/core/LocalVpnService.java

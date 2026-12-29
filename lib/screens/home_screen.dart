@@ -3526,6 +3526,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                             setState(() {
                               _working = true;
                             });
+                            // kav2 (aa 2026-12-29): let the
+                            // spinning ring actually paint before
+                            // the synchronous config build in
+                            // start() blocks the UI isolate.
+                            await WidgetsBinding.instance.endOfFrame;
                             await onTapToggle("switch");
                             if (mounted) {
                               setState(() {
@@ -4277,7 +4282,7 @@ class _ShieldIcon extends StatefulWidget {
 class _ShieldIconState extends State<_ShieldIcon>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
-    duration: const Duration(milliseconds: 3200),
+    duration: const Duration(milliseconds: 1200),
     vsync: this,
   );
 

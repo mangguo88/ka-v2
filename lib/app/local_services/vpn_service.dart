@@ -614,7 +614,7 @@ class VPNService {
   // Revive it here; test-only starts never launch it.
   static Future<ReturnResultError?> _ensureTsubasaNative() async {
     if (testOnlyServiceStart ||
-        !Platform.isWindows ||
+        !(Platform.isWindows || Platform.isAndroid) ||
         _current.type != "tsubasa" ||
         !SettingManager.getConfig().ruleSets.enableTsubasaRouting) {
       return null;
@@ -758,12 +758,12 @@ class VPNService {
     await FlutterVpnService.stop();
     if (Platform.isWindows) {
       await XrayCoreManager.stop();
-      // kav2 (aa 2026-12-27): test-only cleanup passes
-      // stopTsubasa:false; it never launched the native tunnel,
-      // so it must not kill a user-started one.
-      if (stopTsubasa) {
-        await TsubasaCoreManager.stop();
-      }
+    }
+    // kav2 (aa 2026-12-27): test-only cleanup passes
+    // stopTsubasa:false; it never launched the tunnel, so it
+    // must not kill a user-started one. Android too (2026-12-29).
+    if ((Platform.isWindows || Platform.isAndroid) && stopTsubasa) {
+      await TsubasaCoreManager.stop();
     }
 
     if (Platform.isWindows) {
@@ -1464,7 +1464,8 @@ class VPNService {
       if (tsubasaErr != null) {
         return ReturnResultError(tsubasaErr, report: false);
       }
-    } else if (Platform.isWindows && !testOnlyServiceStart) {
+    } else if ((Platform.isWindows || Platform.isAndroid) &&
+        !testOnlyServiceStart) {
       await TsubasaCoreManager.stop();
     }
     final lbGroups = PolicyGroups.loadSync()
@@ -1589,6 +1590,13 @@ class VPNService {
       secret,
       savePath,
       customSocksPort: customSocksPort,
+      // kav2 (aa 2026-12-29): Android yamabiko child process
+      // shares our UID and has no protect(); exclude our own
+      // package from TUN capture or its tunnel traffic loops
+      // back into sing-box. sing-box itself uses protect().
+      excludeSelfPackage: Platform.isAndroid &&
+          _current.type == "tsubasa" &&
+          !testOnlyServiceStart,
     );
     if (result != null) {
       return result;
@@ -1613,6 +1621,7 @@ class VPNService {
     // kav2：v2rayN 订阅分组设置（aa 2026-12-07）：自定义 Socks
     // 端口（分组级），> 0 时 SOCKS 入站用这个端口。
     int? customSocksPort,
+    bool excludeSelfPackage = false,
   }) async {
     String configPath = savePath;
     String serviceLogFileName = PathUtils.serviceLogFileName();
@@ -1746,6 +1755,7 @@ class VPNService {
       exportType,
       hostAddress,
       customSocksPort: customSocksPort,
+      excludeSelfPackage: excludeSelfPackage,
     );
 
     config.outbounds = SingboxConfigBuilder.outbounds(

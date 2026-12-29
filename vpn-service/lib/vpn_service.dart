@@ -441,16 +441,20 @@ class FlutterVpnService {
   /// 或去设置里改 SOCKS/HTTP/混合端口。
   static Future<VpnServiceResultError?> _clearBlockedInboundPorts() async {
     final ports = await _inboundListenPorts();
-    for (final port in ports) {
-      var pid = await _pidListeningOnPort(port);
-      var occupied = pid != null;
-      if (!occupied) {
-        // netstat 没查到监听者（或 netstat 不可用），再用直连探一次。
-        occupied = await _isTcpPortOpen(port);
-      }
-      if (!occupied) {
+    // kav2 (aa 2026-12-29): probe every port with a loopback
+    // connect first, in parallel. The old order ran a full
+    // `netstat -ano` serially per port (5 inbounds = 5 runs)
+    // on every start even when all ports were free, which alone
+    // could eat the 3-4s shield/latency delay. netstat now runs
+    // only for a port that is actually occupied, to name the PID.
+    final occupiedFlags =
+        await Future.wait(ports.map(_isTcpPortOpen));
+    for (var i = 0; i < ports.length; i++) {
+      final port = ports[i];
+      if (!occupiedFlags[i]) {
         continue;
       }
+      var pid = await _pidListeningOnPort(port);
       final image = pid == null ? null : await _imageNameForPid(pid);
       final who = image == null
           ? (pid == null ? '未知程序' : 'PID $pid')

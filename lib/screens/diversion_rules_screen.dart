@@ -292,7 +292,7 @@ class DiversionRulesScreenState
         GroupItemOptions(
           switchOptions: GroupItemSwitchOptions(
             name: "tsubasa规则",
-            tips: "tsubasa 隧道节点专用：隧道经本地 SOCKS 通道接入，分流按当前 ka/v2 规则走（国内直连、国外进隧道）；下面的 tsubasa规则配置是专属规则文件，优先级高于 ka/v2。默认开，三个开关全部打开都能用，不变灰。第一期只支持 Windows，需选 tsubasa 节点启动。",
+            tips: "tsubasa 隧道节点专用：隧道经本地 SOCKS 通道接入，分流按当前 ka/v2 规则走（国内直连、国外进隧道）；下面的 tsubasa规则配置是专属规则文件，优先级高于 ka/v2。默认开，三个开关全部打开都能用，不变灰。Windows 和安卓都能用，需选 tsubasa 节点启动。",
             switchValue: settingConfig.ruleSets.enableTsubasaRouting,
             onSwitch: (bool value) async {
               settingConfig.ruleSets.enableTsubasaRouting = value;

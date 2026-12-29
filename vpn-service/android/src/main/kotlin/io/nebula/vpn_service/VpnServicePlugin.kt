@@ -197,6 +197,12 @@ class VpnServicePlugin :
             "state" -> {
                 result.success(stateName(VpnServiceImpl.getCurrentState()))
             }
+            "nativeLibraryDir" -> {
+                // kav2 (aa 2026-12-29): Android tsubasa core ships
+                // as libyamabiko.so in jniLibs and is exec'd from
+                // here (extractNativeLibs=true).
+                result.success(ctx.applicationInfo.nativeLibraryDir)
+            }
             "getSystemVersion" -> {
                 result.success(Build.VERSION.SDK_INT.toString())
             }

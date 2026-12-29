@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:kav2/app/utils/log.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 
 class TsubasaCoreManager {
@@ -70,6 +71,28 @@ class TsubasaCoreManager {
   static bool isTsubasa(ProxyConfig server) => server.type == "tsubasa";
 
   static String exePath() => path.join(PathUtils.exeDir(), "yamabiko.exe");
+
+  // kav2 (aa 2026-12-29, scheme A): Android ships the same
+  // official yamabiko core cross-compiled as libyamabiko.so in
+  // jniLibs; exec it from nativeLibraryDir in socks-listen mode,
+  // exactly like Windows. No second TUN, sing-box still splits.
+  static String _androidExePath = "";
+  static Future<String> coreExePath() async {
+    if (!Platform.isAndroid) return exePath();
+    if (_androidExePath.isNotEmpty) return _androidExePath;
+    try {
+      const channel = MethodChannel("io.nebula.vpn_service");
+      final dir = await channel.invokeMethod<String>("nativeLibraryDir");
+      if (dir != null && dir.isNotEmpty) {
+        _androidExePath = path.join(dir, "libyamabiko.so");
+      }
+    } catch (err) {
+      Log.w("tsubasa nativeLibraryDir: $err");
+    }
+    return _androidExePath;
+  }
+
+  static bool get supported => Platform.isWindows || Platform.isAndroid;
 
   static String _tomlString(String value) =>
       '"${value.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"';
@@ -297,16 +320,18 @@ class TsubasaCoreManager {
   /// latency probe already proved this path end to end. Returns
   /// null on success, a Chinese reason on failure.
   static Future<String?> startSocks(ProxyConfig server) async {
-    if (!Platform.isWindows) {
-      return "tsubasa规则第一期只支持 Windows，安卓请先用 ka/v2 规则";
+    if (!supported) {
+      return "tsubasa 节点只支持 Windows 和安卓";
     }
     if (_process != null && _currentFingerprint == _fingerprintOf(server)) {
       return null;
     }
     await stop();
-    final exe = exePath();
-    if (!await File(exe).exists()) {
-      return "找不到 yamabiko.exe：请把官方 yamabiko 程序放到 KAV2 程序目录下再启动 tsubasa 节点";
+    final exe = await coreExePath();
+    if (exe.isEmpty || !await File(exe).exists()) {
+      return Platform.isAndroid
+          ? "安卓包缺少 yamabiko 核心（libyamabiko.so），请下载最新完整包"
+          : "找不到 yamabiko.exe：请把官方 yamabiko 程序放到 KAV2 程序目录下再启动 tsubasa 节点";
     }
     final raw = server.raw is Map
         ? (server.raw as Map).map((k, v) => MapEntry(k.toString(), v))
@@ -329,9 +354,10 @@ class TsubasaCoreManager {
     Process process;
     try {
       process = await Process.start(exe, ["-config", configPath],
-          workingDirectory: PathUtils.exeDir());
+          workingDirectory:
+              Platform.isAndroid ? profileDir : PathUtils.exeDir());
     } catch (err) {
-      return "启动 yamabiko.exe 失败：$err";
+      return "启动 yamabiko 核心失败：$err";
     }
     _process = process;
     _currentTag = server.tag;
@@ -546,7 +572,7 @@ class TsubasaCoreManager {
 
   static Future<int?> _testLatencyBody(
       ProxyConfig server, String url, int timeoutSec) async {
-    if (!Platform.isWindows) return null;
+    if (!supported) return null;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return null;
     final timeout = Duration(seconds: timeoutSec.clamp(3, 15));
@@ -557,8 +583,8 @@ class TsubasaCoreManager {
       // 节点头上，走下面临时实例测自己的。
       return _httpDelayViaSocks(socksPort, uri, timeout);
     }
-    final exe = exePath();
-    if (!await File(exe).exists()) return null;
+    final exe = await coreExePath();
+    if (exe.isEmpty || !await File(exe).exists()) return null;
     final raw = server.raw is Map
         ? (server.raw as Map).map((k, v) => MapEntry(k.toString(), v))
         : <String, dynamic>{};
@@ -576,7 +602,8 @@ class TsubasaCoreManager {
     Process? process;
     try {
       process = await Process.start(exe, ["-config", configPath],
-          workingDirectory: PathUtils.exeDir());
+          workingDirectory:
+              Platform.isAndroid ? profileDir : PathUtils.exeDir());
       var stderrTail = "";
       process.stderr.transform(utf8.decoder).listen((d) {
         stderrTail = stderrTail + d;
