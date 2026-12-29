@@ -240,7 +240,7 @@ class VPNService {
         // and no traffic ever entered it. Revive here, capped so a
         // hard failure (no admin rights) does not loop forever;
         // the exit reason stays visible in the right panel/log.
-        if (Platform.isWindows &&
+        if ((Platform.isWindows || Platform.isAndroid) &&
             !testOnlyServiceStart &&
             _current.type == "tsubasa" &&
             SettingManager.getConfig().ruleSets.enableTsubasaRouting &&

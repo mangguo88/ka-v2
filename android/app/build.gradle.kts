@@ -117,6 +117,13 @@ android {
             }
         }
     }
+    packaging {
+        jniLibs {
+            // kav2: libyamabiko.so must be extracted to
+            // nativeLibraryDir so it can be exec'd (tsubasa).
+            useLegacyPackaging = true
+        }
+    }
     splits {
         abi {
             isEnable = true

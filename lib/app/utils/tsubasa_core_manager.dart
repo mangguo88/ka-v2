@@ -355,7 +355,14 @@ class TsubasaCoreManager {
     try {
       process = await Process.start(exe, ["-config", configPath],
           workingDirectory:
-              Platform.isAndroid ? profileDir : PathUtils.exeDir());
+              Platform.isAndroid ? profileDir : PathUtils.exeDir(),
+          environment: Platform.isAndroid
+              ? {
+                  "HOME": profileDir,
+                  "TMPDIR": profileDir,
+                  "XDG_CACHE_HOME": profileDir,
+                }
+              : null);
     } catch (err) {
       return "启动 yamabiko 核心失败：$err";
     }
@@ -537,6 +544,15 @@ class TsubasaCoreManager {
             l.trim() != "[route]" &&
             !l.startsWith("domestic"))
         .toList();
+    if (Platform.isAndroid) {
+      // kav2 (aa 2026-12-29): faketcp needs raw sockets (root
+      // on Android); force plain UDP, paths/FEC still apply.
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].startsWith("transport =")) {
+          lines[i] = 'transport = "udp"';
+        }
+      }
+    }
     // socks-listen/tun-addr 是顶层字段，插在第一个 [section] 之前。
     final idx = lines.indexWhere((l) => l.trim().startsWith("["));
     lines.insertAll(idx < 0 ? lines.length : idx, [
@@ -603,7 +619,14 @@ class TsubasaCoreManager {
     try {
       process = await Process.start(exe, ["-config", configPath],
           workingDirectory:
-              Platform.isAndroid ? profileDir : PathUtils.exeDir());
+              Platform.isAndroid ? profileDir : PathUtils.exeDir(),
+          environment: Platform.isAndroid
+              ? {
+                  "HOME": profileDir,
+                  "TMPDIR": profileDir,
+                  "XDG_CACHE_HOME": profileDir,
+                }
+              : null);
       var stderrTail = "";
       process.stderr.transform(utf8.decoder).listen((d) {
         stderrTail = stderrTail + d;
