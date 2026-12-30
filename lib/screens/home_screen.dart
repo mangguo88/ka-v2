@@ -54,6 +54,7 @@ import 'package:kav2/app/utils/url_launcher_utils.dart';
 import 'package:kav2/app/utils/vpn_action_handler.dart';
 import 'package:kav2/i18n/strings.g.dart';
 import 'package:kav2/screens/add_profile_by_link_or_content_screen.dart';
+import 'package:kav2/screens/appearance_theme_screen.dart';
 import 'package:kav2/screens/add_profile_by_scan_qrcode_screen.dart';
 import 'package:kav2/screens/brand_icon.dart';
 import 'package:kav2/screens/common_dialog.dart';
@@ -1742,6 +1743,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     setState(() {});
   }
 
+  // aa 2026-12-30: theme icon in the function bar, direct switch.
+  void onTapAppearanceTheme() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: AppearanceThemeScreen.routeSettings(),
+        builder: (context) => const AppearanceThemeScreen(),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   // kav2：扫码添加（aa 2026-12-11：第 47 点）：打开扫码页，扫到
   // 二维码内容后自动进添加配置链接页（链接已填好），用户直接改备注
   // 保存；返回后刷新节点列表。扫码页本身已分平台：手机用相机扫，电
@@ -2653,249 +2666,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       _state == FlutterVpnServiceState.connected &&
       !Biz.isTestOnlyServiceStart;
 
-  // Themed rail matching the preview panels (aa 2026-12-29):
-  // KAV2, active list button, restart, TUN, grid, rule, scan,
-  // dark/light, settings pinned at the bottom. Navy (P) uses
-  // vertical text navigation instead.
-  Widget _themedRail(bool hasSettingBadge) {
-    final layout = ThemeDefine.appearanceLayout;
-    final accent = ThemeDefine.accentColor(context);
-    final body = ThemeDefine.bodyTextColor(context);
-    Widget btn(IconData icon, String tip, VoidCallback? fn,
-        {bool active = false}) {
-      return Tooltip(
-        message: tip,
-        child: InkWell(
-          onTap: fn,
-          borderRadius: BorderRadius.circular(layout == "warm" ? 14 : 10),
-          child: Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: active ? accent : ThemeDefine.webPanel(context),
-              borderRadius:
-                  BorderRadius.circular(layout == "warm" ? 14 : 10),
-              border: Border.all(color: ThemeDefine.webBorderSoft(context)),
-            ),
-            child: Icon(icon,
-                size: 20,
-                color: active
-                    ? ThemeDefine.selectedTextColor(context)
-                    : body),
-          ),
-        ),
-      );
-    }
-
-    if (layout == "navy") {
-      Widget nav(String label, VoidCallback? fn, {bool active = false}) {
-        return InkWell(
-          onTap: fn,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Text(label.split("").join("\n"),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 14,
-                    height: 1.25,
-                    fontWeight: FontWeight.w700,
-                    color: active ? accent : body)),
-          ),
-        );
-      }
-
-      return Container(
-        width: 72,
-        decoration: BoxDecoration(
-          color: ThemeDefine.webToolbar(context),
-          border: Border(right: BorderSide(color: accent, width: 1)),
-        ),
-        child: Column(children: [
-          const SizedBox(height: 18),
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: accent)),
-            child: Icon(Icons.north_east, color: accent, size: 18),
-          ),
-          const SizedBox(height: 18),
-          nav("节点", () => _setViewMode(false), active: !_isGridView),
-          nav("分流", onTapDiversionRules),
-          nav("订阅", onTapAddProfile),
-          nav("设置", onTapSetting),
-          const Spacer(),
-          btn(Icons.qr_code_scanner, "扫码添加", onTapScanQrcode),
-          const SizedBox(height: 14),
-        ]),
-      );
-    }
-    return Container(
-      width: layout == "apple" ? 84 : 76,
-      decoration: BoxDecoration(
-        color: ThemeDefine.webToolbar(context),
-        border: Border(
-            right: BorderSide(color: ThemeDefine.webBorderSoft(context))),
-      ),
-      child: Column(children: [
-        const SizedBox(height: 14),
-        Text("KAV2",
-            style: TextStyle(
-                fontSize: 15, fontWeight: FontWeight.w900, color: body)),
-        const SizedBox(height: 16),
-        btn(Icons.menu, "列表视图", () => _setViewMode(false),
-            active: !_isGridView),
-        const SizedBox(height: 12),
-        btn(Icons.refresh, "重启服务器",
-            () => _tableKey.currentState?.restartService()),
-        const SizedBox(height: 14),
-        _TopBarSwitch(
-            label: "TUN",
-            getValue: VPNService.getTunSwitchValue,
-            onChanged: _onTunToggle,
-            pollOnWindows: true,
-            vertical: true),
-        const SizedBox(height: 14),
-        btn(Icons.grid_view, "图表视图", () => _setViewMode(true),
-            active: _isGridView),
-        const SizedBox(height: 12),
-        btn(Icons.alt_route, "分流规则", onTapDiversionRules),
-        const SizedBox(height: 12),
-        btn(
-            Theme.of(context).brightness == Brightness.dark
-                ? Icons.light_mode
-                : Icons.dark_mode,
-            "深色/浅色",
-            _toggleTheme),
-        const Spacer(),
-        btn(Icons.qr_code_scanner, "扫码添加", onTapScanQrcode),
-        const SizedBox(height: 12),
-        btn(Icons.settings_outlined, "设置", onTapSetting),
-        const SizedBox(height: 14),
-      ]),
-    );
-  }
-
-  // E top navigation / G pro toolbar (no search, aa removed it).
-  Widget _themedTopBar(bool hasSettingBadge) {
-    final layout = ThemeDefine.appearanceLayout;
-    final accent = ThemeDefine.accentColor(context);
-    final body = ThemeDefine.bodyTextColor(context);
-    if (layout == "pro") {
-      Widget item(String label, VoidCallback? fn, {bool active = false}) {
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: InkWell(
-            onTap: fn,
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: active ? accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                    color: active ? accent : ThemeDefine.webBorder(context)),
-              ),
-              child: Text(label,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: active ? Colors.white : body)),
-            ),
-          ),
-        );
-      }
-
-      return Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-        color: ThemeDefine.webToolbar(context),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-          Text("KAV2",
-              style: TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w900, color: body)),
-          const SizedBox(width: 24),
-          item("列表", () => _setViewMode(false), active: !_isGridView),
-          item("图表", () => _setViewMode(true), active: _isGridView),
-          item("测延迟", () => _tableKey.currentState?.testCurrentGroup()),
-          item("分流规则", onTapDiversionRules),
-          item("设置", onTapSetting),
-          const SizedBox(width: 24),
-          _TopBarSwitch(
-              label: "TUN",
-              getValue: VPNService.getTunSwitchValue,
-              onChanged: _onTunToggle,
-              pollOnWindows: true),
-          ]),
-        ),
-      );
-    }
-    Widget nav(String label, VoidCallback? fn, {bool active = false}) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 10),
-        child: InkWell(
-          onTap: fn,
-          borderRadius: BorderRadius.circular(999),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: active ? accent : Colors.transparent,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(label,
-                style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: active ? Colors.white : body)),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      color: ThemeDefine.webToolbar(context),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-        Text("KAV2",
-            style: TextStyle(
-                fontSize: 21, fontWeight: FontWeight.w900, color: accent)),
-        const SizedBox(width: 22),
-        nav("节点", () => _setViewMode(false), active: true),
-        nav("分流规则", onTapDiversionRules),
-        nav("连接", onConnectionsInfoPressed),
-        nav("设置", onTapSetting),
-        const SizedBox(width: 24),
-        _TopBarSwitch(
-            label: "TUN",
-            getValue: VPNService.getTunSwitchValue,
-            onChanged: _onTunToggle,
-            pollOnWindows: true),
-        const SizedBox(width: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-          decoration: BoxDecoration(
-            color: _connectedNow
-                ? const Color(0xFFD9F7DF)
-                : ThemeDefine.webRowAlt(context),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-              _connectedNow
-                  ? "● 已连接 ${_currentServer.latency}ms"
-                  : "○ 未连接",
-              style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: _connectedNow
-                      ? const Color(0xFF137333)
-                      : ThemeDefine.webDim(context))),
-        ),
-        ]),
-      ),
-    );
-  }
-
   // E data cards: current node / rule / download / upload.
   Widget _themedDataCards() {
     Widget card(String label, String value) => Expanded(
@@ -2946,107 +2716,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             const SizedBox(width: 12),
             card("上传", up),
           ]);
-        },
-      ),
-    );
-  }
-
-  // Right summary like the previews: 当前连接 node/rule/latency/
-  // upload/download. J shows big latency in a floating card.
-  Widget _themedRightSummary() {
-    final layout = ThemeDefine.appearanceLayout;
-    final body = ThemeDefine.bodyTextColor(context);
-    final dim = ThemeDefine.webDim(context);
-    Widget row(String k, String v, {Color? c}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(children: [
-            Text(k, style: TextStyle(color: dim, fontSize: 13)),
-            const Spacer(),
-            Flexible(
-                child: Text(v,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: c ?? body,
-                        fontSize: 13))),
-          ]),
-        );
-    return Container(
-      width: 204,
-      margin: layout == "forest"
-          ? const EdgeInsets.fromLTRB(4, 14, 14, 14)
-          : EdgeInsets.zero,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: BoxDecoration(
-        color: layout == "forest"
-            ? ThemeDefine.webPanel(context)
-            : ThemeDefine.webToolbar(context),
-        borderRadius:
-            BorderRadius.circular(layout == "forest" ? 18 : 0),
-        border: layout == "forest"
-            ? Border.all(color: ThemeDefine.webBorder(context))
-            : Border(
-                left: BorderSide(color: ThemeDefine.webBorderSoft(context))),
-      ),
-      child: ValueListenableBuilder<String>(
-        valueListenable: _statusTrafficNotifier,
-        builder: (context, traffic, _) {
-          var up = "0 B/s";
-          var down = "0 B/s";
-          final m = RegExp(r"↑(.+?)/s ↓(.+?)/s").firstMatch(traffic);
-          if (m != null) {
-            up = "${m.group(1)}/s";
-            down = "${m.group(2)}/s";
-          }
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (layout == "forest") ...[
-                  Text("当前延迟", style: TextStyle(color: dim, fontSize: 12)),
-                  Text(
-                      _currentServer.latency.isEmpty
-                          ? "— ms"
-                          : "${_currentServer.latency} ms",
-                      style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          color: ThemeDefine.accentColor(context))),
-                  const SizedBox(height: 8),
-                ] else
-                  Text("当前连接",
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w900,
-                          color: body)),
-                const SizedBox(height: 8),
-                row("节点",
-                    _currentServer.tag.isEmpty ? "未选择" : _currentServer.tag),
-                row("规则", _ruleLabel),
-                row(
-                    "延迟",
-                    _currentServer.latency.isEmpty
-                        ? "—"
-                        : "${_currentServer.latency} ms",
-                    c: ThemeDefine.accentColor(context)),
-                row("上传", up),
-                row("下载", down),
-                const SizedBox(height: 18),
-                Text(ThemeDefine.appearanceThemeName(),
-                    style:
-                        TextStyle(fontWeight: FontWeight.w900, color: body)),
-                const SizedBox(height: 6),
-                Text("列表模式\n一行一个节点\n信息一目了然",
-                    style: TextStyle(color: dim, height: 1.5, fontSize: 12)),
-                const Spacer(),
-                InkWell(
-                  onTap: onConnectionsInfoPressed,
-                  child: Text("查看全部连接",
-                      style: TextStyle(
-                          color: ThemeDefine.accentColor(context),
-                          fontWeight: FontWeight.w800)),
-                ),
-              ]);
         },
       ),
     );
@@ -3172,9 +2841,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ThemeDefine.appearanceLayout == "default"
-                          ? _buildLeftToolbar(hasSettingBadge)
-                          : _themedRail(hasSettingBadge),
+                      // aa 2026-12-30: all themes restore the default
+                      // left toolbar with every function item.
+                      _buildLeftToolbar(hasSettingBadge),
                       Expanded(
                         child: Column(
                           children: [
@@ -3265,14 +2934,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                                     ),
                                   ),
                                   // kav2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
-                                  if (ThemeDefine.appearanceLayout !=
-                                          "default" &&
-                                      ThemeDefine.appearanceLayout != "navy" &&
-                                      windowSize.width > 760)
-                                    _themedRightSummary()
-                                  else if (_showRightPanel &&
-                                      ThemeDefine.appearanceLayout ==
-                                          "default")
+                                  // aa 2026-12-30: all themes restore the
+                                  // default right info panel.
+                                  if (_showRightPanel)
                                     _buildRightPanelArea(
                                         windowSize.width, true),
                                 ],
@@ -3290,16 +2954,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     children: [
                       // kav2：v2rayN 风格顶栏（品牌图标 + 视图切换 + 测延迟 +
                       // 代理/TUN 开关 + 代理模式 + 主题切换 + 设置）。
-                      ThemeDefine.appearanceLayout == "default"
-                          ? _buildTopBar(hasSettingBadge)
-                          : _themedTopBar(hasSettingBadge),
+                      // aa 2026-12-30: E/G keep their top layout but
+                      // restore every default toolbar function item
+                      // (the default top bar already includes pills).
+                      _buildTopBar(hasSettingBadge),
                       if (ThemeDefine.appearanceLayout == "topnav")
                         _themedDataCards(),
-                      if (ThemeDefine.appearanceLayout != "default")
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-                          child: _buildPillsBar(),
-                        ),
                       Expanded(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3334,11 +2994,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                               ),
                             ),
                             // kav2：右侧栏（宽屏），右上角 × 可关闭，顶栏按钮可重新打开。
-                            if (ThemeDefine.appearanceLayout == "pro" &&
-                                windowSize.width > 760)
-                              _themedRightSummary()
-                            else if (_showRightPanel &&
-                                ThemeDefine.appearanceLayout == "default")
+                            if (_showRightPanel)
                               _buildRightPanelArea(windowSize.width, false),
                           ],
                         ),
@@ -3675,6 +3331,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ],
         ),
         gap(2),
+        // aa 2026-12-30: appearance theme icon in function bar.
+        _topIconBox(
+          children: [
+            _topIconButton(
+              icon: Icons.palette_outlined,
+              color: const Color(0xFF8E24AA),
+              tooltip: "外观主题",
+              onPressed: onTapAppearanceTheme,
+            ),
+          ],
+        ),
+        gap(2),
         // kav2：右侧栏开关和设置齿轮也放进中间控件滚动区（aa
         // 2026-12-08：后面两个图标往下移了、全部对齐；设置图标在
         // 缩小版面时也要一样被隐藏、不是锁定不动）。原来它俩在滚动区
@@ -3804,7 +3472,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final layout = ThemeDefine.appearanceLayout;
     return Container(
       width: layout == "navy"
-          ? 52
+          ? 72
           : layout == "apple"
               ? 84
               : layout == "glass"

@@ -61,9 +61,11 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     setState(() {});
   }
 
-  // 真实面板缩略图：左侧栏 + 分组 + 节点行 + 右侧连接 + 底部状态，
-  // 用该主题自己的色板画，一眼看出色彩和版面（aa 要求不要色条占位）。
+  // 真实面板缩略图（aa 2026-12-30）：每套按实际版面画，不再全一样。
+  // 左右栏恢复后：A/B/C/D/J/P 左侧全功能栏、E/G 顶部全功能栏，
+  // 右侧都是默认信息栏；区别在导航位置、行形态、数据卡、状态栏。
   Widget _miniPanel(AppearanceThemeInfo? t) {
+    final layout = t?.layout ?? "default";
     final bg = t?.bg ?? ThemeDefine.webBg(context);
     final panel = t?.panel ?? ThemeDefine.webPanel(context);
     final toolbar = t?.toolbar ?? ThemeDefine.webToolbar(context);
@@ -72,39 +74,97 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     final dim = t?.dim ?? ThemeDefine.webDim(context);
     final accent = t?.accent ?? ThemeDefine.accentColor(context);
     final radius = t?.radius ?? 4;
-    Widget row(String name, String proto, String lat, bool selected) {
+    final cardRow = const {"glass", "apple", "neon", "warm", "forest"}
+        .contains(layout);
+    final floatingRail = const {"glass", "apple", "warm", "forest"}
+        .contains(layout);
+    final topBar = layout == "topnav" || layout == "pro";
+
+    Widget miniRow(String name, String proto, String lat, bool selected) {
+      final fg = selected
+          ? (layout == "default" || cardRow
+                ? (accent.computeLuminance() > 0.45
+                      ? Colors.black
+                      : Colors.white)
+                : text)
+          : text;
       return Container(
-        margin: const EdgeInsets.only(bottom: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        height: layout == "pro" ? 15 : 19,
+        margin: EdgeInsets.only(bottom: cardRow ? 4 : 0),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
         decoration: BoxDecoration(
-          color: selected ? accent : panel,
-          borderRadius: BorderRadius.circular(radius),
-          border: Border.all(color: selected ? accent : border),
+          color: selected
+              ? (cardRow || layout == "default"
+                    ? accent
+                    : accent.withValues(alpha: 0.22))
+              : (cardRow ? panel : Colors.transparent),
+          borderRadius: BorderRadius.circular(cardRow ? radius : 0),
+          border: cardRow
+              ? Border.all(
+                  color: layout == "neon" ? accent : border,
+                  width: layout == "neon" ? 1.2 : 1,
+                )
+              : Border(
+                  bottom: BorderSide(
+                    color: layout == "navy" ? accent : border,
+                    width: layout == "navy" ? 0.8 : 0.5,
+                  ),
+                ),
+          boxShadow: layout == "neon"
+              ? [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.45),
+                    blurRadius: 5,
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           children: [
+            if (layout == "navy") ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  border: Border.all(color: accent, width: 0.7),
+                ),
+                child: Text(
+                  proto,
+                  style: TextStyle(fontSize: 6.5, color: accent),
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
             Expanded(
               child: Text(
                 name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 8,
                   fontWeight: FontWeight.w700,
-                  color: selected
-                      ? (accent.computeLuminance() > 0.45
-                            ? Colors.black
-                            : Colors.white)
-                      : text,
+                  color: fg,
                 ),
               ),
             ),
-            Text(proto, style: TextStyle(fontSize: 8, color: selected ? Colors.white70 : dim)),
-            const SizedBox(width: 6),
+            if (layout != "navy")
+              Text(
+                proto,
+                style: TextStyle(
+                  fontSize: 7,
+                  color: selected && (cardRow || layout == "default")
+                      ? fg.withValues(alpha: 0.8)
+                      : dim,
+                ),
+              ),
+            const SizedBox(width: 5),
             Text(
               lat,
               style: TextStyle(
-                fontSize: 9,
+                fontSize: 8,
                 fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : const Color(0xFF22C55E),
+                color: selected && (cardRow || layout == "default")
+                    ? fg
+                    : const Color(0xFF22C55E),
               ),
             ),
           ],
@@ -112,104 +172,382 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
       );
     }
 
-    return Container(
-      height: 118,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget rows() => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        miniRow("🇸🇬 tsubasa", "tsubasa", "122", true),
+        miniRow("🇺🇸 56达拉斯", "vless", "186", false),
+        miniRow("🇯🇵 东京 01", "hy2", "94", false),
+        if (layout == "pro" || layout == "navy")
+          miniRow("🇭🇰 香港 02", "trojan", "68", false),
+      ],
+    );
+
+    Widget pills() => Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: accent,
+            borderRadius: BorderRadius.circular(
+              layout == "pro" || layout == "navy" ? 2 : 999,
+            ),
+          ),
+          child: const Text(
+            "tsu隧道 [1]",
+            style: TextStyle(fontSize: 7.5, color: Colors.white),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text("所有 (42)", style: TextStyle(fontSize: 7.5, color: dim)),
+        const Spacer(),
+        Container(
+          width: 13,
+          height: 13,
+          decoration: BoxDecoration(
+            color: accent,
+            borderRadius: BorderRadius.circular(
+              layout == "pro" || layout == "navy" ? 2 : 999,
+            ),
+          ),
+          child: const Icon(Icons.add, size: 10, color: Colors.white),
+        ),
+      ],
+    );
+
+    // 左侧全功能栏：品牌+重启/TUN/列表/图表/分流/深浅色/主题/扫码/设置
+    Widget leftRail() {
+      Widget ic(IconData i, [Color? c]) =>
+          Icon(i, size: 10, color: c ?? dim);
+      return Container(
+        width: layout == "apple" ? 30 : 26,
+        margin: floatingRail
+            ? const EdgeInsets.fromLTRB(4, 4, 0, 4)
+            : EdgeInsets.zero,
+        decoration: BoxDecoration(
+          color: toolbar,
+          borderRadius: floatingRail
+              ? BorderRadius.circular(radius)
+              : BorderRadius.zero,
+          border: Border(
+            right: BorderSide(
+              color: layout == "navy" || layout == "neon" ? accent : border,
+              width: layout == "navy" ? 1.4 : 1,
+            ),
+          ),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 4),
+            Icon(Icons.public, size: 13, color: accent),
+            Text(
+              "KAV2",
+              style: TextStyle(
+                fontSize: 6,
+                fontWeight: FontWeight.w900,
+                color: text,
+              ),
+            ),
+            const SizedBox(height: 4),
+            ic(Icons.refresh),
+            const SizedBox(height: 3),
+            Text(
+              "TUN",
+              style: TextStyle(
+                fontSize: 6,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFFFB8C00),
+              ),
+            ),
+            const SizedBox(height: 3),
+            ic(Icons.view_list, accent),
+            const SizedBox(height: 3),
+            ic(Icons.grid_view),
+            const SizedBox(height: 3),
+            ic(Icons.alt_route),
+            const Spacer(),
+            ic(Icons.light_mode),
+            const SizedBox(height: 3),
+            ic(Icons.palette_outlined, accent),
+            const SizedBox(height: 3),
+            ic(Icons.qr_code_scanner),
+            const SizedBox(height: 3),
+            ic(Icons.settings_outlined),
+            const SizedBox(height: 4),
+          ],
+        ),
+      );
+    }
+
+    // 右侧默认信息栏：信息/当前代理/当前连接
+    Widget rightPanel() => Container(
+      width: 46,
+      padding: const EdgeInsets.all(4),
+      color: toolbar,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 26,
-            color: toolbar,
-            child: Column(
+          Text(
+            "信息",
+            style: TextStyle(
+              fontSize: 7.5,
+              fontWeight: FontWeight.w900,
+              color: text,
+            ),
+          ),
+          Text("运行 0:00", style: TextStyle(fontSize: 6.5, color: dim)),
+          const SizedBox(height: 3),
+          Text(
+            "当前代理",
+            style: TextStyle(
+              fontSize: 7.5,
+              fontWeight: FontWeight.w900,
+              color: accent,
+            ),
+          ),
+          Text("tsubasa", style: TextStyle(fontSize: 6.5, color: dim)),
+          Text("延迟 122", style: TextStyle(fontSize: 6.5, color: dim)),
+          const SizedBox(height: 3),
+          Text(
+            "当前连接",
+            style: TextStyle(
+              fontSize: 7.5,
+              fontWeight: FontWeight.w900,
+              color: accent,
+            ),
+          ),
+          Text("↓8.6 MB/s", style: TextStyle(fontSize: 6.5, color: dim)),
+        ],
+      ),
+    );
+
+    Widget statusBar() {
+      if (layout == "forest") {
+        // 底部居中浮动状态坞
+        return Center(
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: toolbar,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(height: 6),
-                Icon(Icons.shield, size: 14, color: accent),
-                const SizedBox(height: 8),
-                Icon(Icons.list, size: 13, color: dim),
-                const SizedBox(height: 8),
-                Icon(Icons.grid_view, size: 13, color: dim),
-                const Spacer(),
-                Icon(Icons.settings, size: 13, color: dim),
-                const SizedBox(height: 6),
+                Icon(Icons.shield, size: 10, color: accent),
+                const SizedBox(width: 3),
+                Text(
+                  "已连接 · tsubasa",
+                  style: TextStyle(fontSize: 7.5, color: text),
+                ),
               ],
             ),
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent,
-                          borderRadius: BorderRadius.circular(radius),
-                        ),
-                        child: const Text(
-                          "tsu隧道 [1]",
-                          style: TextStyle(fontSize: 8, color: Colors.white),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        "所有 (42)",
-                        style: TextStyle(fontSize: 8, color: dim),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  row("🇸🇬 tsubasa", "tsubasa", "122", true),
-                  row("🇺🇸 56达拉斯", "vless", "186", false),
-                  row("🇯🇵 东京 01", "hy2", "94", false),
-                  const Spacer(),
-                  Row(
-                    children: [
-                      Icon(Icons.shield, size: 11, color: accent),
-                      const SizedBox(width: 3),
-                      Text(
-                        "已连接",
-                        style: TextStyle(fontSize: 8, color: text),
-                      ),
-                    ],
-                  ),
-                ],
+        );
+      }
+      final dark = layout == "topnav";
+      return Container(
+        height: 16,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        color: dark ? const Color(0xFF2E2A7A) : toolbar,
+        child: Row(
+          children: [
+            Icon(Icons.shield, size: 10, color: accent),
+            const SizedBox(width: 3),
+            Text(
+              "已连接",
+              style: TextStyle(
+                fontSize: 7.5,
+                color: dark ? Colors.white : text,
               ),
             ),
-          ),
+            const Spacer(),
+            Text(
+              "proxy ↓8.6 MB/s",
+              style: TextStyle(
+                fontSize: 7,
+                color: dark ? Colors.white70 : dim,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget mainArea() => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (layout == "navy") ...[
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: "KAV2 · ",
+                      style: TextStyle(fontSize: 11, color: text),
+                    ),
+                    TextSpan(
+                      text: "Nocturne",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 3),
+            ],
+            pills(),
+            const SizedBox(height: 4),
+            rows(),
+          ],
+        ),
+      ),
+    );
+
+    Widget body;
+    if (topBar) {
+      // E/G：顶部全功能栏，无左侧栏；E 多四张数据卡+深蓝底栏
+      Widget tic(IconData i, [Color? c]) =>
+          Padding(
+            padding: const EdgeInsets.only(right: 5),
+            child: Icon(i, size: 11, color: c ?? dim),
+          );
+      body = Column(
+        children: [
           Container(
-            width: 52,
-            padding: const EdgeInsets.all(5),
+            height: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             color: toolbar,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
+                Icon(Icons.public, size: 12, color: accent),
+                const SizedBox(width: 3),
                 Text(
-                  "当前连接",
+                  "KAV2",
                   style: TextStyle(
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
                     color: text,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text("122 ms", style: TextStyle(fontSize: 10, color: accent)),
-                Text("↓ 8.6 MB/s", style: TextStyle(fontSize: 8, color: dim)),
+                const SizedBox(width: 8),
+                tic(Icons.refresh),
+                Text(
+                  "TUN",
+                  style: TextStyle(
+                    fontSize: 7,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFFFB8C00),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                tic(Icons.view_list, accent),
+                tic(Icons.grid_view),
+                tic(Icons.alt_route),
+                tic(Icons.light_mode),
+                tic(Icons.palette_outlined, accent),
+                tic(Icons.qr_code_scanner),
+                tic(Icons.settings_outlined),
+              ],
+            ),
+          ),
+          if (layout == "topnav")
+            Padding(
+              padding: const EdgeInsets.fromLTRB(5, 5, 5, 0),
+              child: Row(
+                children: [
+                  for (final e in [
+                    ("当前节点", "tsubasa"),
+                    ("分流规则", "v2·完美"),
+                    ("下载", "8.6 MB/s"),
+                    ("上传", "1.2 MB/s"),
+                  ])
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 4),
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: panel,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              e.$1,
+                              style: TextStyle(fontSize: 6.5, color: dim),
+                            ),
+                            Text(
+                              e.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 8,
+                                fontWeight: FontWeight.w900,
+                                color: text,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [mainArea(), rightPanel()],
+            ),
+          ),
+          statusBar(),
+        ],
+      );
+    } else {
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          leftRail(),
+          Expanded(
+            child: Column(
+              children: [
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [mainArea(), rightPanel()],
+                  ),
+                ),
+                statusBar(),
               ],
             ),
           ),
         ],
+      );
+    }
+
+    return Container(
+      height: 124,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: bg,
+        gradient: const {"glass", "neon", "forest"}.contains(layout)
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [bg, accent.withValues(alpha: 0.22), bg],
+              )
+            : null,
+        borderRadius: BorderRadius.circular(layout == "default" ? 4 : radius),
+        border: Border.all(color: border),
       ),
+      child: body,
     );
   }
 
