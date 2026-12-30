@@ -45,6 +45,7 @@ import 'package:kav2/app/utils/network_utils.dart';
 import 'package:kav2/app/utils/path_utils.dart';
 import 'package:kav2/app/utils/platform_utils.dart';
 import 'package:kav2/app/utils/proxy_conf_utils.dart';
+import 'package:kav2/app/utils/region_flag_utils.dart';
 import 'package:kav2/app/utils/routing_scheme_utils.dart';
 import 'package:kav2/app/utils/singbox_config_builder.dart';
 import 'package:kav2/app/utils/stacktrace_utils.dart';
@@ -2588,7 +2589,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       decoration: BoxDecoration(
         color: darkBar
             ? const Color(0xFF2E2A7A)
-            : ThemeDefine.webToolbar(context),
+            : layout == "glass"
+                ? const Color(0x8C031814)
+                : ThemeDefine.webToolbar(context),
         border: layout == "forest"
             ? Border.all(color: ThemeDefine.webBorder(context))
             : Border(
@@ -2616,6 +2619,26 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         Text(_connectedNow ? "已连接" : "未连接",
             style: TextStyle(fontWeight: FontWeight.w900, color: fg)),
         const SizedBox(width: 16),
+        // aa 2026-12-30 (A v23): bottom bar shows the selected
+        // node as plain text with its flag, no background box.
+        if (layout == "glass" && _currentServer.tag.isNotEmpty) ...[
+          Text("当前节点：", style: TextStyle(color: fg)),
+          ServerFlag(
+            tag: _currentServer.tag,
+            server: _currentServer.server,
+            outletRegion: _currentServer.outletregion,
+            height: 14,
+            fallbackColor: fg,
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(_currentServer.tag,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: fg)),
+          ),
+          const SizedBox(width: 16),
+        ],
         Flexible(
           child: Text(
               layout == "forest"
@@ -2782,6 +2805,47 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       }
     }
 
+    final isGlass = ThemeDefine.appearanceLayout == "glass";
+    // aa 2026-12-30 (A v23): glass bottom data bar spans the
+    // whole panel at the very bottom; left/main/right sit above
+    // it. Same functions as default, only the panel layout.
+    Widget glassMainColumn() => Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+              child: _buildPillsBar(),
+            ),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 0, 8),
+                      child: ServerTableCard(
+                        key: _tableKey,
+                        servers: tableServers,
+                        groups: tableGroups,
+                        currentGroupId: tableGroupId,
+                        currentTag: _currentServer.tag,
+                        isGridView: _isGridView,
+                        scrollController: _scrollController,
+                        onSelectServer: _onTableSelectServer,
+                        onSelectGroup: (gid) {
+                          setState(() {
+                            _tableGroupId = gid;
+                          });
+                        },
+                      ),
+                    ),
+                  ),
+                  if (_showRightPanel)
+                    _buildRightPanelArea(windowSize.width, true),
+                ],
+              ),
+            ),
+          ],
+        );
     final decoration = getBackgroundDecoration();
     return Focus(
       onKeyEvent: onKeyEvent,
@@ -2838,7 +2902,22 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             // 在主区顶部；top 时就是原来的顶栏。表格/右侧栏/状态栏
             // 两边共用同一份，不分叉。
             child: _effectiveLeftToolbar
-                ? Row(
+                ? isGlass
+                    ? Column(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildLeftToolbar(hasSettingBadge),
+                                Expanded(child: glassMainColumn()),
+                              ],
+                            ),
+                          ),
+                          _layoutStatusBar(),
+                        ],
+                      )
+                    : Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // aa 2026-12-30: all themes restore the default
@@ -3110,6 +3189,22 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // （aa 2026-12-08）。两按钮在框里紧挨着，原来中间 2px
         // 的空去掉了；框与测速组之间留 2px。
         // kav2：竖排时两个图标上下叠、不并排（aa 2026-12-09）。
+        // aa 2026-12-30 (A v23): glass shows one icon only,
+        // default list; tap switches to chart, tap again back.
+        if (vertical && ThemeDefine.appearanceLayout == "glass")
+          _topIconBox(
+            children: [
+              _topIconButton(
+                icon: _isGridView ? Icons.grid_view : Icons.view_list,
+                tooltip: _isGridView ? "图表视图（点切换列表）" : "列表视图（点切换图表）",
+                color: _isGridView
+                    ? const Color(0xFFFB8C00)
+                    : const Color(0xFF12D98F),
+                onPressed: () => _setViewMode(!_isGridView),
+              ),
+            ],
+          )
+        else
         _topIconBox(
           vertical: vertical,
           children: [
@@ -3470,22 +3565,39 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       color: ThemeDefine.bodyTextColor(context),
     );
     final layout = ThemeDefine.appearanceLayout;
+    final glass = layout == "glass";
+    final controls = _middleControlWidgets(
+      vertical: true,
+      hasSettingBadge: hasSettingBadge,
+    );
     return Container(
       width: layout == "navy"
           ? 72
           : layout == "apple"
               ? 84
-              : layout == "glass"
-                  ? 72
+              : glass
+                  ? 54
                   : 64,
-      margin: const {"glass", "apple", "warm", "forest"}.contains(layout)
+      margin: const {"apple", "warm", "forest"}.contains(layout)
           ? const EdgeInsets.fromLTRB(10, 10, 0, 10)
           : EdgeInsets.zero,
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+      padding: glass
+          ? const EdgeInsets.fromLTRB(9, 12, 9, 10)
+          : const EdgeInsets.fromLTRB(8, 10, 8, 10),
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
-        borderRadius: const {"glass", "apple", "warm", "forest"}
-                .contains(layout)
+        gradient: glass
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x8C005A4B),
+                  Color(0xB8042326),
+                  Color(0xC7051622),
+                ],
+              )
+            : null,
+        borderRadius: const {"apple", "warm", "forest"}.contains(layout)
             ? BorderRadius.circular(ThemeDefine.appearanceRadius)
             : BorderRadius.zero,
         border: Border(
@@ -3499,18 +3611,36 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         children: [
           _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
           const SizedBox(height: 4),
-          Text("KAV2", style: titleStyle, textAlign: TextAlign.center),
+          if (glass)
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(
+                    text: "KAV",
+                    style: titleStyle.copyWith(
+                        fontSize: ThemeDefine.scaledFontSize(12),
+                        fontWeight: FontWeight.w900)),
+                TextSpan(
+                    text: "2",
+                    style: titleStyle.copyWith(
+                        fontSize: ThemeDefine.scaledFontSize(12),
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF19E59A))),
+              ]),
+              textAlign: TextAlign.center,
+            )
+          else
+            Text("KAV2", style: titleStyle, textAlign: TextAlign.center),
           const SizedBox(height: 10),
           Expanded(
             child: SingleChildScrollView(
               child: Column(
-                children: _middleControlWidgets(
-                  vertical: true,
-                  hasSettingBadge: hasSettingBadge,
-                ),
+                // aa 2026-12-30 (A v23): scan sits under the
+                // theme icon; settings alone at the bottom.
+                children: glass ? controls.sublist(0, controls.length - 1) : controls,
               ),
             ),
           ),
+          if (glass) controls.last,
         ],
       ),
     );
@@ -3652,11 +3782,18 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 竖排时（aa 2026-12-09：左侧栏里列表/九宫格、两个测速图标
   /// 不要并排、全部竖着叠），盒子改成 Column、图标上下叠。
   Widget _topIconBox({required List<Widget> children, bool vertical = false}) {
+    final glass = ThemeDefine.appearanceLayout == "glass" && _effectiveLeftToolbar;
     return Container(
       decoration: BoxDecoration(
-        color: ThemeDefine.webPanel(context),
-        border: Border.all(color: ThemeDefine.webBorder(context)),
-        borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
+        color: glass
+            ? Colors.white.withValues(alpha: 0.065)
+            : ThemeDefine.webPanel(context),
+        border: Border.all(
+            color: glass
+                ? const Color(0x218CFFD7)
+                : ThemeDefine.webBorder(context)),
+        borderRadius:
+            BorderRadius.circular(glass ? 7 : ThemeDefine.appearanceRadius),
       ),
       child: vertical
           ? Column(mainAxisSize: MainAxisSize.min, children: children)
@@ -4014,6 +4151,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final theme = Theme.of(context);
     _rightPanelWidth ??=
         SettingManager.getConfig().ui.rightPanelWidth.toDouble();
+    // aa 2026-12-30 (A v23): glass right panel defaults
+    // narrower (210) instead of the stored default 240.
+    if (ThemeDefine.appearanceLayout == "glass" &&
+        _rightPanelWidth == 240) {
+      _rightPanelWidth = 210;
+    }
     final double totalWidth =
         _rightPanelFolded ? 36 : 8 + _rightPanelWidth!;
     final double tableFullWidth = (leftToolbar ? 64 : 0) + 751;
@@ -4106,21 +4249,31 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// kav2：右侧栏一栏显示全部内容（aa 2026-12-19：三栏改一栏、
   /// 每条信息横线分隔；连接信息也在这里显示）。
   Widget _buildRightPanel() {
+    final glass = ThemeDefine.appearanceLayout == "glass";
     return Container(
-      margin: ThemeDefine.isCardRowLayout
+      margin: ThemeDefine.isCardRowLayout && !glass
           ? const EdgeInsets.fromLTRB(0, 6, 10, 8)
           : EdgeInsets.zero,
       decoration: BoxDecoration(
-        color: ThemeDefine.webPanel(context),
-        border: ThemeDefine.isCardRowLayout
+        color: glass
+            ? Colors.white.withValues(alpha: 0.05)
+            : ThemeDefine.webPanel(context),
+        border: ThemeDefine.isCardRowLayout && !glass
             ? Border.all(color: ThemeDefine.webBorderSoft(context))
-            : null,
+            : glass
+                ? const Border(
+                    left: BorderSide(color: Color(0x298CFFD7)))
+                : null,
         borderRadius: BorderRadius.circular(
-            ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
+            ThemeDefine.isCardRowLayout && !glass
+                ? ThemeDefine.appearanceRadius
+                : 0),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(
-            ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
+            ThemeDefine.isCardRowLayout && !glass
+                ? ThemeDefine.appearanceRadius
+                : 0),
         child: _buildRightPanelInner(),
       ),
     );
@@ -4144,7 +4297,21 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   ),
                 ),
               ),
-              IconButton(
+              // aa 2026-12-30 (A v23): fold icon always shown,
+              // green circle in glass.
+              Container(
+                margin: ThemeDefine.appearanceLayout == "glass"
+                    ? const EdgeInsets.only(right: 8)
+                    : EdgeInsets.zero,
+                decoration: ThemeDefine.appearanceLayout == "glass"
+                    ? BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0x2419E59A),
+                        border: Border.all(
+                            color: const Color(0x7319E59A)),
+                      )
+                    : null,
+                child: IconButton(
                 icon: const Icon(
                   Icons.chevron_right,
                   size: 20,
@@ -4160,6 +4327,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   });
                   unawaited(_resizeWindowForRightPanel(deltaWidth));
                 },
+                ),
               ),
             ],
           ),

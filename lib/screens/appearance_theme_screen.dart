@@ -76,7 +76,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     final radius = t?.radius ?? 4;
     final cardRow = const {"glass", "apple", "neon", "warm", "forest"}
         .contains(layout);
-    final floatingRail = const {"glass", "apple", "warm", "forest"}
+    final floatingRail = const {"apple", "warm", "forest"}
         .contains(layout);
     final topBar = layout == "topnav" || layout == "pro";
 
@@ -261,8 +261,10 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
             ),
             const SizedBox(height: 3),
             ic(Icons.view_list, accent),
-            const SizedBox(height: 3),
-            ic(Icons.grid_view),
+            if (layout != "glass") ...[
+              const SizedBox(height: 3),
+              ic(Icons.grid_view),
+            ],
             const SizedBox(height: 3),
             ic(Icons.alt_route),
             const Spacer(),
@@ -357,7 +359,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
             Icon(Icons.shield, size: 10, color: accent),
             const SizedBox(width: 3),
             Text(
-              "已连接",
+              layout == "glass" ? "已连接 当前节点：🇸🇬 tsubasa" : "已连接",
               style: TextStyle(
                 fontSize: 7.5,
                 color: dark ? Colors.white : text,

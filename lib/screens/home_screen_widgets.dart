@@ -3346,6 +3346,23 @@ class ServerTableCardState extends State<ServerTableCard> {
           .toList()
       : _columns;
 
+  // aa 2026-12-30 (A v23): glass columns narrower, address
+  // flexes so the row right edge stays one character (~14px
+  // incl. drag handle) from the right panel.
+  static bool get _glass => ThemeDefine.appearanceLayout == "glass";
+  static const Map<String, double> _glassWidths = {
+    "index": 30,
+    "type": 82,
+    "alias": 132,
+    "port": 50,
+    "latency": 76,
+  };
+  double _effWidth(String key) =>
+      _glass && _glassWidths.containsKey(key)
+          ? _glassWidths[key]!
+          : (_widths[key] ?? 100);
+  bool _glassRowSelected = false;
+
   final Map<String, double> _widths = {};
   List<ProxyConfig> _orderedServers = [];
   // kav2：延迟排序三档循环（表头延迟列 + 九宫格自定义滑条旁的
@@ -7675,9 +7692,10 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// kav2：表头单元格（网页版：13px 黑色粗体、padding 9px 10px、
   /// 右侧 10px 宽的拖动列宽手柄，最小列宽 44px）。
   Widget _headerCell(String key, String label, {bool isLast = false}) {
-    final width = _widths[key] ?? 100;
-    return SizedBox(
+    final width = _effWidth(key);
+    return Container(
       width: width,
+      margin: _glass && !isLast ? const EdgeInsets.only(right: 3) : null,
       child: Row(
         children: [
           if (key == "latency") ...[
@@ -7696,7 +7714,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             // 变为 10 + 32 + 2 = 44；表头两颗图标间隔 14，排序框
             // 起点 = 6 + 24 + 14 = 44，仍与 ⚡ 同一条竖线。两个对
             // 齐都保留。
-            if (_themed)
+            if (_themed && !_glass)
               Padding(
                 padding: const EdgeInsets.only(left: 6, right: 2),
                 child: Text("延迟",
@@ -7706,14 +7724,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                         color: ThemeDefine.webDim(context))),
               ),
             Padding(
-              padding: const EdgeInsets.only(left: 6),
+              padding: EdgeInsets.only(left: _glass ? 8 : 6),
               child: SizedBox(
                 width: 24,
                 height: 28,
                 child: _latencyTestButton(),
               ),
             ),
-            const SizedBox(width: 26),
+            SizedBox(width: _glass ? 2 : 26),
             SizedBox(
               width: 24,
               height: 28,
@@ -7728,7 +7746,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                 // 各 10px 只剩 32px 给“协议”二字，窄一点就被省略号
                 // 挤没了；改成各 6px，留 40px 给文字，52px 也放得下。
                 padding: EdgeInsets.symmetric(
-                  horizontal: key == "index" ? 4 : 6,
+                  horizontal: _glass ? 8 : (key == "index" ? 4 : 6),
                   vertical: 9,
                 ),
                 child: Text(
@@ -7809,10 +7827,42 @@ class ServerTableCardState extends State<ServerTableCard> {
     EdgeInsetsGeometry padding =
         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
   }) {
+    // aa 2026-12-30 (A v23): every glass cell is its own
+    // gradient block with a small gap, selected row brighter.
+    if (_glass) {
+      final first = key == "index";
+      return Container(
+        width: _effWidth(key),
+        margin: EdgeInsets.only(right: isLast ? 0 : 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: _glassRowSelected
+                ? const [
+                    Color(0x9E00D7A0),
+                    Color(0x61009682),
+                    Color(0x4D005A69),
+                  ]
+                : const [
+                    Color(0x6B007869),
+                    Color(0x33004650),
+                    Color(0x2E141E46),
+                  ],
+            stops: const [0, 0.55, 1],
+          ),
+          border: Border.all(color: const Color(0x1A78FFD7)),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(first ? 12 : 4),
+            bottomLeft: Radius.circular(first ? 12 : 4),
+            topRight: Radius.circular(isLast ? 12 : 4),
+            bottomRight: Radius.circular(isLast ? 12 : 4),
+          ),
+        ),
+        child: child,
+      );
+    }
     return Container(
-      width: _widths[key],
-      // kav2：单元格 padding 8px 10px（网页版）；数列栏左右只留
-      // 4px（窄栏，3 位数字刚好放下）。
+      width: _effWidth(key),
       padding: padding,
       decoration: isLast || _themed
           ? null
@@ -7860,9 +7910,11 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// 选中行里也不变色）。
   Widget _protoTag(String type) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: _glass
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: ThemeDefine.appearanceLayout == "navy"
+        color: ThemeDefine.appearanceLayout == "navy" || _glass
             ? Colors.transparent
             : ThemeDefine.webProtoBg(context),
         border: ThemeDefine.appearanceLayout == "navy"
@@ -7904,7 +7956,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           // kav2: 44px 放得下 4 位延迟数值（aa 2026-12-12：
           // 32px 只能显示到百位三位数）；⚡ 框起点 10+44+2=56，
           // 表头排序框间隔同步改 26，仍与 ⚡ 对齐。
-          width: 44,
+          width: _glass ? 30 : 44,
           child: isTesting
               ? const Align(
                   alignment: Alignment.centerLeft,
@@ -8008,6 +8060,7 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Widget _row(ProxyConfig server, bool isAlt, int index) {
+    _glassRowSelected = server.tag == widget.currentTag;
     // kav2：选中行实心主题色底（网页版效果图），文字黑色粗体
     // （浅色纯黑、深色纯白）；延迟数字保持绿/黄/红不变色。
     final selected = server.tag == widget.currentTag;
@@ -8036,21 +8089,26 @@ class ServerTableCardState extends State<ServerTableCard> {
         }
       },
       child: Container(
-        margin: ThemeDefine.isCardRowLayout
-            ? EdgeInsets.fromLTRB(8, ThemeDefine.appearanceTheme()!.rowGap / 2,
-                8, ThemeDefine.appearanceTheme()!.rowGap / 2)
-            : EdgeInsets.zero,
+        margin: _glass
+            ? const EdgeInsets.only(bottom: 5)
+            : ThemeDefine.isCardRowLayout
+                ? EdgeInsets.fromLTRB(
+                    8,
+                    ThemeDefine.appearanceTheme()!.rowGap / 2,
+                    8,
+                    ThemeDefine.appearanceTheme()!.rowGap / 2)
+                : EdgeInsets.zero,
         decoration: BoxDecoration(
-          color: _rowBg(server, isAlt),
+          color: _glass ? Colors.transparent : _rowBg(server, isAlt),
           borderRadius: BorderRadius.circular(
               ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
-          border: ThemeDefine.isCardRowLayout
+          border: ThemeDefine.isCardRowLayout && !_glass
               ? Border.all(
                   color: ThemeDefine.appearanceLayout == "neon"
                       ? ThemeDefine.accentColor(context).withValues(alpha: 0.65)
                       : ThemeDefine.webBorderSoft(context))
               : null,
-          boxShadow: const {"glass", "neon", "apple", "warm"}
+          boxShadow: const {"neon", "apple", "warm"}
                   .contains(ThemeDefine.appearanceLayout)
               ? [
                   BoxShadow(
@@ -8245,9 +8303,16 @@ class ServerTableCardState extends State<ServerTableCard> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
-            final tableWidth = 24.0 +
+            if (_glass) {
+              // address flexes; gaps 3px x5, card right pad 6.
+              final fixed = _glassWidths.values.fold<double>(0, (a, b) => a + b);
+              _widths["address"] =
+                  (availableWidth - 6 - fixed - 15).clamp(120.0, 900.0);
+            }
+            final tableWidth = (_glass ? 6.0 : 24.0) +
                 _visibleColumns.fold<double>(
-                    0.0, (a, c) => a + (_widths[c.$1] ?? c.$3));
+                    0.0, (a, c) => a + _effWidth(c.$1)) +
+                (_glass ? 15 : 0);
             // kav2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
             // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
@@ -8273,12 +8338,14 @@ class ServerTableCardState extends State<ServerTableCard> {
               // kav2：九宫格栏上下边距缩短（aa 2026-12-08）。
               // 栏上面板顶边距 8→4，只在九宫格视图下生效，表格视图
               // 的顶边距仍是 8、不动；左右和底边距也不动。
-              padding: EdgeInsets.fromLTRB(
-                8,
-                widget.isGridView ? 4 : 8,
-                8,
-                8,
-              ),
+              padding: _glass
+                  ? EdgeInsets.fromLTRB(0, widget.isGridView ? 4 : 0, 6, 8)
+                  : EdgeInsets.fromLTRB(
+                      8,
+                      widget.isGridView ? 4 : 8,
+                      8,
+                      8,
+                    ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -8348,9 +8415,11 @@ class ServerTableCardState extends State<ServerTableCard> {
   Widget _buildTable(bool narrowTable, double tableWidth) {
     final header = Container(
       key: _headerKey,
-      margin: ThemeDefine.isCardRowLayout
-          ? const EdgeInsets.fromLTRB(8, 8, 8, 2)
-          : EdgeInsets.zero,
+      margin: _glass
+          ? EdgeInsets.zero
+          : ThemeDefine.isCardRowLayout
+              ? const EdgeInsets.fromLTRB(8, 8, 8, 2)
+              : EdgeInsets.zero,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(
             ThemeDefine.isCardRowLayout ? ThemeDefine.appearanceRadius : 0),
