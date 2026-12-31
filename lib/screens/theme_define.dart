@@ -16,7 +16,7 @@ class ThemeAccentInfo {
 /// kav2：外观主题色板（aa 2026-12-29 选定 A/B/C/D/E/G/J/P，
 /// 当前面板为默认主题）。每套是独立面板版面（导航位置/行样式/
 /// 状态栏形态都不同），不是只换颜色；E/G 的
-/// 搜索框按 aa 要求不做。自定义色彩叠加时只替换 accent。
+/// 搜索框按 aa 要求不做。自定义色彩叠加时整套版面按其色相重染。
 class AppearanceThemeInfo {
   const AppearanceThemeInfo({
     required this.key,
@@ -61,6 +61,49 @@ class AppearanceThemeInfo {
   final String layout;
   final double rowHeight;
   final double rowGap;
+
+  AppearanceThemeInfo recolored(Color custom) {
+    Color c(Color v) => ThemeDefine.panelColor(v, custom: custom);
+    return AppearanceThemeInfo(
+      key: key, name: name, dark: dark,
+      bg: c(bg), panel: c(panel), toolbar: c(toolbar),
+      rowAlt: c(rowAlt), rowHover: c(rowHover), thead: c(thead),
+      border: c(border), borderSoft: c(borderSoft),
+      // 正文保持原明暗，保证可读；只染版面色。
+      text: text, dim: c(dim),
+      protoBg: c(protoBg), protoText: c(protoText),
+      accent: custom, radius: radius, layout: layout,
+      rowHeight: rowHeight, rowGap: rowGap,
+    );
+  }
+
+  // aa 2026-12-31: light/dark button flips the CURRENT
+  // appearance theme itself, not back to default. Same layout,
+  // palette lightness inverted keeping hue.
+  AppearanceThemeInfo brightnessVariant(bool wantLight) {
+    if (wantLight == !dark) return this;
+    Color inv(Color v) {
+      final hsl = HSLColor.fromColor(v);
+      final l = wantLight
+          ? (0.96 - hsl.lightness * 0.78).clamp(0.14, 0.96)
+          : (0.08 + (1 - hsl.lightness) * 0.82).clamp(0.08, 0.92);
+      return hsl
+          .withLightness(l)
+          .withSaturation((hsl.saturation * 0.75).clamp(0.0, 1.0))
+          .toColor()
+          .withValues(alpha: v.a);
+    }
+    return AppearanceThemeInfo(
+      key: key, name: name, dark: !wantLight,
+      bg: inv(bg), panel: inv(panel), toolbar: inv(toolbar),
+      rowAlt: inv(rowAlt), rowHover: inv(rowHover), thead: inv(thead),
+      border: inv(border), borderSoft: inv(borderSoft),
+      text: inv(text), dim: inv(dim),
+      protoBg: inv(protoBg), protoText: inv(protoText),
+      accent: accent, radius: radius, layout: layout,
+      rowHeight: rowHeight, rowGap: rowGap,
+    );
+  }
 }
 
 class ThemeDefine {
@@ -138,9 +181,39 @@ class ThemeDefine {
   static AppearanceThemeInfo? appearanceTheme() {
     final key = SettingManager.getConfig().ui.appearanceTheme;
     for (final t in kAppearanceThemes) {
-      if (t.key == key) return t;
+      if (t.key == key) {
+        // aa 2026-12-31: 自定义颜色改的是整个版面色彩，
+        // 不是只改图标色与滑动条色。整套色板按自定义色相
+        // 重染（保留各色原明暗层次），版面结构不变。
+        final wantLight =
+            SettingManager.getConfig().ui.theme == kThemeLight;
+        final v = t.brightnessVariant(wantLight);
+        final custom = customThemeColor();
+        return custom == null ? v : v.recolored(custom);
+      }
     }
     return null;
+  }
+
+  /// 把一个版面色按自定义色的色相重染：保留原色明暗与透明度，
+  /// 鲜艳程度随自定义色缩放。无自定义色时原样返回。
+  /// 图标色不走这里（A 左侧图标保持白色）。
+  static Color panelColor(Color base, {Color? custom}) {
+    final c = custom ?? customThemeColor();
+    if (c == null) return base;
+    final hsl = HSLColor.fromColor(base);
+    final target = HSLColor.fromColor(c);
+    // 近黑/近白/灰色本身无色相，染了只会发脏，保持原样。
+    if (hsl.saturation < 0.08) return base;
+    // 已是目标色相（如色板已重染）不再二次加饱和。
+    final dh = (hsl.hue - target.hue).abs();
+    if (dh < 1 || dh > 359) return base;
+    final sat = (hsl.saturation * (0.35 + target.saturation)).clamp(0.0, 1.0);
+    return hsl
+        .withHue(target.hue)
+        .withSaturation(sat)
+        .toColor()
+        .withValues(alpha: base.a);
   }
 
   static String appearanceThemeName() =>
@@ -244,38 +317,38 @@ class ThemeDefine {
       Theme.of(context).brightness == Brightness.light;
 
   static Color webBg(BuildContext context) =>
-      appearanceTheme()?.bg ??
-      (isLightTheme(context) ? kWebBgLight : kWebBgDark);
+      panelColor(appearanceTheme()?.bg ??
+      (isLightTheme(context) ? kWebBgLight : kWebBgDark));
   static Color webPanel(BuildContext context) =>
-      appearanceTheme()?.panel ??
-      (isLightTheme(context) ? kWebPanelLight : kWebPanelDark);
+      panelColor(appearanceTheme()?.panel ??
+      (isLightTheme(context) ? kWebPanelLight : kWebPanelDark));
   static Color webToolbar(BuildContext context) =>
-      appearanceTheme()?.toolbar ??
-      (isLightTheme(context) ? kWebToolbarLight : kWebToolbarDark);
+      panelColor(appearanceTheme()?.toolbar ??
+      (isLightTheme(context) ? kWebToolbarLight : kWebToolbarDark));
   static Color webRowAlt(BuildContext context) =>
-      appearanceTheme()?.rowAlt ??
-      (isLightTheme(context) ? kWebRowAltLight : kWebRowAltDark);
+      panelColor(appearanceTheme()?.rowAlt ??
+      (isLightTheme(context) ? kWebRowAltLight : kWebRowAltDark));
   static Color webRowHover(BuildContext context) =>
-      appearanceTheme()?.rowHover ??
-      (isLightTheme(context) ? kWebRowHoverLight : kWebRowHoverDark);
+      panelColor(appearanceTheme()?.rowHover ??
+      (isLightTheme(context) ? kWebRowHoverLight : kWebRowHoverDark));
   static Color webThead(BuildContext context) =>
-      appearanceTheme()?.thead ??
-      (isLightTheme(context) ? kWebTheadLight : kWebTheadDark);
+      panelColor(appearanceTheme()?.thead ??
+      (isLightTheme(context) ? kWebTheadLight : kWebTheadDark));
   static Color webBorder(BuildContext context) =>
-      appearanceTheme()?.border ??
-      (isLightTheme(context) ? kWebBorderLight : kWebBorderDark);
+      panelColor(appearanceTheme()?.border ??
+      (isLightTheme(context) ? kWebBorderLight : kWebBorderDark));
   static Color webBorderSoft(BuildContext context) =>
-      appearanceTheme()?.borderSoft ??
-      (isLightTheme(context) ? kWebBorderSoftLight : kWebBorderSoftDark);
+      panelColor(appearanceTheme()?.borderSoft ??
+      (isLightTheme(context) ? kWebBorderSoftLight : kWebBorderSoftDark));
   static Color webDim(BuildContext context) =>
-      appearanceTheme()?.dim ??
-      (isLightTheme(context) ? kWebDimLight : kWebDimDark);
+      panelColor(appearanceTheme()?.dim ??
+      (isLightTheme(context) ? kWebDimLight : kWebDimDark));
   static Color webProtoBg(BuildContext context) =>
-      appearanceTheme()?.protoBg ??
-      (isLightTheme(context) ? kWebProtoBgLight : kWebProtoBgDark);
+      panelColor(appearanceTheme()?.protoBg ??
+      (isLightTheme(context) ? kWebProtoBgLight : kWebProtoBgDark));
   static Color webProtoText(BuildContext context) =>
-      appearanceTheme()?.protoText ??
-      (isLightTheme(context) ? kWebProtoTextLight : kWebProtoTextDark);
+      panelColor(appearanceTheme()?.protoText ??
+      (isLightTheme(context) ? kWebProtoTextLight : kWebProtoTextDark));
 
   /// 延迟三档颜色（网页版阈值：<250 绿、≤600 黄、>600 与 -1 红）。
   static Color webLatGood(BuildContext context) =>

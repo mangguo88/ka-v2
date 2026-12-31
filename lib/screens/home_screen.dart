@@ -2581,6 +2581,111 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       return _buildStatusBar();
     }
     final proxy = SettingManager.getConfig().proxy;
+    // aa 2026-12-31: bottom bar sample 2 (minimal thin line):
+    // gradient line on top, small label above bold value, no
+    // background boxes; shield toggle kept.
+    if (layout == "glass") {
+      final fg = ThemeDefine.bodyTextColor(context);
+      final dim = ThemeDefine.webDim(context);
+      Widget cell(String label, Widget value) => Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 10, letterSpacing: 1.2, color: dim)),
+              const SizedBox(height: 2),
+              value,
+            ],
+          );
+      TextStyle val = TextStyle(
+          fontSize: 13, fontWeight: FontWeight.w900, color: fg);
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          height: 2,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [
+              Colors.transparent,
+              ThemeDefine.accentColor(context),
+              Colors.transparent,
+            ]),
+          ),
+        ),
+        SizedBox(
+          height: 52,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              IconButton(
+                tooltip: _connectedNow ? "已连接" : "未连接",
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints(minWidth: 40, minHeight: 40),
+                onPressed: _working
+                    ? null
+                    : () async {
+                        setState(() => _working = true);
+                        await WidgetsBinding.instance.endOfFrame;
+                        await onTapToggle("switch");
+                        if (mounted) setState(() => _working = false);
+                      },
+                icon: _ShieldIcon(
+                    connected: _connectedNow, working: _working, size: 28),
+              ),
+              const SizedBox(width: 4),
+              cell("状态",
+                  Text(_connectedNow ? "已连接" : "未连接", style: val)),
+              const SizedBox(width: 28),
+              Flexible(
+                child: cell(
+                  "当前节点",
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (_currentServer.tag.isNotEmpty) ...[
+                      ServerFlag(
+                        tag: _currentServer.tag,
+                        server: _currentServer.server,
+                        outletRegion: _currentServer.outletregion,
+                        height: 14,
+                        fallbackColor: fg,
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: Text(
+                          _currentServer.tag.isEmpty
+                              ? "未选择"
+                              : _currentServer.tag,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: val),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 28),
+              cell(
+                  "本地端口",
+                  Text(
+                      "socks:${proxy.socksLocalPort} | http:${proxy.httpLocalPort}",
+                      style: val)),
+              const Spacer(),
+              cell(
+                "PROXY 流量",
+                ValueListenableBuilder<String>(
+                  valueListenable: _statusTrafficNotifier,
+                  builder: (context, traffic, _) => InkWell(
+                    onTap: onConnectionsInfoPressed,
+                    child: Text(
+                        traffic.isEmpty ? "proxy ↑0 B/s ↓0 B/s" : traffic,
+                        style: val),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ]);
+    }
     final darkBar = layout == "topnav";
     final fg = darkBar ? Colors.white : ThemeDefine.bodyTextColor(context);
     final bar = Container(
@@ -2590,14 +2695,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         color: darkBar
             ? const Color(0xFF2E2A7A)
             : layout == "glass"
-                ? const Color(0x8C031218)
+                ? ThemeDefine.panelColor(const Color(0x8C031218))
                 : ThemeDefine.webToolbar(context),
         border: layout == "forest"
             ? Border.all(color: ThemeDefine.webBorder(context))
             : Border(
                 top: BorderSide(
                     color: layout == "glass"
-                        ? const Color(0x298CFFD7)
+                        ? ThemeDefine.panelColor(const Color(0x298CFFD7))
                         : ThemeDefine.webBorderSoft(context))),
         borderRadius:
             BorderRadius.circular(layout == "forest" ? 999 : 0),
@@ -2619,13 +2724,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               connected: _connectedNow, working: _working, size: 28),
         ),
         const SizedBox(width: 8),
+        // aa 2026-12-31: 未连接/已连接与当前节点同字体设计。
         Text(_connectedNow ? "已连接" : "未连接",
             style: TextStyle(fontWeight: FontWeight.w900, color: fg)),
         const SizedBox(width: 16),
         // aa 2026-12-30 (A v23): bottom bar shows the selected
         // node as plain text with its flag, no background box.
         if (layout == "glass" && _currentServer.tag.isNotEmpty) ...[
-          Text("当前节点：", style: TextStyle(color: fg)),
+          Text("当前节点：",
+              style: TextStyle(fontWeight: FontWeight.w900, color: fg)),
           ServerFlag(
             tag: _currentServer.tag,
             server: _currentServer.server,
@@ -2638,7 +2745,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             child: Text(_currentServer.tag,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: fg)),
+                style:
+                    TextStyle(fontWeight: FontWeight.w900, color: fg)),
           ),
           const SizedBox(width: 16),
         ],
@@ -2891,16 +2999,22 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   // navy (#06231F -> #071827 55% -> #101736), not an
                   // accent wash; the accent-alpha middle stop made
                   // the whole panel bright green on device.
-                  ? const BoxDecoration(
+                  ? BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Color(0xFF06231F),
-                          Color(0xFF071827),
-                          Color(0xFF101736),
+                          ThemeDefine.panelColor(ThemeDefine.isLightTheme(context)
+                              ? const Color(0xFFE3F4EC)
+                              : const Color(0xFF06231F)),
+                          ThemeDefine.panelColor(ThemeDefine.isLightTheme(context)
+                              ? const Color(0xFFE7F0F4)
+                              : const Color(0xFF071827)),
+                          ThemeDefine.panelColor(ThemeDefine.isLightTheme(context)
+                              ? const Color(0xFFECEAF6)
+                              : const Color(0xFF101736)),
                         ],
-                        stops: [0, 0.55, 1],
+                        stops: const [0, 0.55, 1],
                       ),
                     )
                   : const {"neon", "forest"}
@@ -2920,12 +3034,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                       : null),
           child: DecoratedBox(
             decoration: isGlass && decoration == null
-                ? const BoxDecoration(
+                ? BoxDecoration(
                     gradient: RadialGradient(
-                      center: Alignment(-0.64, -1.2),
+                      center: const Alignment(-0.64, -1.2),
                       radius: 0.9,
-                      colors: [Color(0x4700FFBE), Colors.transparent],
-                      stops: [0, 0.6],
+                      colors: [
+                        ThemeDefine.panelColor(const Color(0x4700FFBE)),
+                        Colors.transparent
+                      ],
+                      stops: const [0, 0.6],
                     ),
                   )
                 : const BoxDecoration(),
@@ -3151,7 +3268,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // aa 2026-12-31: A glass left-bar icons all white.
     final glass = ThemeDefine.appearanceLayout == "glass";
-    Color iconColor(Color c) => glass ? Colors.white : c;
+    Color iconColor(Color c) =>
+        glass && isDark ? Colors.white : (glass ? ThemeDefine.bodyTextColor(context) : c);
     // kav2：左侧栏间距统一 8px（aa 2026-12-09 定 4px，
     // 2026-12-12 改：竖排图标加大、间距加宽到 8px）；
     // 置顶栏横排不动，还是原来传的 v。
@@ -3172,7 +3290,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           !Biz.isTestOnlyServiceStart &&
           _currentServer.tag.isNotEmpty;
       final globeColor = glass
-          ? Colors.white
+          ? (isDark ? Colors.white : ThemeDefine.bodyTextColor(context))
           : proxyRunning
               ? ThemeDefine.accentColor(context)
               : Colors.blue;
@@ -3248,7 +3366,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               _topIconButton(
                 icon: _isGridView ? Icons.grid_view : Icons.view_list,
                 tooltip: _isGridView ? "图表视图（点切换列表）" : "列表视图（点切换图表）",
-                color: Colors.white,
+                color: isDark
+                    ? Colors.white
+                    : ThemeDefine.bodyTextColor(context),
                 onPressed: () => _setViewMode(!_isGridView),
               ),
             ],
@@ -3636,14 +3756,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
         gradient: glass
-            ? const LinearGradient(
+            ? LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x8C005A4B),
-                  Color(0xB8042326),
-                  Color(0xC7051622),
-                ],
+                colors: ThemeDefine.isLightTheme(context)
+                    ? [
+                        ThemeDefine.panelColor(const Color(0x8CD9F2E6)),
+                        ThemeDefine.panelColor(const Color(0xB8E4F0EE)),
+                        ThemeDefine.panelColor(const Color(0xC7E8ECF8)),
+                      ]
+                    : [
+                        ThemeDefine.panelColor(const Color(0x8C005A4B)),
+                        ThemeDefine.panelColor(const Color(0xB8042326)),
+                        ThemeDefine.panelColor(const Color(0xC7051622)),
+                      ],
               )
             : null,
         borderRadius: const {"apple", "warm", "forest"}.contains(layout)
@@ -3664,17 +3790,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             Text.rich(
               TextSpan(children: [
                 TextSpan(
-                    text: "KAV",
+                    text: "KAV2",
                     style: titleStyle.copyWith(
                         fontSize: ThemeDefine.scaledFontSize(12),
                         fontWeight: FontWeight.w900,
-                        color: const Color(0xFFEAFFF5))),
-                TextSpan(
-                    text: "2",
-                    style: titleStyle.copyWith(
-                        fontSize: ThemeDefine.scaledFontSize(12),
-                        fontWeight: FontWeight.w900,
-                        color: const Color(0xFF19E59A))),
+                        color: ThemeDefine.isLightTheme(context)
+                            ? ThemeDefine.bodyTextColor(context)
+                            : Colors.white)),
               ]),
               textAlign: TextAlign.center,
             )
@@ -3836,11 +3958,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     return Container(
       decoration: BoxDecoration(
         color: glass
-            ? Colors.white.withValues(alpha: 0.065)
+            ? (ThemeDefine.isLightTheme(context)
+                ? Colors.black.withValues(alpha: 0.05)
+                : Colors.white.withValues(alpha: 0.065))
             : ThemeDefine.webPanel(context),
         border: Border.all(
             color: glass
-                ? const Color(0x218CFFD7)
+                ? ThemeDefine.panelColor(const Color(0x218CFFD7))
                 : ThemeDefine.webBorder(context)),
         borderRadius:
             BorderRadius.circular(glass ? 7 : ThemeDefine.appearanceRadius),
@@ -4064,15 +4188,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   void _toggleTheme() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final next = isDark ? ThemeDefine.kThemeLight : ThemeDefine.kThemeDarkTeal;
-    // aa 2026-12-31: in an appearance theme (A glass) the
-    // appearance palette overrides light/dark in Themes, so
-    // changing ui.theme alone left the panel unchanged and the
-    // button looked dead. Toggling now leaves the appearance
-    // theme and applies the default light/dark panel, same as
-    // the default theme; re-pick A in appearance themes to return.
-    if (ThemeDefine.appearanceTheme() != null) {
-      SettingManager.getConfig().ui.appearanceTheme = "default";
-    } else if (next == SettingManager.getConfig().ui.theme) {
+    // aa 2026-12-31 (revised): light/dark flips the CURRENT
+    // appearance theme itself (A glass gets a light variant),
+    // it does not restore the default theme. appearanceTheme()
+    // derives the variant from ui.theme, layout unchanged.
+    if (next == SettingManager.getConfig().ui.theme) {
       return;
     }
     SettingManager.getConfig().ui.theme = next;
@@ -4354,13 +4474,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           : EdgeInsets.zero,
       decoration: BoxDecoration(
         color: glass
-            ? Colors.white.withValues(alpha: 0.05)
+            ? (ThemeDefine.isLightTheme(context)
+                ? Colors.black.withValues(alpha: 0.04)
+                : Colors.white.withValues(alpha: 0.05))
             : ThemeDefine.webPanel(context),
         border: ThemeDefine.isCardRowLayout && !glass
             ? Border.all(color: ThemeDefine.webBorderSoft(context))
             : glass
-                ? const Border(
-                    left: BorderSide(color: Color(0x298CFFD7)))
+                ? Border(
+                    left: BorderSide(
+                        color:
+                            ThemeDefine.panelColor(const Color(0x298CFFD7))))
                 : null,
         borderRadius: BorderRadius.circular(
             ThemeDefine.isCardRowLayout && !glass
@@ -4410,7 +4534,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   Icons.chevron_right,
                   size: 20,
                   color: ThemeDefine.appearanceLayout == "glass"
-                      ? const Color(0xFF19E59A)
+                      ? ThemeDefine.panelColor(const Color(0xFF19E59A))
                       : ThemeDefine.kColorGreenBright,
                 ),
                 tooltip: "折叠",
@@ -4454,7 +4578,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               fontSize: 13,
               fontWeight: FontWeight.bold,
               color: ThemeDefine.appearanceLayout == "glass"
-                  ? const Color(0xFF19E59A)
+                  ? ThemeDefine.panelColor(const Color(0xFF19E59A))
                   : ThemeDefine.kColorGreenBright,
             ),
           ),

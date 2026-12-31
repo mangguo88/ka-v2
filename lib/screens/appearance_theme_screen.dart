@@ -18,14 +18,23 @@ class AppearanceThemeScreen extends StatefulWidget {
 }
 
 class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
+  // aa 2026-12-31：外观主题页本身不随所选主题变色。整页固定
+  // 浅色中性色，选谁只把绿框和「✓ 使用中」移到谁身上；
+  // 缩略图仍各显示各的实际外观。主面板照常立即切换。
+  static const Color _pageBg = Color(0xFFF6F7F6);
+  static const Color _pageCard = Colors.white;
+  static const Color _pageText = Color(0xFF1D1D1F);
+  static const Color _pageDim = Color(0xFF6E6E73);
+  static const Color _pageBorder = Color(0xFFD9DCE3);
+  static const Color _selected = Color(0xFF43A047);
+
   late HSVColor _hsv;
   late final TextEditingController _hex;
 
   @override
   void initState() {
     super.initState();
-    final color =
-        ThemeDefine.customThemeColor() ?? ThemeDefine.accentColor(context);
+    final color = ThemeDefine.customThemeColor() ?? _selected;
     _hsv = HSVColor.fromColor(color);
     _hex = TextEditingController(text: _hexOf(color));
   }
@@ -66,13 +75,13 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
   // 右侧都是默认信息栏；区别在导航位置、行形态、数据卡、状态栏。
   Widget _miniPanel(AppearanceThemeInfo? t) {
     final layout = t?.layout ?? "default";
-    final bg = t?.bg ?? ThemeDefine.webBg(context);
-    final panel = t?.panel ?? ThemeDefine.webPanel(context);
-    final toolbar = t?.toolbar ?? ThemeDefine.webToolbar(context);
-    final border = t?.border ?? ThemeDefine.webBorder(context);
-    final text = t?.text ?? ThemeDefine.bodyTextColor(context);
-    final dim = t?.dim ?? ThemeDefine.webDim(context);
-    final accent = t?.accent ?? ThemeDefine.accentColor(context);
+    final bg = t?.bg ?? ThemeDefine.kWebBgLight;
+    final panel = t?.panel ?? ThemeDefine.kWebPanelLight;
+    final toolbar = t?.toolbar ?? ThemeDefine.kWebToolbarLight;
+    final border = t?.border ?? ThemeDefine.kWebBorderLight;
+    final text = t?.text ?? ThemeDefine.kWebTextLight;
+    final dim = t?.dim ?? ThemeDefine.kWebDimLight;
+    final accent = t?.accent ?? _selected;
     final radius = t?.radius ?? 4;
     final cardRow = const {"glass", "apple", "neon", "warm", "forest"}
         .contains(layout);
@@ -562,11 +571,10 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
+          color: _pageCard,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: selected
-                ? ThemeDefine.accentColor(context)
-                : ThemeDefine.webBorder(context),
+            color: selected ? _selected : _pageBorder,
             width: selected ? 2.5 : 1,
           ),
         ),
@@ -580,14 +588,17 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                 Expanded(
                   child: Text(
                     t?.name ?? "默认主题",
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _pageText,
+                    ),
                   ),
                 ),
                 if (selected)
                   Text(
                     "✓ 使用中",
-                    style: TextStyle(
-                      color: ThemeDefine.accentColor(context),
+                    style: const TextStyle(
+                      color: _selected,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -595,10 +606,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
             ),
             Text(
               t == null ? "现在的面板，原样保留" : "点一下立即切换",
-              style: TextStyle(
-                fontSize: 12,
-                color: ThemeDefine.webDim(context),
-              ),
+              style: const TextStyle(fontSize: 12, color: _pageDim),
             ),
           ],
         ),
@@ -609,9 +617,18 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
   Widget _slider(String label, double value, double max, ValueChanged<double> onChanged) {
     return Row(
       children: [
-        SizedBox(width: 72, child: Text(label)),
+        SizedBox(
+          width: 72,
+          child: Text(label, style: const TextStyle(color: _pageText)),
+        ),
         Expanded(
-          child: Slider(value: value, max: max, onChanged: onChanged),
+          child: Slider(
+            value: value,
+            max: max,
+            activeColor: _selected,
+            inactiveColor: _pageBorder,
+            onChanged: onChanged,
+          ),
         ),
       ],
     );
@@ -634,14 +651,58 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
       Color(0xFF00B8D4),
       Color(0xFFEC407A),
     ];
-    return Scaffold(
-      appBar: AppBar(title: const Text("外观主题")),
-      body: ListView(
+    return Theme(
+      data: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: _pageBg,
+        colorScheme: const ColorScheme.light(
+          primary: _selected,
+          surface: _pageBg,
+          onSurface: _pageText,
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: _pageBg,
+          foregroundColor: _pageText,
+          elevation: 0,
+        ),
+        textTheme: const TextTheme(
+          bodyMedium: TextStyle(color: _pageText),
+          bodyLarge: TextStyle(color: _pageText),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: _selected,
+            foregroundColor: Colors.white,
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _pageText,
+            side: const BorderSide(color: _pageBorder),
+          ),
+        ),
+        inputDecorationTheme: const InputDecorationTheme(
+          labelStyle: TextStyle(color: _pageDim),
+          enabledBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: _pageBorder),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderSide: BorderSide(color: _selected),
+          ),
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: _pageBg,
+        appBar: AppBar(title: const Text("外观主题")),
+        body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
           const Text(
-            "点一套立即切换整个面板，不用重启。主题只换色彩和版面，"
+            "点一套立即切换主面板，不用重启。本页颜色不变，"
+            "选中谁谁显示使用中。主题只换色彩和版面，"
             "不改节点、分流、开关功能。",
+            style: TextStyle(color: _pageText),
           ),
           const SizedBox(height: 12),
           GridView.count(
@@ -659,10 +720,17 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
           const SizedBox(height: 20),
           const Text(
             "自定义色彩",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: _pageText,
+            ),
           ),
           const SizedBox(height: 4),
-          const Text("可叠加在任意主题上：版面用主题的，颜色换自己的。"),
+          const Text(
+            "可叠加在任意主题上：版面用主题的，颜色换自己的。",
+            style: TextStyle(color: _pageDim),
+          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -682,7 +750,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                         color: c,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: ThemeDefine.webBorder(context),
+                          color: _pageBorder,
                         ),
                       ),
                     ),
@@ -716,7 +784,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                 decoration: BoxDecoration(
                   color: previewColor,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: ThemeDefine.webBorder(context)),
+                  border: Border.all(color: _pageBorder),
                 ),
               ),
               const SizedBox(width: 10),
@@ -763,6 +831,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
           ),
           const SizedBox(height: 24),
         ],
+        ),
       ),
     );
   }

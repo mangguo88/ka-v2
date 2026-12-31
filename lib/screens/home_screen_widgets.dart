@@ -2918,7 +2918,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
           color: selected
               ? accent
               : ThemeDefine.appearanceLayout == "glass"
-                  ? Colors.white.withValues(alpha: 0.09)
+                  ? (ThemeDefine.isLightTheme(context)
+                      ? Colors.black.withValues(alpha: 0.06)
+                      : Colors.white.withValues(alpha: 0.09))
                   : ThemeDefine.webPanel(context),
           borderRadius: BorderRadius.circular(_pillRadius),
           border: Border.all(
@@ -2947,7 +2949,7 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
                     ? const Color(0xFF03251A)
                     : ThemeDefine.selectedTextColor(context)
                 : ThemeDefine.appearanceLayout == "glass"
-                    ? const Color(0xFFD8FFF1)
+                    ? ThemeDefine.bodyTextColor(context)
                     : ThemeDefine.bodyTextColor(context),
           ),
         ),
@@ -3373,11 +3375,17 @@ class ServerTableCardState extends State<ServerTableCard> {
   // index/type/alias/address/port/latency; transport/TLS/group
   // columns belong to the default panel only.
   static bool get _themed => ThemeDefine.appearanceLayout != "default";
-  static List<(String, String, double)> get _visibleColumns => _themed
-      ? _columns
-          .where((c) => !{"transport", "tls", "group"}.contains(c.$1))
-          .toList()
-      : _columns;
+  static List<(String, String, double)> get _visibleColumns => _glass
+      ? [
+          ..._columns.where(
+              (c) => !{"transport", "tls", "group"}.contains(c.$1)),
+          ("bolt", "", 26),
+        ]
+      : _themed
+          ? _columns
+              .where((c) => !{"transport", "tls", "group"}.contains(c.$1))
+              .toList()
+          : _columns;
 
   // aa 2026-12-30 (A v23): glass columns narrower, address
   // flexes so the row right edge stays flush with the right
@@ -3388,7 +3396,8 @@ class ServerTableCardState extends State<ServerTableCard> {
     "type": 82,
     "alias": 132,
     "port": 50,
-    "latency": 76,
+    "latency": 42,
+    "bolt": 26,
   };
   // aa 2026-12-31: glass column borders drag to resize;
   // user widths override the v23 defaults and persist.
@@ -7776,14 +7785,24 @@ class ServerTableCardState extends State<ServerTableCard> {
                 child: _latencyTestButton(),
               ),
             ),
-            SizedBox(width: _glass ? 2 : 26),
+            if (!_glass) ...[
+              const SizedBox(width: 26),
+              SizedBox(
+                width: 24,
+                height: 28,
+                child: _latencySortButton(),
+              ),
+            ],
+            const Expanded(child: SizedBox()),
+          ] else if (key == "bolt")
+            // aa 2026-12-31: A 测延迟栏上面加延迟排序图标，
+            // 放在闪电栏表头（时钟右边），点它三档循环排序。
             SizedBox(
-              width: 24,
+              width: 26,
               height: 28,
               child: _latencySortButton(),
-            ),
-            const Expanded(child: SizedBox()),
-          ] else
+            )
+          else
             Expanded(
               child: Padding(
                 // kav2：表头横向内边距 10 → 6（aa 2026-12-08：
@@ -7907,7 +7926,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                     child: Container(
                       width: 1,
                       height: 18,
-                      color: const Color(0x338CFFD7),
+                      color: ThemeDefine.panelColor(const Color(0x338CFFD7)),
                     ),
                   ),
                 ),
@@ -7932,23 +7951,25 @@ class ServerTableCardState extends State<ServerTableCard> {
       return Container(
         width: _effWidth(key),
         margin: EdgeInsets.only(right: isLast ? 0 : 3),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: key == "bolt"
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: _glassRowSelected
-                ? const [
-                    Color(0x9E00D7A0),
-                    Color(0x61009682),
-                    Color(0x4D005A69),
+                ? [
+                    ThemeDefine.panelColor(const Color(0x9E00D7A0)),
+                    ThemeDefine.panelColor(const Color(0x61009682)),
+                    ThemeDefine.panelColor(const Color(0x4D005A69)),
                   ]
-                : const [
-                    Color(0x6B007869),
-                    Color(0x33004650),
-                    Color(0x2E141E46),
+                : [
+                    ThemeDefine.panelColor(const Color(0x6B007869)),
+                    ThemeDefine.panelColor(const Color(0x33004650)),
+                    ThemeDefine.panelColor(const Color(0x2E141E46)),
                   ],
             stops: const [0, 0.55, 1],
           ),
-          border: Border.all(color: const Color(0x1A78FFD7)),
+          border: Border.all(color: ThemeDefine.panelColor(const Color(0x1A78FFD7))),
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(first ? 12 : 4),
             bottomLeft: Radius.circular(first ? 12 : 4),
@@ -8047,6 +8068,28 @@ class ServerTableCardState extends State<ServerTableCard> {
     // 落点参差不齐的排法作废）。第 89 点（aa 2026-12-12）：两列间
     // 隔缩小，数字格 40 → 32、与 ⚡ 间隔 4 → 2，⚡ 框起点变为
     // 10 + 32 + 2 = 44，表头排序框同步移到 44。
+    if (_glass) {
+      return isTesting
+          ? const Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.left,
+              style: TextStyle(
+                fontSize: ThemeDefine.scaledFontSize(14),
+                fontWeight: ThemeDefine.kFontWeightBody,
+                color: color,
+              ),
+            );
+    }
     return Row(
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
@@ -8348,7 +8391,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                     'address',
                     _cellTextMono(server.server,
                         color: _glass
-                            ? const Color(0xFFC7E8DD)
+                            ? ThemeDefine.panelColor(const Color(0xFFC7E8DD))
                             : textColor),
                   ),
                   _cell(
@@ -8370,7 +8413,27 @@ class ServerTableCardState extends State<ServerTableCard> {
                     'group',
                     _cellText(_groupRemark(server.groupid), color: textColor),
                   ),
-                  _cell('latency', _latencyCell(server), isLast: true),
+                  _cell('latency', _latencyCell(server),
+                      isLast: !_glass),
+                  if (_glass)
+                    _cell(
+                      'bolt',
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints:
+                            const BoxConstraints(minWidth: 26, minHeight: 26),
+                        tooltip: "测延迟",
+                        iconSize: 16,
+                        icon: const Icon(Icons.bolt, color: Colors.amber),
+                        onPressed: (_testingTag ==
+                                    "${server.groupid}|${server.tag}" ||
+                                _testingTags.contains(
+                                    "${server.groupid}|${server.tag}"))
+                            ? null
+                            : () => _testOne(server),
+                      ),
+                      isLast: true,
+                    ),
                 ],
               ),
             ),
@@ -8405,17 +8468,17 @@ class ServerTableCardState extends State<ServerTableCard> {
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
             if (_glass) {
-              // address flexes; gaps 3px x5, no right pad so rows
+              // address flexes; gaps 3px x6, no right pad so rows
               // sit flush against the right panel.
               final fixed = _glassWidths.keys
                   .fold<double>(0, (a, k) => a + _effWidth(k));
               _widths["address"] =
-                  (availableWidth - fixed - 15).clamp(120.0, 900.0);
+                  (availableWidth - fixed - 18).clamp(120.0, 900.0);
             }
             final tableWidth = (_glass ? 0.0 : 24.0) +
                 _visibleColumns.fold<double>(
                     0.0, (a, c) => a + _effWidth(c.$1)) +
-                (_glass ? 15 : 0);
+                (_glass ? 18 : 0);
             // kav2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
             // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
