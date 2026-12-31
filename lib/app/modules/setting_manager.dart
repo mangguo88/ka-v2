@@ -187,6 +187,9 @@ class SettingConfigItemUI {
   // kav2：外观主题（aa 2026-12-29 选定 8 套 + 默认主题）与自定义色彩。
   String appearanceTheme = "default";
   String customThemeColor = "";
+  // kav2：创建主题（aa 2026-12-31）：保存为我的主题真保存，
+  // JSON 数组字符串，每条 {name, theme, color}，在创建主题栏查看/使用。
+  String createdThemes = "";
   bool autoOrientation = false;
   bool hideDockIcon = false; //macos
   bool excludeFromRecent = false; // android
@@ -231,6 +234,7 @@ class SettingConfigItemUI {
     'theme_accent': themeAccent,
     'appearance_theme': appearanceTheme,
     'custom_theme_color': customThemeColor,
+    'created_themes': createdThemes,
     'server_table_column_widths': serverTableColumnWidths,
     'server_table_grid_view': serverTableGridView,
     'server_grid_card_width': serverGridCardWidth,
@@ -261,6 +265,7 @@ class SettingConfigItemUI {
     themeAccent = map["theme_accent"] ?? "green";
     appearanceTheme = map["appearance_theme"] ?? "default";
     customThemeColor = map["custom_theme_color"] ?? "";
+    createdThemes = map["created_themes"] ?? "";
     serverTableColumnWidths = map["server_table_column_widths"] ?? "";
     serverTableGridView = map["server_table_grid_view"] ?? false;
     serverGridCardWidth = map["server_grid_card_width"] ?? 164;

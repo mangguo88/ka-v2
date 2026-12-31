@@ -1,3 +1,5 @@
+import "dart:convert";
+
 import "package:flutter/material.dart";
 import "package:kav2/app/modules/setting_manager.dart";
 import "package:kav2/screens/theme_define.dart";
@@ -34,9 +36,19 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
   @override
   void initState() {
     super.initState();
-    final color = ThemeDefine.customThemeColor() ?? _selected;
+    // aa 2026-12-31：自定义色彩默认使用现在的外观主题参数，
+    // 打开页面滑杆就停在当前主题主色的数值上，从这里再调。
+    final color = ThemeDefine.baseAccentColor();
     _hsv = HSVColor.fromColor(color);
     _hex = TextEditingController(text: _hexOf(color));
+  }
+
+  void _resetToThemeDefaults() {
+    final color = ThemeDefine.baseAccentColor();
+    setState(() {
+      _hsv = HSVColor.fromColor(color);
+      _hex.text = _hexOf(color);
+    });
   }
 
   @override
@@ -57,7 +69,8 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     await SettingManager.save();
     if (!mounted) return;
     Provider.of<Themes>(context, listen: false).refresh();
-    setState(() {});
+    // 换了主题，自定义滑杆跟到新主题的默认参数。
+    _resetToThemeDefaults();
   }
 
   Future<void> _applyCustom(Color? color) async {
@@ -68,6 +81,69 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     if (!mounted) return;
     Provider.of<Themes>(context, listen: false).refresh();
     setState(() {});
+  }
+
+  // aa 2026-12-31：创建主题栏真保存。保存的都存在这里，
+  // 每条记名称/当时版面/颜色，可查看数值、点使用立即切换。
+  List<Map<String, String>> _createdThemes() {
+    final raw = SettingManager.getConfig().ui.createdThemes.trim();
+    if (raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .whereType<Map>()
+          .map(
+            (e) => {
+              "name": "${e["name"] ?? ""}",
+              "theme": "${e["theme"] ?? "default"}",
+              "color": "${e["color"] ?? ""}",
+            },
+          )
+          .where((e) => e["color"]!.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveCreatedTheme(Color color) async {
+    final ui = SettingManager.getConfig().ui;
+    final list = _createdThemes();
+    list.add({
+      "name": "我的主题 ${list.length + 1}",
+      "theme": ui.appearanceTheme,
+      "color": _hexOf(color),
+    });
+    ui.createdThemes = jsonEncode(list);
+    SettingManager.setDirty(true);
+    await SettingManager.save();
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  Future<void> _useCreatedTheme(Map<String, String> entry) async {
+    final ui = SettingManager.getConfig().ui;
+    ui.appearanceTheme = entry["theme"] ?? "default";
+    ui.customThemeColor = entry["color"] ?? "";
+    SettingManager.setDirty(true);
+    await SettingManager.save();
+    if (!mounted) return;
+    Provider.of<Themes>(context, listen: false).refresh();
+    setState(() {});
+  }
+
+  String _themeNameOf(String key) {
+    for (final t in ThemeDefine.kAppearanceThemes) {
+      if (t.key == key) return t.name;
+    }
+    return "默认主题";
+  }
+
+  Color _colorOfHex(String hex) {
+    var s = hex.trim();
+    if (s.startsWith("#")) s = s.substring(1);
+    final n = int.tryParse(s, radix: 16);
+    return n == null ? _selected : Color(0xFF000000 | n);
   }
 
   // 真实面板缩略图（aa 2026-12-30）：每套按实际版面画，不再全一样。
@@ -614,7 +690,13 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     );
   }
 
-  Widget _slider(String label, double value, double max, ValueChanged<double> onChanged) {
+  Widget _slider(
+    String label,
+    double value,
+    double max,
+    String valueText,
+    ValueChanged<double> onChanged,
+  ) {
     return Row(
       children: [
         SizedBox(
@@ -628,6 +710,19 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
             activeColor: _selected,
             inactiveColor: _pageBorder,
             onChanged: onChanged,
+          ),
+        ),
+        // aa 2026-12-31：调节条显示数值供参考。
+        SizedBox(
+          width: 56,
+          child: Text(
+            valueText,
+            textAlign: TextAlign.right,
+            style: const TextStyle(
+              color: _pageText,
+              fontWeight: FontWeight.w700,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],
@@ -727,9 +822,11 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            "可叠加在任意主题上：版面用主题的，颜色换自己的。",
-            style: TextStyle(color: _pageDim),
+          Text(
+            "可叠加在任意主题上：版面用主题的，颜色换自己的。"
+            "默认使用「${ThemeDefine.appearanceThemeName()}」的参数，"
+            "从这里再调。",
+            style: const TextStyle(color: _pageDim),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -758,19 +855,25 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                 )
                 .toList(),
           ),
-          _slider("色相", _hsv.hue, 360, (v) {
+          _slider("色相", _hsv.hue, 360, "${_hsv.hue.round()}°", (v) {
             setState(() {
               _hsv = _hsv.withHue(v);
               _hex.text = _hexOf(_hsv.toColor());
             });
           }),
-          _slider("鲜艳程度", _hsv.saturation, 1, (v) {
-            setState(() {
-              _hsv = _hsv.withSaturation(v);
-              _hex.text = _hexOf(_hsv.toColor());
-            });
-          }),
-          _slider("明暗", _hsv.value, 1, (v) {
+          _slider(
+            "鲜艳程度",
+            _hsv.saturation,
+            1,
+            "${(_hsv.saturation * 100).round()}%",
+            (v) {
+              setState(() {
+                _hsv = _hsv.withSaturation(v);
+                _hex.text = _hexOf(_hsv.toColor());
+              });
+            },
+          ),
+          _slider("明暗", _hsv.value, 1, "${(_hsv.value * 100).round()}%", (v) {
             setState(() {
               _hsv = _hsv.withValue(v);
               _hex.text = _hexOf(_hsv.toColor());
@@ -820,8 +923,17 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                 child: const Text("应用这个颜色"),
               ),
               OutlinedButton(
-                onPressed: () => _applyCustom(previewColor),
+                onPressed: () => _saveCreatedTheme(previewColor),
                 child: const Text("保存为我的主题"),
+              ),
+              OutlinedButton(
+                onPressed: () async {
+                  // 恢复当前主题数值：滑杆回当前主题参数，
+                  // 已应用的自定义色一并清除，面板回主题原色。
+                  _resetToThemeDefaults();
+                  await _applyCustom(null);
+                },
+                child: const Text("恢复当前主题数值"),
               ),
               OutlinedButton(
                 onPressed: () => _applyCustom(null),
@@ -829,6 +941,94 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 20),
+          const Text(
+            "创建主题",
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: _pageText,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            "点「保存为我的主题」就添加一条到这里，保存的都存在这里，"
+            "可查看、点使用立即切换。",
+            style: TextStyle(color: _pageDim),
+          ),
+          const SizedBox(height: 10),
+          ..._createdThemes().map((entry) {
+            final ui = SettingManager.getConfig().ui;
+            final inUse =
+                ui.appearanceTheme == entry["theme"] &&
+                ui.customThemeColor.toUpperCase() ==
+                    (entry["color"] ?? "").toUpperCase();
+            final color = _colorOfHex(entry["color"] ?? "");
+            final hsv = HSVColor.fromColor(color);
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: _pageCard,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: inUse ? _selected : _pageBorder,
+                  width: inUse ? 2.5 : 1,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _pageBorder),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry["name"] ?? "",
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: _pageText,
+                          ),
+                        ),
+                        Text(
+                          "${_themeNameOf(entry["theme"] ?? "default")} · "
+                          "${entry["color"]} · 色相 ${hsv.hue.round()}° · "
+                          "鲜艳 ${(hsv.saturation * 100).round()}% · "
+                          "明暗 ${(hsv.value * 100).round()}%",
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: _pageDim,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (inUse)
+                    const Text(
+                      "✓ 使用中",
+                      style: TextStyle(
+                        color: _selected,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    )
+                  else
+                    OutlinedButton(
+                      onPressed: () => _useCreatedTheme(entry),
+                      child: const Text("使用"),
+                    ),
+                ],
+              ),
+            );
+          }),
           const SizedBox(height: 24),
         ],
         ),

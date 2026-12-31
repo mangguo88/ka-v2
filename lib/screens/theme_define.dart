@@ -219,6 +219,17 @@ class ThemeDefine {
   static String appearanceThemeName() =>
       appearanceTheme()?.name ?? "默认主题";
 
+  /// aa 2026-12-31：自定义色彩默认使用现在的外观主题参数。
+  /// 取当前主题原始主色（不叠加已应用的自定义色）；默认主题
+  /// 取设置里选的主题色。一键恢复默认主题数值也回到这里。
+  static Color baseAccentColor() {
+    final key = SettingManager.getConfig().ui.appearanceTheme;
+    for (final t in kAppearanceThemes) {
+      if (t.key == key) return t.accent;
+    }
+    return accentInfo(SettingManager.getConfig().ui.themeAccent).main;
+  }
+
   static Color? customThemeColor() {
     var v = SettingManager.getConfig().ui.customThemeColor.trim();
     if (v.startsWith("#")) v = v.substring(1);

@@ -3401,10 +3401,25 @@ class ServerTableCardState extends State<ServerTableCard> {
   };
   // aa 2026-12-31: glass column borders drag to resize;
   // user widths override the v23 defaults and persist.
+  // aa 2026-12-31: keep latency/bolt/sort columns clear of
+  // the right info panel; this gutter is the scrollbar lane,
+  // so the thumb never sits on the panel border.
+  static const double _glassRightGutter = 18;
   final Map<String, double> _glassUserWidths = {};
-  double _effWidth(String key) => _glass && _glassWidths.containsKey(key)
-      ? (_glassUserWidths[key] ?? _glassWidths[key]!)
-      : (_widths[key] ?? 100);
+  // aa 2026-12-31: dragging one glass column must change only
+  // that column. Address used to flex to fill the row, so any
+  // drag shrank/grew address in reverse. Once the user drags
+  // any border, address freezes at its current width; total
+  // width then grows/shrinks (horizontal scroll if wider).
+  double? _glassAddressWidth;
+  double _effWidth(String key) {
+    if (_glass && key == "address") {
+      return _glassAddressWidth ?? _widths[key] ?? 140;
+    }
+    return _glass && _glassWidths.containsKey(key)
+        ? (_glassUserWidths[key] ?? _glassWidths[key]!)
+        : (_widths[key] ?? 100);
+  }
   bool _glassRowSelected = false;
 
   final Map<String, double> _widths = {};
@@ -3566,9 +3581,14 @@ class ServerTableCardState extends State<ServerTableCard> {
             } else if (key is String &&
                 value is num &&
                 key.startsWith("glass_") &&
-                _glassWidths.containsKey(key.substring(6))) {
-              _glassUserWidths[key.substring(6)] =
-                  value.toDouble().clamp(24.0, 420.0);
+                (_glassWidths.containsKey(key.substring(6)) ||
+                    key == "glass_address")) {
+              if (key == "glass_address") {
+                _glassAddressWidth = value.toDouble().clamp(60.0, 900.0);
+              } else {
+                _glassUserWidths[key.substring(6)] =
+                    value.toDouble().clamp(24.0, 420.0);
+              }
             }
           });
         }
@@ -3727,6 +3747,8 @@ class ServerTableCardState extends State<ServerTableCard> {
         ..._widths.map((key, value) => MapEntry(key, value.round())),
         ..._glassUserWidths
             .map((key, value) => MapEntry("glass_$key", value.round())),
+        if (_glassAddressWidth != null)
+          "glass_address": _glassAddressWidth!.round(),
       });
       SettingManager.setDirty(true);
       // kav2：setDirty 只置标志位不落盘，必须调 save() 写文件，
@@ -4243,6 +4265,14 @@ class ServerTableCardState extends State<ServerTableCard> {
         if (areaBox != null && areaBox.hasSize) {
           final local = areaBox.globalToLocal(event.position);
           if (local.dx >= areaBox.size.width - 14) {
+            return;
+          }
+          // aa 2026-12-31: bottom horizontal scrollbar lane
+          // (18px) must not start marquee selection; dragging
+          // the thumb showed a green selection frame.
+          if (_tableHorizontalController.hasClients &&
+              _tableHorizontalController.position.maxScrollExtent > 0 &&
+              local.dy >= areaBox.size.height - 20) {
             return;
           }
         }
@@ -7900,13 +7930,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                             const DeviceGestureSettings(touchSlop: 2);
                         instance.onUpdate = (details) {
                           setState(() {
+                            // Freeze address first so no other
+                            // column moves; only the dragged
+                            // column changes width.
+                            _glassAddressWidth ??= _effWidth("address");
                             if (key == "address") {
-                              // address flexes to stay flush;
-                              // dragging its border trades
-                              // width with the port column.
-                              _glassUserWidths["port"] =
-                                  (_effWidth("port") - details.delta.dx)
-                                      .clamp(40.0, 420.0);
+                              _glassAddressWidth =
+                                  (_glassAddressWidth! + details.delta.dx)
+                                      .clamp(60.0, 900.0);
                             } else {
                               _glassUserWidths[key] =
                                   (_effWidth(key) + details.delta.dx).clamp(
@@ -8467,18 +8498,26 @@ class ServerTableCardState extends State<ServerTableCard> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
-            if (_glass) {
-              // address flexes; gaps 3px x6, no right pad so rows
-              // sit flush against the right panel.
+            if (_glass && _glassAddressWidth == null) {
+              // Before any drag, address fills the row flush
+              // against the right panel. After a drag it is
+              // frozen (see _glassAddressWidth) and never
+              // auto-resizes again.
               final fixed = _glassWidths.keys
                   .fold<double>(0, (a, k) => a + _effWidth(k));
-              _widths["address"] =
-                  (availableWidth - fixed - 18).clamp(120.0, 900.0);
+              final fill =
+                  (availableWidth - fixed - 18 - _glassRightGutter)
+                      .clamp(120.0, 900.0);
+              if (_glassUserWidths.isEmpty) {
+                _widths["address"] = fill;
+              } else {
+                _glassAddressWidth = fill;
+              }
             }
             final tableWidth = (_glass ? 0.0 : 24.0) +
                 _visibleColumns.fold<double>(
                     0.0, (a, c) => a + _effWidth(c.$1)) +
-                (_glass ? 18 : 0);
+                (_glass ? 18 + _glassRightGutter : 0);
             // kav2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
             // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
@@ -8505,7 +8544,8 @@ class ServerTableCardState extends State<ServerTableCard> {
               // 栏上面板顶边距 8→4，只在九宫格视图下生效，表格视图
               // 的顶边距仍是 8、不动；左右和底边距也不动。
               padding: _glass
-                  ? EdgeInsets.fromLTRB(0, widget.isGridView ? 4 : 0, 0, 8)
+                  ? EdgeInsets.fromLTRB(
+                      0, widget.isGridView ? 4 : 0, _glassRightGutter, 8)
                   : EdgeInsets.fromLTRB(
                       8,
                       widget.isGridView ? 4 : 8,
@@ -8539,7 +8579,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         interactive: true,
                         // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
-                        crossAxisMargin: -5,
+                        crossAxisMargin: _glass ? -13 : -5,
                         thickness: 8,
                         radius: Radius.circular(ThemeDefine.appearanceRadius),
                         child: _marqueeArea(_buildGrid()),
@@ -8560,7 +8600,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         interactive: true,
                         // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
-                        crossAxisMargin: -5,
+                        crossAxisMargin: _glass ? -13 : -5,
                         thickness: 8,
                         radius: Radius.circular(ThemeDefine.appearanceRadius),
                         child: _marqueeArea(
@@ -8686,8 +8726,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       thumbColor:
           ThemeDefine.accentColor(context).withValues(alpha: 0.55),
       thumbVisibility: true,
-      thickness: 10,
-      radius: const Radius.circular(5),
+      // aa 2026-12-31: glass bottom scrollbar thinner (10 too thick).
+      thickness: _glass ? 4 : 10,
+      radius: Radius.circular(_glass ? 2 : 5),
       child: Padding(
         // kav2：底部横向滑动条再往下挪，留白 12→18，不盖节点信息（aa 2026-12-15）。
         padding: const EdgeInsets.only(bottom: 18),
