@@ -5279,9 +5279,12 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
           style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: ThemeDefine.appearanceLayout == "glass" &&
-                      ThemeDefine.isLightTheme(context)
-                  ? const Color(0xFF1A2420)
+              // aa 2026-12-31: TUN white in dark glass,
+              // dark in light glass; other panels keep orange.
+              color: ThemeDefine.appearanceLayout == "glass"
+                  ? (ThemeDefine.isLightTheme(context)
+                      ? const Color(0xFF1A2420)
+                      : Colors.white)
                   : const Color(0xFFFB8C00))),
     );
     // kav2：开关改成手绘迷你开关（原来 Switch.adaptive +

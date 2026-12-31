@@ -3397,8 +3397,18 @@ class ServerTableCardState extends State<ServerTableCard> {
   static bool get _themed => ThemeDefine.appearanceLayout != "default";
   static List<(String, String, double)> get _visibleColumns => _glass
       ? [
-          ..._columns.where(
-              (c) => !{"transport", "tls", "group"}.contains(c.$1)),
+          // aa 2026-12-31: A gets transport/TLS/group columns
+          // back, same data and function as the default panel.
+          for (final c in _columns)
+            (
+              c.$1,
+              switch (c.$1) {
+                "transport" => "传输协议",
+                "group" => "订阅分组",
+                _ => c.$2,
+              },
+              c.$3
+            ),
           ("bolt", "", 40),
         ]
       : _themed
@@ -3416,6 +3426,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     "type": 82,
     "alias": 132,
     "port": 50,
+    "transport": 76,
+    "tls": 64,
+    "group": 84,
     "latency": 42,
     "bolt": 40,
   };
@@ -3432,19 +3445,40 @@ class ServerTableCardState extends State<ServerTableCard> {
   // any border, address freezes at its current width; total
   // width then grows/shrinks (horizontal scroll if wider).
   double? _glassAddressWidth;
-  double _effWidth(String key) {
-    // aa 2026-12-31: bolt/sort column widened to 40; a saved
-    // old 26 width must not keep it narrow.
-    if (_glass && key == "bolt") {
+  // aa 2026-12-31: enlarging/fullscreen must not leave blank
+  // space beside the table. Alias + address absorb the extra
+  // width (proportional to their base widths); every other
+  // column keeps its width and index is fixed. Dragging one
+  // border still changes only that column: the drag offset
+  // below cancels the fill recompute, so the total grows or
+  // shrinks instead of alias/address compensating in reverse.
+  double _glassFillExtra = 0;
+  double _glassDragOffset = 0;
+  double _glassBaseWidth(String key) {
+    if (key == "index") return _glassWidths[key]!;
+    if (key == "address") {
+      return _glassAddressWidth ?? _widths[key] ?? 140;
+    }
+    if (key == "bolt") {
       final w = _glassUserWidths[key] ?? _glassWidths[key]!;
       return w < 40 ? 40 : w;
     }
-    if (_glass && key == "address") {
-      return _glassAddressWidth ?? _widths[key] ?? 140;
+    return _glassUserWidths[key] ?? _glassWidths[key] ?? _widths[key] ?? 100;
+  }
+
+  double _effWidth(String key) {
+    if (_glass && _glassWidths.containsKey(key) || _glass && key == "address") {
+      final base = _glassBaseWidth(key);
+      if (key == "alias" || key == "address") {
+        final aliasBase = _glassBaseWidth("alias");
+        final addressBase = _glassBaseWidth("address");
+        final share = (key == "alias" ? aliasBase : addressBase) /
+            (aliasBase + addressBase);
+        return base + _glassFillExtra * share;
+      }
+      return base;
     }
-    return _glass && _glassWidths.containsKey(key)
-        ? (_glassUserWidths[key] ?? _glassWidths[key]!)
-        : (_widths[key] ?? 100);
+    return _widths[key] ?? 100;
   }
   // aa 2026-12-31: glass row states 0 normal / 1 hover /
   // 2 clicked-or-multi-selected / 3 current node. The cell
@@ -3614,9 +3648,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                 value is num &&
                 key.startsWith("glass_") &&
                 (_glassWidths.containsKey(key.substring(6)) ||
-                    key == "glass_address")) {
+                    key == "glass_address" ||
+                    key == "glass_fill_offset")) {
               if (key == "glass_address") {
                 _glassAddressWidth = value.toDouble().clamp(60.0, 900.0);
+              } else if (key == "glass_fill_offset") {
+                _glassDragOffset = value.toDouble();
               } else {
                 _glassUserWidths[key.substring(6)] =
                     value.toDouble().clamp(24.0, 420.0);
@@ -3781,6 +3818,8 @@ class ServerTableCardState extends State<ServerTableCard> {
             .map((key, value) => MapEntry("glass_$key", value.round())),
         if (_glassAddressWidth != null)
           "glass_address": _glassAddressWidth!.round(),
+        if (_glassDragOffset != 0)
+          "glass_fill_offset": _glassDragOffset.round(),
       });
       SettingManager.setDirty(true);
       // kav2：setDirty 只置标志位不落盘，必须调 save() 写文件，
@@ -7951,7 +7990,7 @@ class ServerTableCardState extends State<ServerTableCard> {
           ],
         ],
           ),
-          if (_glass && !isLast)
+          if (_glass && !isLast && key != "index")
             Positioned(
               right: 0,
               top: 0,
@@ -7970,21 +8009,20 @@ class ServerTableCardState extends State<ServerTableCard> {
                             const DeviceGestureSettings(touchSlop: 2);
                         instance.onUpdate = (details) {
                           setState(() {
-                            // Freeze address first so no other
-                            // column moves; only the dragged
-                            // column changes width.
-                            _glassAddressWidth ??= _effWidth("address");
+                            // Only the dragged column changes:
+                            // move its base width and record the
+                            // same delta as fill offset so the
+                            // alias/address fill does not shrink
+                            // or grow in reverse.
+                            final before = _glassBaseWidth(key);
+                            final after = (before + details.delta.dx)
+                                .clamp(40.0, key == "alias" || key == "address" ? 900.0 : 420.0);
                             if (key == "address") {
-                              _glassAddressWidth =
-                                  (_glassAddressWidth! + details.delta.dx)
-                                      .clamp(60.0, 900.0);
+                              _glassAddressWidth = after;
                             } else {
-                              _glassUserWidths[key] =
-                                  (_effWidth(key) + details.delta.dx).clamp(
-                                key == "index" ? 24.0 : 40.0,
-                                420.0,
-                              );
+                              _glassUserWidths[key] = after;
                             }
+                            _glassDragOffset += after - before;
                           });
                         };
                         instance.onEnd = (_) => _saveWidths();
@@ -8562,17 +8600,17 @@ class ServerTableCardState extends State<ServerTableCard> {
                     'port',
                     _cellText(server.serverport.toString(), color: textColor),
                   ),
-                  if (!_themed)
+                  if (!_themed || _glass)
                     _cell(
                     'transport',
                     _cellText(_transportOf(server), color: textColor),
                   ),
-                  if (!_themed)
+                  if (!_themed || _glass)
                     _cell(
                     'tls',
                     _cellText(_tlsOf(server), color: textColor),
                   ),
-                  if (!_themed)
+                  if (!_themed || _glass)
                     _cell(
                     'group',
                     _cellText(_groupRemark(server.groupid), color: textColor),
@@ -8716,26 +8754,28 @@ class ServerTableCardState extends State<ServerTableCard> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
-            if (_glass && _glassAddressWidth == null) {
-              // Before any drag, address fills the row flush
-              // against the right panel. After a drag it is
-              // frozen (see _glassAddressWidth) and never
-              // auto-resizes again.
-              final fixed = _glassWidths.keys
-                  .fold<double>(0, (a, k) => a + _effWidth(k));
-              final fill =
-                  (availableWidth - fixed - 18 - _glassRightGutter)
-                      .clamp(120.0, 900.0);
-              if (_glassUserWidths.isEmpty) {
-                _widths["address"] = fill;
-              } else {
-                _glassAddressWidth = fill;
-              }
+            if (_glass) {
+              // Alias + address absorb whatever width the
+              // window gives beyond the base columns, so the
+              // table stays flush with both side panels at
+              // any size. A saved frozen address width is
+              // just its base now; no data clearing needed.
+              final gaps = 3.0 * (_visibleColumns.length - 1);
+              final baseTotal = _visibleColumns.fold<double>(
+                  0.0, (a, c) => a + _glassBaseWidth(c.$1));
+              final extra = availableWidth -
+                  _glassRightGutter -
+                  gaps -
+                  baseTotal +
+                  _glassDragOffset;
+              _glassFillExtra = extra > 0 ? extra : 0;
             }
             final tableWidth = (_glass ? 0.0 : 24.0) +
                 _visibleColumns.fold<double>(
                     0.0, (a, c) => a + _effWidth(c.$1)) +
-                (_glass ? 18 + _glassRightGutter : 0);
+                (_glass
+                    ? 3.0 * (_visibleColumns.length - 1) + _glassRightGutter
+                    : 0);
             // kav2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
             // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
@@ -8933,9 +8973,26 @@ class ServerTableCardState extends State<ServerTableCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [header, Expanded(child: rows)],
     );
-    // aa 2026-12-31: glass bottom scrollbar always shown,
-    // not only when the table overflows.
-    if (!narrowTable && !_glass) {
+    // aa 2026-12-31: glass bottom scrollbar permanently
+    // shown. RawScrollbar only paints a thumb when the
+    // content can actually scroll, so A draws its own
+    // track + thumb (8px square, same as the right bar);
+    // with nothing to scroll the thumb fills the track.
+    if (_glass) {
+      return Column(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _tableHorizontalController,
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(width: tableWidth, child: table),
+            ),
+          ),
+          _glassBottomScrollbar(),
+        ],
+      );
+    }
+    if (!narrowTable) {
       return table;
     }
     // kav2：窄屏时表格比窗口宽，底部加一条常显的横向滚动条
@@ -8967,6 +9024,96 @@ class ServerTableCardState extends State<ServerTableCard> {
             child: table,
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _glassBottomScrollbar() {
+    return SizedBox(
+      height: 18,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final viewport = constraints.maxWidth;
+          return AnimatedBuilder(
+            animation: _tableHorizontalController,
+            builder: (context, _) {
+              double thumbWidth = viewport;
+              double thumbLeft = 0;
+              double maxExtent = 0;
+              if (_tableHorizontalController.hasClients) {
+                final position = _tableHorizontalController.position;
+                maxExtent = position.maxScrollExtent;
+                if (maxExtent > 0) {
+                  thumbWidth =
+                      viewport * viewport / (viewport + maxExtent);
+                  if (thumbWidth < 40) thumbWidth = 40;
+                  thumbLeft = (viewport - thumbWidth) *
+                      (position.pixels / maxExtent).clamp(0.0, 1.0);
+                }
+              }
+              void jumpToFraction(double fraction) {
+                if (maxExtent <= 0 ||
+                    !_tableHorizontalController.hasClients) {
+                  return;
+                }
+                _tableHorizontalController
+                    .jumpTo(maxExtent * fraction.clamp(0.0, 1.0));
+              }
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (details) {
+                  if (viewport > thumbWidth) {
+                    jumpToFraction(
+                        (details.localPosition.dx - thumbWidth / 2) /
+                            (viewport - thumbWidth));
+                  }
+                },
+                onHorizontalDragUpdate: (details) {
+                  if (maxExtent <= 0 ||
+                      viewport <= thumbWidth ||
+                      !_tableHorizontalController.hasClients) {
+                    return;
+                  }
+                  final position = _tableHorizontalController.position;
+                  _tableHorizontalController.jumpTo(
+                    (position.pixels +
+                            details.delta.dx *
+                                maxExtent /
+                                (viewport - thumbWidth))
+                        .clamp(0.0, maxExtent),
+                  );
+                },
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 5,
+                      height: 8,
+                      child: Container(
+                        color: ThemeDefine.panelColor(
+                            _glassLight
+                                ? const Color(0x262E7D6B)
+                                : const Color(0x3378FFD7)),
+                      ),
+                    ),
+                    Positioned(
+                      left: thumbLeft,
+                      top: 5,
+                      width: thumbWidth,
+                      height: 8,
+                      child: Container(
+                        color: ThemeDefine.accentColor(context)
+                            .withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
