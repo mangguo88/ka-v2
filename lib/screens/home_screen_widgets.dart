@@ -2873,7 +2873,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
 
   bool get _themedPill => ThemeDefine.appearanceLayout != "default";
   double get _pillRadius =>
-      const {"pro", "navy"}.contains(ThemeDefine.appearanceLayout)
+      ThemeDefine.appearanceLayout == "glass"
+          ? 4
+          : const {"pro", "navy"}.contains(ThemeDefine.appearanceLayout)
           ? 4
           : _themedPill
               ? 999
@@ -2908,10 +2910,11 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
       onDoubleTap: Platform.isAndroid ? () => _showGroupMenu(groupid) : null,
       borderRadius: BorderRadius.circular(_pillRadius),
       child: Container(
-        constraints: BoxConstraints(minHeight: _themedPill ? 34 : 26),
+        constraints: BoxConstraints(minHeight: ThemeDefine.appearanceLayout == "glass" ? 26 : (_themedPill ? 34 : 26)),
         margin: const EdgeInsets.only(right: 6),
         padding: EdgeInsets.symmetric(
-            horizontal: _themedPill ? 16 : 12, vertical: _themedPill ? 7 : 2),
+            horizontal: ThemeDefine.appearanceLayout == "glass" ? 12 : (_themedPill ? 16 : 12),
+            vertical: ThemeDefine.appearanceLayout == "glass" ? 2 : (_themedPill ? 7 : 2)),
         decoration: BoxDecoration(
           // A v23 pill: unselected white 9% no border, selected
           // #12D98F; opaque panel read as solid green on device.
@@ -3003,15 +3006,15 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
               // 又带 alignment: center，在 Wrap 里会撑满整行宽、
               // 一个加号占一整行，跟 _pill 同款 bug）；定死尺寸后
               // alignment 只把加号居中在 32x26 框里，不再撑宽。
-              width: _themedPill ? 36 : 32,
-              height: _themedPill ? 36 : 26,
+              width: ThemeDefine.appearanceLayout == "glass" ? 32 : (_themedPill ? 36 : 32),
+              height: ThemeDefine.appearanceLayout == "glass" ? 26 : (_themedPill ? 36 : 26),
               decoration: BoxDecoration(
                 // kav2：“+”新建分组默认绿色底、白加号，跟激活的
                 // “所有”胶囊同色（aa 2026-12-06 定）。
                 color: accent,
                 borderRadius: BorderRadius.circular(
                     ThemeDefine.appearanceLayout == "glass"
-                        ? 11
+                        ? 4
                         : ThemeDefine.appearanceRadius),
                 border: Border.all(color: accent),
               ),
@@ -8172,7 +8175,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: ThemeDefine.scaledFontSize(14),
-        fontWeight: ThemeDefine.kFontWeightBody,
+        fontWeight: _glass ? FontWeight.w400 : ThemeDefine.kFontWeightBody,
         color: color ?? ThemeDefine.bodyTextColor(context),
       ),
     );
@@ -8186,7 +8189,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: ThemeDefine.scaledFontSize(13),
-        fontWeight: ThemeDefine.kFontWeightBody,
+        fontWeight: _glass ? FontWeight.w400 : ThemeDefine.kFontWeightBody,
         color: color ?? ThemeDefine.bodyTextColor(context),
         fontFamily: "Cascadia Mono",
         fontFamilyFallback: const ["Consolas", "SF Mono", "monospace"],
@@ -8217,7 +8220,7 @@ class ServerTableCardState extends State<ServerTableCard> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: ThemeDefine.scaledFontSize(14),
-          fontWeight: ThemeDefine.kFontWeightSecondary,
+          fontWeight: _glass ? FontWeight.w400 : ThemeDefine.kFontWeightSecondary,
           // aa 2026-12-31: light glass type text deep green.
           color: _glassLight
               ? ThemeDefine.panelColor(const Color(0xFF0B5C43))
@@ -8257,7 +8260,7 @@ class ServerTableCardState extends State<ServerTableCard> {
               textAlign: TextAlign.left,
               style: TextStyle(
                 fontSize: ThemeDefine.scaledFontSize(14),
-                fontWeight: ThemeDefine.kFontWeightBody,
+                fontWeight: FontWeight.w400,
                 color: color,
               ),
             );

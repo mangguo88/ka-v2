@@ -2606,7 +2606,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             ],
           );
       TextStyle val = TextStyle(
-          fontSize: 13, fontWeight: FontWeight.w900, color: fg);
+          fontSize: 13, fontWeight: FontWeight.w500, color: fg);
       return Column(mainAxisSize: MainAxisSize.min, children: [
         Container(
           height: 2,
@@ -3402,8 +3402,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
                   color: ThemeDefine.isLightTheme(context) &&
                           ThemeDefine.appearanceLayout == "glass"
                       ? const Color(0xFF14201B)
@@ -3693,8 +3693,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     // 竖排时同步加大到 32px 框、20px 图标
                     // （aa 2026-12-12：最下面的设置图标没同步变大）。
                     SizedBox(
-                      width: vertical ? 32 : 24,
-                      height: vertical ? 32 : 24,
+                      width: glass && vertical ? 30 : (vertical ? 32 : 24),
+                      height: glass && vertical ? 30 : (vertical ? 32 : 24),
                       child: Icon(
                         Icons.settings_outlined,
                         size: vertical ? 20 : 16,
@@ -3791,13 +3791,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           : layout == "apple"
               ? 84
               : glass
-                  ? 54
+                  ? 44
                   : 64,
       margin: const {"apple", "warm", "forest"}.contains(layout)
           ? const EdgeInsets.fromLTRB(10, 10, 0, 10)
           : EdgeInsets.zero,
       padding: glass
-          ? const EdgeInsets.fromLTRB(9, 12, 9, 10)
+          ? const EdgeInsets.fromLTRB(6, 12, 6, 10)
           : const EdgeInsets.fromLTRB(8, 10, 8, 10),
       decoration: BoxDecoration(
         color: ThemeDefine.webToolbar(context),
@@ -4001,7 +4001,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 不要并排、全部竖着叠），盒子改成 Column、图标上下叠。
   Widget _topIconBox({required List<Widget> children, bool vertical = false}) {
     final glass = ThemeDefine.appearanceLayout == "glass" && _effectiveLeftToolbar;
+    // aa 2026-12-31: A left icon boxes shrink to 32x32 centered.
     return Container(
+      width: glass ? 32 : null,
+      height: glass ? 32 : null,
+      alignment: glass ? Alignment.center : null,
       decoration: BoxDecoration(
         color: glass
             ? (ThemeDefine.isLightTheme(context)

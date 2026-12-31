@@ -31,6 +31,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
   static const Color _selected = Color(0xFF43A047);
 
   late HSVColor _hsv;
+  Color? _keptColor;
   late final TextEditingController _hex;
 
   @override
@@ -43,11 +44,18 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     _hex = TextEditingController(text: _hexOf(color));
   }
 
-  void _resetToThemeDefaults() {
+  // aa 2026-12-31: use default values = sliders back to current
+  // theme initial values; chosen color/hex stay unchanged.
+  void _resetToThemeDefaults({bool keepColor = false}) {
     final color = ThemeDefine.baseAccentColor();
     setState(() {
+      if (keepColor) {
+        _keptColor = _keptColor ?? _hsv.toColor();
+      } else {
+        _keptColor = null;
+        _hex.text = _hexOf(color);
+      }
       _hsv = HSVColor.fromColor(color);
-      _hex.text = _hexOf(color);
     });
   }
 
@@ -132,6 +140,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     // aa 2026-12-31：选了创建主题，色号/滑杆同步显示该主题颜色。
     final color = _colorOfHex(entry["color"] ?? "");
     setState(() {
+      _keptColor = null;
       _hsv = HSVColor.fromColor(color);
       _hex.text = _hexOf(color);
     });
@@ -738,7 +747,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final columns = width > 760 ? 3 : (width > 480 ? 2 : 1);
-    final previewColor = _hsv.toColor();
+    final previewColor = _keptColor ?? _hsv.toColor();
     const presets = [
       Color(0xFF43A047),
       Color(0xFF0071E3),
@@ -842,6 +851,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                   (c) => InkWell(
                     customBorder: const CircleBorder(),
                     onTap: () => setState(() {
+                      _keptColor = null;
                       _hsv = HSVColor.fromColor(c);
                       _hex.text = _hexOf(c);
                     }),
@@ -863,6 +873,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
           _slider("色相", _hsv.hue, 360, "${_hsv.hue.round()}°", (v) {
             setState(() {
               _hsv = _hsv.withHue(v);
+              _keptColor = null;
               _hex.text = _hexOf(_hsv.toColor());
             });
           }),
@@ -874,6 +885,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
             (v) {
               setState(() {
                 _hsv = _hsv.withSaturation(v);
+                _keptColor = null;
                 _hex.text = _hexOf(_hsv.toColor());
               });
             },
@@ -881,6 +893,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
           _slider("明暗", _hsv.value, 1, "${(_hsv.value * 100).round()}%", (v) {
             setState(() {
               _hsv = _hsv.withValue(v);
+              _keptColor = null;
               _hex.text = _hexOf(_hsv.toColor());
             });
           }),
@@ -910,6 +923,7 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                     final n = int.tryParse(s, radix: 16);
                     if (n != null && s.length == 6) {
                       setState(() {
+                        _keptColor = null;
                         _hsv = HSVColor.fromColor(Color(0xFF000000 | n));
                       });
                     }
@@ -936,9 +950,9 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                   // aa 2026-12-31：恢复当前主题数值只恢复滑杆数值，
                   // 不恢复颜色——已选/已应用的颜色保持不变，
                   // 面板颜色不动（不清除 customThemeColor）。
-                  _resetToThemeDefaults();
+                  _resetToThemeDefaults(keepColor: true);
                 },
-                child: const Text("恢复当前主题数值"),
+                child: const Text("使用默认数值"),
               ),
               OutlinedButton(
                 onPressed: () => _applyCustom(null),
