@@ -2913,10 +2913,20 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
         padding: EdgeInsets.symmetric(
             horizontal: _themedPill ? 16 : 12, vertical: _themedPill ? 7 : 2),
         decoration: BoxDecoration(
-          color: selected ? accent : ThemeDefine.webPanel(context),
+          // A v23 pill: unselected white 9% no border, selected
+          // #12D98F; opaque panel read as solid green on device.
+          color: selected
+              ? accent
+              : ThemeDefine.appearanceLayout == "glass"
+                  ? Colors.white.withValues(alpha: 0.09)
+                  : ThemeDefine.webPanel(context),
           borderRadius: BorderRadius.circular(_pillRadius),
           border: Border.all(
-            color: selected ? accent : ThemeDefine.webBorder(context),
+            color: selected
+                ? accent
+                : ThemeDefine.appearanceLayout == "glass"
+                    ? Colors.transparent
+                    : ThemeDefine.webBorder(context),
           ),
         ),
         // kav2：这里不能写 alignment: Alignment.center——
@@ -2933,8 +2943,12 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
             fontSize: ThemeDefine.scaledFontSize(14),
             fontWeight: ThemeDefine.kFontWeightBody,
             color: selected
-                ? ThemeDefine.selectedTextColor(context)
-                : ThemeDefine.bodyTextColor(context),
+                ? ThemeDefine.appearanceLayout == "glass"
+                    ? const Color(0xFF03251A)
+                    : ThemeDefine.selectedTextColor(context)
+                : ThemeDefine.appearanceLayout == "glass"
+                    ? const Color(0xFFD8FFF1)
+                    : ThemeDefine.bodyTextColor(context),
           ),
         ),
       ),
@@ -2993,7 +3007,10 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
                 // kav2：“+”新建分组默认绿色底、白加号，跟激活的
                 // “所有”胶囊同色（aa 2026-12-06 定）。
                 color: accent,
-                borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
+                borderRadius: BorderRadius.circular(
+                    ThemeDefine.appearanceLayout == "glass"
+                        ? 11
+                        : ThemeDefine.appearanceRadius),
                 border: Border.all(color: accent),
               ),
               alignment: Alignment.center,
@@ -3003,7 +3020,9 @@ class _GroupPillsBarState extends State<GroupPillsBar> {
               child: Icon(
                 Icons.add,
                 size: ThemeDefine.scaledFontSize(18),
-                color: ThemeDefine.selectedTextColor(context),
+                color: ThemeDefine.appearanceLayout == "glass"
+                    ? const Color(0xFF03251A)
+                    : ThemeDefine.selectedTextColor(context),
               ),
             ),
           ),
@@ -3295,16 +3314,30 @@ class ServerTableCard extends StatefulWidget {
     if (latency.isEmpty) {
       return ("—", Colors.grey);
     }
+    // A v23 latency colors: #22E59A / #FFC53D / #FF5C5C.
+    final glass = ThemeDefine.appearanceLayout == "glass";
     if (value == null || value < 0) {
-      return ("-1", ThemeDefine.webLatBad(context));
+      return (
+        "-1",
+        glass ? const Color(0xFFFF5C5C) : ThemeDefine.webLatBad(context)
+      );
     }
     if (value < 300) {
-      return (latency, ThemeDefine.webLatGood(context));
+      return (
+        latency,
+        glass ? const Color(0xFF22E59A) : ThemeDefine.webLatGood(context)
+      );
     }
     if (value <= 600) {
-      return (latency, ThemeDefine.webLatMid(context));
+      return (
+        latency,
+        glass ? const Color(0xFFFFC53D) : ThemeDefine.webLatMid(context)
+      );
     }
-    return (latency, ThemeDefine.webLatBad(context));
+    return (
+      latency,
+      glass ? const Color(0xFFFF5C5C) : ThemeDefine.webLatBad(context)
+    );
   }
 
   @override
@@ -3347,8 +3380,8 @@ class ServerTableCardState extends State<ServerTableCard> {
       : _columns;
 
   // aa 2026-12-30 (A v23): glass columns narrower, address
-  // flexes so the row right edge stays one character (~14px
-  // incl. drag handle) from the right panel.
+  // flexes so the row right edge stays flush with the right
+  // panel (aa 2026-12-31: no one-character gap).
   static bool get _glass => ThemeDefine.appearanceLayout == "glass";
   static const Map<String, double> _glassWidths = {
     "index": 30,
@@ -3357,10 +3390,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     "port": 50,
     "latency": 76,
   };
-  double _effWidth(String key) =>
-      _glass && _glassWidths.containsKey(key)
-          ? _glassWidths[key]!
-          : (_widths[key] ?? 100);
+  // aa 2026-12-31: glass column borders drag to resize;
+  // user widths override the v23 defaults and persist.
+  final Map<String, double> _glassUserWidths = {};
+  double _effWidth(String key) => _glass && _glassWidths.containsKey(key)
+      ? (_glassUserWidths[key] ?? _glassWidths[key]!)
+      : (_widths[key] ?? 100);
   bool _glassRowSelected = false;
 
   final Map<String, double> _widths = {};
@@ -3519,6 +3554,12 @@ class ServerTableCardState extends State<ServerTableCard> {
           decoded.forEach((key, value) {
             if (key is String && value is num && _widths.containsKey(key)) {
               _widths[key] = value.toDouble().clamp(key == "type" ? 90.0 : 44.0, 420.0);
+            } else if (key is String &&
+                value is num &&
+                key.startsWith("glass_") &&
+                _glassWidths.containsKey(key.substring(6))) {
+              _glassUserWidths[key.substring(6)] =
+                  value.toDouble().clamp(24.0, 420.0);
             }
           });
         }
@@ -3673,9 +3714,11 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   void _saveWidths() {
     try {
-      SettingManager.getConfig().ui.serverTableColumnWidths = jsonEncode(
-        _widths.map((key, value) => MapEntry(key, value.round())),
-      );
+      SettingManager.getConfig().ui.serverTableColumnWidths = jsonEncode({
+        ..._widths.map((key, value) => MapEntry(key, value.round())),
+        ..._glassUserWidths
+            .map((key, value) => MapEntry("glass_$key", value.round())),
+      });
       SettingManager.setDirty(true);
       // kav2：setDirty 只置标志位不落盘，必须调 save() 写文件，
       // 否则重启后列宽恢复默认（之前拖完列宽只 setDirty 就是丢列宽的根因）。
@@ -7696,7 +7739,9 @@ class ServerTableCardState extends State<ServerTableCard> {
     return Container(
       width: width,
       margin: _glass && !isLast ? const EdgeInsets.only(right: 3) : null,
-      child: Row(
+      child: Stack(
+        children: [
+          Row(
         children: [
           if (key == "latency") ...[
             // kav2：第 84 点（aa 2026-12-12）：取消“延迟”二字，
@@ -7815,6 +7860,59 @@ class ServerTableCardState extends State<ServerTableCard> {
               ),
             ),
           ],
+        ],
+          ),
+          if (_glass && !isLast)
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 14,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
+                child: RawGestureDetector(
+                  gestures: <Type, GestureRecognizerFactory>{
+                    HorizontalDragGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                            HorizontalDragGestureRecognizer>(
+                      () => HorizontalDragGestureRecognizer(),
+                      (HorizontalDragGestureRecognizer instance) {
+                        instance.gestureSettings =
+                            const DeviceGestureSettings(touchSlop: 2);
+                        instance.onUpdate = (details) {
+                          setState(() {
+                            if (key == "address") {
+                              // address flexes to stay flush;
+                              // dragging its border trades
+                              // width with the port column.
+                              _glassUserWidths["port"] =
+                                  (_effWidth("port") - details.delta.dx)
+                                      .clamp(40.0, 420.0);
+                            } else {
+                              _glassUserWidths[key] =
+                                  (_effWidth(key) + details.delta.dx).clamp(
+                                key == "index" ? 24.0 : 40.0,
+                                420.0,
+                              );
+                            }
+                          });
+                        };
+                        instance.onEnd = (_) => _saveWidths();
+                      },
+                    ),
+                  },
+                  child: Container(
+                    color: Colors.transparent,
+                    alignment: Alignment.centerRight,
+                    child: Container(
+                      width: 1,
+                      height: 18,
+                      color: const Color(0x338CFFD7),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -8248,7 +8346,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                   _cell('alias', _aliasCell(server, textColor)),
                   _cell(
                     'address',
-                    _cellTextMono(server.server, color: textColor),
+                    _cellTextMono(server.server,
+                        color: _glass
+                            ? const Color(0xFFC7E8DD)
+                            : textColor),
                   ),
                   _cell(
                     'port',
@@ -8304,12 +8405,14 @@ class ServerTableCardState extends State<ServerTableCard> {
           builder: (context, constraints) {
             final availableWidth = constraints.maxWidth;
             if (_glass) {
-              // address flexes; gaps 3px x5, card right pad 6.
-              final fixed = _glassWidths.values.fold<double>(0, (a, b) => a + b);
+              // address flexes; gaps 3px x5, no right pad so rows
+              // sit flush against the right panel.
+              final fixed = _glassWidths.keys
+                  .fold<double>(0, (a, k) => a + _effWidth(k));
               _widths["address"] =
-                  (availableWidth - 6 - fixed - 15).clamp(120.0, 900.0);
+                  (availableWidth - fixed - 15).clamp(120.0, 900.0);
             }
-            final tableWidth = (_glass ? 6.0 : 24.0) +
+            final tableWidth = (_glass ? 0.0 : 24.0) +
                 _visibleColumns.fold<double>(
                     0.0, (a, c) => a + _effWidth(c.$1)) +
                 (_glass ? 15 : 0);
@@ -8339,7 +8442,7 @@ class ServerTableCardState extends State<ServerTableCard> {
               // 栏上面板顶边距 8→4，只在九宫格视图下生效，表格视图
               // 的顶边距仍是 8、不动；左右和底边距也不动。
               padding: _glass
-                  ? EdgeInsets.fromLTRB(0, widget.isGridView ? 4 : 0, 6, 8)
+                  ? EdgeInsets.fromLTRB(0, widget.isGridView ? 4 : 0, 0, 8)
                   : EdgeInsets.fromLTRB(
                       8,
                       widget.isGridView ? 4 : 8,
