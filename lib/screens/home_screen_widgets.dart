@@ -3318,27 +3318,47 @@ class ServerTableCard extends StatefulWidget {
     }
     // A v23 latency colors: #22E59A / #FFC53D / #FF5C5C.
     final glass = ThemeDefine.appearanceLayout == "glass";
+    // aa 2026-12-31: light glass latency colours go dark
+    // (deep green/gold/red) so they read on the pale cells.
+    final glassLight =
+        glass && !(ThemeDefine.appearanceTheme()?.dark ?? true);
     if (value == null || value < 0) {
       return (
         "-1",
-        glass ? const Color(0xFFFF5C5C) : ThemeDefine.webLatBad(context)
+        glassLight
+            ? const Color(0xFFC62828)
+            : glass
+                ? const Color(0xFFFF5C5C)
+                : ThemeDefine.webLatBad(context)
       );
     }
     if (value < 300) {
       return (
         latency,
-        glass ? const Color(0xFF22E59A) : ThemeDefine.webLatGood(context)
+        glassLight
+            ? const Color(0xFF147A3D)
+            : glass
+                ? const Color(0xFF22E59A)
+                : ThemeDefine.webLatGood(context)
       );
     }
     if (value <= 600) {
       return (
         latency,
-        glass ? const Color(0xFFFFC53D) : ThemeDefine.webLatMid(context)
+        glassLight
+            ? const Color(0xFF9A6B00)
+            : glass
+                ? const Color(0xFFFFC53D)
+                : ThemeDefine.webLatMid(context)
       );
     }
     return (
       latency,
-      glass ? const Color(0xFFFF5C5C) : ThemeDefine.webLatBad(context)
+      glassLight
+          ? const Color(0xFFC62828)
+          : glass
+              ? const Color(0xFFFF5C5C)
+              : ThemeDefine.webLatBad(context)
     );
   }
 
@@ -3379,7 +3399,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       ? [
           ..._columns.where(
               (c) => !{"transport", "tls", "group"}.contains(c.$1)),
-          ("bolt", "", 26),
+          ("bolt", "", 40),
         ]
       : _themed
           ? _columns
@@ -3397,7 +3417,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     "alias": 132,
     "port": 50,
     "latency": 42,
-    "bolt": 26,
+    "bolt": 40,
   };
   // aa 2026-12-31: glass column borders drag to resize;
   // user widths override the v23 defaults and persist.
@@ -3413,6 +3433,12 @@ class ServerTableCardState extends State<ServerTableCard> {
   // width then grows/shrinks (horizontal scroll if wider).
   double? _glassAddressWidth;
   double _effWidth(String key) {
+    // aa 2026-12-31: bolt/sort column widened to 40; a saved
+    // old 26 width must not keep it narrow.
+    if (_glass && key == "bolt") {
+      final w = _glassUserWidths[key] ?? _glassWidths[key]!;
+      return w < 40 ? 40 : w;
+    }
     if (_glass && key == "address") {
       return _glassAddressWidth ?? _widths[key] ?? 140;
     }
@@ -3420,7 +3446,13 @@ class ServerTableCardState extends State<ServerTableCard> {
         ? (_glassUserWidths[key] ?? _glassWidths[key]!)
         : (_widths[key] ?? 100);
   }
-  bool _glassRowSelected = false;
+  // aa 2026-12-31: glass row states 0 normal / 1 hover /
+  // 2 clicked-or-multi-selected / 3 current node. The cell
+  // gradient used to know only "current", so hover, click
+  // and marquee multi-select showed no colour in A.
+  int _glassRowState = 0;
+  static bool get _glassLight =>
+      _glass && !(ThemeDefine.appearanceTheme()?.dark ?? true);
 
   final Map<String, double> _widths = {};
   List<ProxyConfig> _orderedServers = [];
@@ -4270,8 +4302,10 @@ class ServerTableCardState extends State<ServerTableCard> {
           // aa 2026-12-31: bottom horizontal scrollbar lane
           // (18px) must not start marquee selection; dragging
           // the thumb showed a green selection frame.
-          if (_tableHorizontalController.hasClients &&
-              _tableHorizontalController.position.maxScrollExtent > 0 &&
+          if ((_glass ||
+                  (_tableHorizontalController.hasClients &&
+                      _tableHorizontalController.position.maxScrollExtent >
+                          0)) &&
               local.dy >= areaBox.size.height - 20) {
             return;
           }
@@ -7764,9 +7798,11 @@ class ServerTableCardState extends State<ServerTableCard> {
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
       onPressed: _cycleLatencySort,
-      icon: const Icon(
+      icon: Icon(
         Icons.swap_vert,
-        color: Color(0xFFFFC107),
+        color: _glassLight
+            ? const Color(0xFFB77900)
+            : const Color(0xFFFFC107),
       ),
     );
   }
@@ -7828,7 +7864,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             // aa 2026-12-31: A 测延迟栏上面加延迟排序图标，
             // 放在闪电栏表头（时钟右边），点它三档循环排序。
             SizedBox(
-              width: 26,
+              width: 40,
               height: 28,
               child: _latencySortButton(),
             )
@@ -7850,7 +7886,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                   style: TextStyle(
                     fontSize: ThemeDefine.scaledFontSize(13),
                     fontWeight: ThemeDefine.kFontWeightBody,
-                    color: _themed ? ThemeDefine.webDim(context) : ThemeDefine.bodyTextColor(context),
+                    color: _glassLight
+                            ? const Color(0xFF24352E)
+                            : _themed
+                                ? ThemeDefine.webDim(context)
+                                : ThemeDefine.bodyTextColor(context),
                   ),
                 ),
               ),
@@ -7984,23 +8024,83 @@ class ServerTableCardState extends State<ServerTableCard> {
         margin: EdgeInsets.only(right: isLast ? 0 : 3),
         padding: key == "bolt"
             ? EdgeInsets.zero
-            : const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            : EdgeInsets.symmetric(
+                horizontal: key == "index" ? 4 : 8, vertical: 4),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: _glassRowSelected
-                ? [
-                    ThemeDefine.panelColor(const Color(0x9E00D7A0)),
-                    ThemeDefine.panelColor(const Color(0x61009682)),
-                    ThemeDefine.panelColor(const Color(0x4D005A69)),
-                  ]
-                : [
-                    ThemeDefine.panelColor(const Color(0x6B007869)),
-                    ThemeDefine.panelColor(const Color(0x33004650)),
-                    ThemeDefine.panelColor(const Color(0x2E141E46)),
-                  ],
+            // aa 2026-12-31: four row states in A (current
+            // brightest green > clicked/multi blue > hover
+            // pale blue > normal); light glass cells stay
+            // near-white low-saturation so dark text reads.
+            colors: _glassLight
+                ? switch (_glassRowState) {
+                    3 => [
+                        ThemeDefine.panelColor(const Color(0xE6BDEBD2)),
+                        ThemeDefine.panelColor(const Color(0xD9A8DFC6)),
+                        ThemeDefine.panelColor(const Color(0xC79FD3C4)),
+                      ],
+                    2 => [
+                        ThemeDefine.panelColor(const Color(0xE6C4E2FB)),
+                        ThemeDefine.panelColor(const Color(0xD9AED4F7)),
+                        ThemeDefine.panelColor(const Color(0xC79CC8F2)),
+                      ],
+                    1 => [
+                        ThemeDefine.panelColor(const Color(0xE6E1F0FC)),
+                        ThemeDefine.panelColor(const Color(0xD9D2E6F8)),
+                        ThemeDefine.panelColor(const Color(0xC7C6DCF2)),
+                      ],
+                    _ => [
+                        ThemeDefine.panelColor(const Color(0xE6F2F8F4)),
+                        ThemeDefine.panelColor(const Color(0xD9E6F1EA)),
+                        ThemeDefine.panelColor(const Color(0xC7DEEAF2)),
+                      ],
+                  }
+                : switch (_glassRowState) {
+                    3 => [
+                        ThemeDefine.panelColor(const Color(0x9E00D7A0)),
+                        ThemeDefine.panelColor(const Color(0x61009682)),
+                        ThemeDefine.panelColor(const Color(0x4D005A69)),
+                      ],
+                    2 => [
+                        ThemeDefine.panelColor(const Color(0x9E1E88E5)),
+                        ThemeDefine.panelColor(const Color(0x611565C0)),
+                        ThemeDefine.panelColor(const Color(0x4D0D47A1)),
+                      ],
+                    1 => [
+                        ThemeDefine.panelColor(const Color(0x661E88E5)),
+                        ThemeDefine.panelColor(const Color(0x331565C0)),
+                        ThemeDefine.panelColor(const Color(0x2E141E46)),
+                      ],
+                    _ => [
+                        ThemeDefine.panelColor(const Color(0x6B007869)),
+                        ThemeDefine.panelColor(const Color(0x33004650)),
+                        ThemeDefine.panelColor(const Color(0x2E141E46)),
+                      ],
+                  },
             stops: const [0, 0.55, 1],
           ),
-          border: Border.all(color: ThemeDefine.panelColor(const Color(0x1A78FFD7))),
+          border: Border(
+            left: BorderSide(
+              color: first && _glassRowState == 2
+                  ? ThemeDefine.panelColor(const Color(0xFF42A5F5))
+                  : ThemeDefine.panelColor(_glassLight
+                      ? const Color(0x332E7D6B)
+                      : const Color(0x1A78FFD7)),
+              width: first && _glassRowState == 2 ? 3 : 1,
+            ),
+            top: BorderSide(
+                color: ThemeDefine.panelColor(_glassLight
+                    ? const Color(0x332E7D6B)
+                    : const Color(0x1A78FFD7))),
+            right: BorderSide(
+                color: ThemeDefine.panelColor(_glassLight
+                    ? const Color(0x332E7D6B)
+                    : const Color(0x1A78FFD7))),
+            bottom: BorderSide(
+                color: ThemeDefine.panelColor(_glassLight
+                    ? const Color(0x332E7D6B)
+                    : const Color(0x1A78FFD7))),
+          ),
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(first ? 12 : 4),
             bottomLeft: Radius.circular(first ? 12 : 4),
@@ -8080,7 +8180,10 @@ class ServerTableCardState extends State<ServerTableCard> {
         style: TextStyle(
           fontSize: ThemeDefine.scaledFontSize(14),
           fontWeight: ThemeDefine.kFontWeightSecondary,
-          color: ThemeDefine.webProtoText(context),
+          // aa 2026-12-31: light glass type text deep green.
+          color: _glassLight
+              ? ThemeDefine.panelColor(const Color(0xFF0B5C43))
+              : ThemeDefine.webProtoText(context),
         ),
       ),
     );
@@ -8232,13 +8335,24 @@ class ServerTableCardState extends State<ServerTableCard> {
   }
 
   Widget _row(ProxyConfig server, bool isAlt, int index) {
-    _glassRowSelected = server.tag == widget.currentTag;
+    _glassRowState = server.tag == widget.currentTag
+        ? 3
+        : (_multiSelectedTags.contains(_selKey(server)) ||
+                server.tag == _selectedTag)
+            ? 2
+            : server.tag == _hoveredTag
+                ? 1
+                : 0;
     // kav2：选中行实心主题色底（网页版效果图），文字黑色粗体
     // （浅色纯黑、深色纯白）；延迟数字保持绿/黄/红不变色。
     final selected = server.tag == widget.currentTag;
-    final Color textColor = selected && !_themed
-        ? ThemeDefine.selectedTextColor(context)
-        : ThemeDefine.bodyTextColor(context);
+    // aa 2026-12-31: light glass node text dark ink, high
+    // contrast on the pale cells (was washed-out mint).
+    final Color textColor = _glassLight
+        ? const Color(0xFF10231E)
+        : selected && !_themed
+            ? ThemeDefine.selectedTextColor(context)
+            : ThemeDefine.bodyTextColor(context);
     // kav2：行背景改由 _rowBg（Material 色）统一算，InkWell
     // 的四层墨色全透明（aa 2026-12-09：点节点后行变黑、鼠标离开
     // 才变绿——hover/splash/highlight/focus 任一层盖在绿底上都
@@ -8262,7 +8376,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       },
       child: Container(
         margin: _glass
-            ? const EdgeInsets.only(bottom: 5)
+            ? const EdgeInsets.only(bottom: 3)
             : ThemeDefine.isCardRowLayout
                 ? EdgeInsets.fromLTRB(
                     8,
@@ -8384,7 +8498,23 @@ class ServerTableCardState extends State<ServerTableCard> {
                   // 延迟排序后数字跟着新顺序走）。数字只是行号，不参与拖动。
                   _cell(
                     'index',
-                    _cellText((index + 1).toString(), color: textColor),
+                    _multiSelectedTags.contains(_selKey(server))
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: _cellText((index + 1).toString(),
+                                    color: textColor),
+                              ),
+                              Icon(Icons.check,
+                                  size: 11,
+                                  color: _glassLight
+                                      ? const Color(0xFF1565C0)
+                                      : const Color(0xFF64B5F6)),
+                            ],
+                          )
+                        : _cellText((index + 1).toString(),
+                            color: textColor),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                   ),
@@ -8421,9 +8551,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                   _cell(
                     'address',
                     _cellTextMono(server.server,
-                        color: _glass
-                            ? ThemeDefine.panelColor(const Color(0xFFC7E8DD))
-                            : textColor),
+                    color: _glassLight
+                            ? const Color(0xFF10231E)
+                            : _glass
+                                ? ThemeDefine.panelColor(
+                                    const Color(0xFFC7E8DD))
+                                : textColor),
                   ),
                   _cell(
                     'port',
@@ -8452,10 +8585,13 @@ class ServerTableCardState extends State<ServerTableCard> {
                       IconButton(
                         padding: EdgeInsets.zero,
                         constraints:
-                            const BoxConstraints(minWidth: 26, minHeight: 26),
+                            const BoxConstraints(minWidth: 40, minHeight: 26),
                         tooltip: "测延迟",
                         iconSize: 16,
-                        icon: const Icon(Icons.bolt, color: Colors.amber),
+                        icon: Icon(Icons.bolt,
+                            color: _glassLight
+                                ? const Color(0xFFB77900)
+                                : Colors.amber),
                         onPressed: (_testingTag ==
                                     "${server.groupid}|${server.tag}" ||
                                 _testingTags.contains(
@@ -8472,6 +8608,88 @@ class ServerTableCardState extends State<ServerTableCard> {
         ),
         ),
       );
+  }
+
+  // aa 2026-12-31: marquee multi-select gets a visible
+  // batch bar (was right-click only, and in A the selected
+  // rows showed no colour). Reuses the existing batch
+  // functions; start still starts one node via double tap.
+  Widget _buildBatchBar() {
+    final selected = _orderedServers
+        .where((e) => _multiSelectedTags.contains(_selKey(e)))
+        .toList();
+    final fg = _glassLight
+        ? const Color(0xFF10231E)
+        : ThemeDefine.bodyTextColor(context);
+    Widget btn(String label, VoidCallback onPressed) => TextButton(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: fg,
+          ),
+          onPressed: onPressed,
+          child: Text(label, style: const TextStyle(fontSize: 13)),
+        );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: ThemeDefine.accentColor(context).withValues(alpha: 0.16),
+        border: Border.all(
+            color: ThemeDefine.accentColor(context).withValues(alpha: 0.5)),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 2,
+        children: [
+          Text("已选 ${selected.length} 个节点",
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
+          btn("测延迟", () {
+            if (selected.length == 1) {
+              _testOne(selected.first);
+            } else {
+              _testSelected(selected);
+            }
+          }),
+          btn("复制", () => _copySelected()),
+          btn("克隆", () async {
+            for (final item in selected) {
+              await _cloneServer(item, silent: true);
+            }
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text("已克隆 ${selected.length} 个节点"),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            }
+          }),
+          btn("编辑", () async {
+            for (final item in selected) {
+              if (!mounted) break;
+              await _editServer(item);
+            }
+          }),
+          btn("删除", () {
+            if (selected.length == 1) {
+              _deleteServer(selected.first);
+            } else {
+              _deleteSelected(selected);
+            }
+          }),
+          btn("全选", _selectAll),
+          btn("取消选择", () {
+            setState(() {
+              _multiSelectedTags.clear();
+            });
+          }),
+        ],
+      ),
+    );
   }
 
   @override
@@ -8559,6 +8777,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                   // kav2：表头/九宫格调整栏锁死——表头和调整栏放在滚动
                   // 区外面固定不动，只有节点行/卡片在下面的 Expanded 里滚；
                   // 卡片本身在首页 Expanded 里拿满高，不再靠外层滚动。
+                  if (_multiSelectedTags.isNotEmpty) _buildBatchBar(),
                   if (widget.isGridView) ...[
                     _buildGridBar(),
                     // kav2：九宫格栏上下边距缩短（aa 2026-12-08）。
@@ -8581,7 +8800,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                         // 不盖节点信息（aa 2026-12-15）。
                         crossAxisMargin: _glass ? -13 : -5,
                         thickness: 8,
-                        radius: Radius.circular(ThemeDefine.appearanceRadius),
+                        // aa 2026-12-31: bottom/right scrollbars
+                        // same size, long square bars (no round).
+                        radius: Radius.circular(
+                            _glass ? 0 : ThemeDefine.appearanceRadius),
                         child: _marqueeArea(_buildGrid()),
                       ),
                     ),
@@ -8602,7 +8824,10 @@ class ServerTableCardState extends State<ServerTableCard> {
                         // 不盖节点信息（aa 2026-12-15）。
                         crossAxisMargin: _glass ? -13 : -5,
                         thickness: 8,
-                        radius: Radius.circular(ThemeDefine.appearanceRadius),
+                        // aa 2026-12-31: bottom/right scrollbars
+                        // same size, long square bars (no round).
+                        radius: Radius.circular(
+                            _glass ? 0 : ThemeDefine.appearanceRadius),
                         child: _marqueeArea(
                           _buildTable(narrowTable, tableWidth),
                         ),
@@ -8708,7 +8933,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [header, Expanded(child: rows)],
     );
-    if (!narrowTable) {
+    // aa 2026-12-31: glass bottom scrollbar always shown,
+    // not only when the table overflows.
+    if (!narrowTable && !_glass) {
       return table;
     }
     // kav2：窄屏时表格比窗口宽，底部加一条常显的横向滚动条
@@ -8727,8 +8954,8 @@ class ServerTableCardState extends State<ServerTableCard> {
           ThemeDefine.accentColor(context).withValues(alpha: 0.55),
       thumbVisibility: true,
       // aa 2026-12-31: glass bottom scrollbar thinner (10 too thick).
-      thickness: _glass ? 4 : 10,
-      radius: Radius.circular(_glass ? 2 : 5),
+      thickness: _glass ? 8 : 10,
+      radius: Radius.circular(_glass ? 0 : 5),
       child: Padding(
         // kav2：底部横向滑动条再往下挪，留白 12→18，不盖节点信息（aa 2026-12-15）。
         padding: const EdgeInsets.only(bottom: 18),

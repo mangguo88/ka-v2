@@ -129,7 +129,12 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     await SettingManager.save();
     if (!mounted) return;
     Provider.of<Themes>(context, listen: false).refresh();
-    setState(() {});
+    // aa 2026-12-31：选了创建主题，色号/滑杆同步显示该主题颜色。
+    final color = _colorOfHex(entry["color"] ?? "");
+    setState(() {
+      _hsv = HSVColor.fromColor(color);
+      _hex.text = _hexOf(color);
+    });
   }
 
   String _themeNameOf(String key) {
@@ -927,11 +932,11 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                 child: const Text("保存为我的主题"),
               ),
               OutlinedButton(
-                onPressed: () async {
-                  // 恢复当前主题数值：滑杆回当前主题参数，
-                  // 已应用的自定义色一并清除，面板回主题原色。
+                onPressed: () {
+                  // aa 2026-12-31：恢复当前主题数值只恢复滑杆数值，
+                  // 不恢复颜色——已选/已应用的颜色保持不变，
+                  // 面板颜色不动（不清除 customThemeColor）。
                   _resetToThemeDefaults();
-                  await _applyCustom(null);
                 },
                 child: const Text("恢复当前主题数值"),
               ),

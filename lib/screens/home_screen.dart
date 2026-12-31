@@ -2585,8 +2585,15 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // gradient line on top, small label above bold value, no
     // background boxes; shield toggle kept.
     if (layout == "glass") {
-      final fg = ThemeDefine.bodyTextColor(context);
-      final dim = ThemeDefine.webDim(context);
+      // aa 2026-12-31: light glass bottom labels dark grey,
+      // values dark ink (not green).
+      final glassLight = ThemeDefine.isLightTheme(context);
+      final fg = glassLight
+          ? const Color(0xFF14201B)
+          : ThemeDefine.bodyTextColor(context);
+      final dim = glassLight
+          ? const Color(0xFF5A6660)
+          : ThemeDefine.webDim(context);
       Widget cell(String label, Widget value) => Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2636,6 +2643,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               cell("状态",
                   Text(_connectedNow ? "已连接" : "未连接", style: val)),
               const SizedBox(width: 28),
+              cell(
+                  "本地端口",
+                  Text(
+                      "socks:${proxy.socksLocalPort} | http:${proxy.httpLocalPort}",
+                      style: val)),
+              const SizedBox(width: 28),
               Flexible(
                 child: cell(
                   "当前节点",
@@ -2663,11 +2676,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 ),
               ),
               const SizedBox(width: 28),
-              cell(
-                  "本地端口",
-                  Text(
-                      "socks:${proxy.socksLocalPort} | http:${proxy.httpLocalPort}",
-                      style: val)),
+              cell("路由分流", _routingPopup(bottom: true)),
               const Spacer(),
               cell(
                 "PROXY 流量",
@@ -3257,6 +3266,241 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// → 深色切换 → 右侧栏按钮 → 扫码添加 → 设置齿轮；窄屏自动换行
   /// （胶囊占满一行）。
 
+  // aa 2026-12-31: routing entry extracted so A glass can
+  // put it in the bottom bar (after local port / current
+  // node) instead of the left bar; other layouts keep the
+  // left/top entry. Same menu, same functions.
+  Widget _routingPopup({bool vertical = false, bool bottom = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final glass = ThemeDefine.appearanceLayout == "glass";
+    final proxyRunning =
+        _state == FlutterVpnServiceState.connected &&
+        !Biz.isTestOnlyServiceStart &&
+        _currentServer.tag.isNotEmpty;
+    final globeColor = glass
+        ? (isDark ? Colors.white : const Color(0xFF1A2420))
+        : proxyRunning
+            ? ThemeDefine.accentColor(context)
+            : Colors.blue;
+    final ruleSetsLabel = SettingManager.getConfig().ruleSets;
+    final modeLabel = ruleSetsLabel.selectedRule == "tsubasa"
+        ? "tsubasa · 隧道分流"
+        : ruleSetsLabel.lastNonTsubasaV2
+            ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
+            : (SettingManager.getConfig().proxyMode ==
+                    SettingConfig.proxyModeGlobal
+                ? "ka · 全局代理"
+                : "ka · 预设分组分流");
+    return PopupMenuButton<String>(
+      tooltip: "代理模式：$modeLabel",
+      // kav2: menu opens to the right-below so it does not
+      // cover the proxy icon (aa 2026-12-13).
+      offset: bottom ? const Offset(0, -8) : const Offset(48, 0),
+      onSelected: (value) {
+        // kav2：切换分流规则弹选择面板自己选，不自动帮选好
+        // （aa 2026-12-23）。点具体方案才切换，点标题不切换。
+        if (value == "tsubasa") {
+          _setTsubasaRule();
+        } else if (value == "ka") {
+          _setRuleType(false);
+        } else if (value == "ka-global") {
+          _setRuleType(false, mode: Mode.global);
+        } else if (value.startsWith("scheme:")) {
+          _setV2Scheme(value.substring(7));
+        }
+      },
+      itemBuilder: (context) {
+        final ruleSets = SettingManager.getConfig().ruleSets;
+        final schemes = V2rayRoutingSchemes.loadSync();
+        final isGlobal =
+            SettingManager.getConfig().proxyMode ==
+            SettingConfig.proxyModeGlobal;
+        // kav2: only the rule in use is green+checked,
+        // others black (aa 2026-12-26); switches all stay on.
+        final activeTsubasa = ruleSets.selectedRule == "tsubasa";
+        final activeV2 = ruleSets.selectedRule == "v2";
+        final activeKa = !activeTsubasa && !activeV2;
+        return [
+          // kav2：分流选中谁谁变绿色，未选正常色不灰
+          // （aa 2026-12-23）。标题行不再 enabled:false（那会
+          // 变灰），点标题不切换、只关面板。
+          PopupMenuItem(
+            child: Text(
+              "v2规则${activeV2 ? " ✓" : ""}",
+              style: activeV2
+                  ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                  : null,
+            ),
+          ),
+          for (final scheme in schemes.schemes)
+            PopupMenuItem(
+                value: "scheme:${scheme.id}",
+              child: Text(
+                "${scheme.name}${activeV2 && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
+                style:
+                    activeV2 &&
+                        scheme.id == schemes.currentScheme.id
+                    ? const TextStyle(
+                        color: ThemeDefine.kColorGreenBright,
+                      )
+                    : null,
+              ),
+            ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            child: Text(
+              "ka规则${activeKa ? " ✓" : ""}",
+              style: activeKa
+                  ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                  : null,
+            ),
+          ),
+          PopupMenuItem(
+            value: "ka",
+            child: Text(
+              "预设分组分流${activeKa && !isGlobal ? " ✓" : ""}",
+              style: activeKa && !isGlobal
+                  ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                  : null,
+            ),
+          ),
+          PopupMenuItem(
+            value: "ka-global",
+            child: Text(
+              "全局代理${activeKa && isGlobal ? " ✓" : ""}",
+              style: activeKa && isGlobal
+                  ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                  : null,
+            ),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: "tsubasa",
+            child: Text(
+              "tsubasa规则${activeTsubasa ? " ✓" : (TsubasaRouting.loadSync().isEmpty ? "（未填）" : "")}",
+              style: activeTsubasa
+                  ? const TextStyle(color: ThemeDefine.kColorGreenBright)
+                  : null,
+            ),
+          ),
+        ];
+      },
+      // kav2：竖排时图标在上、全部字竖着排、箭头在下
+      // （aa 2026-12-09：选方案二、图标+全部字体显示；横排时
+      // 还是“文字+箭头”横着显示，不动）。
+      // kav2：图标统一用网格地球图标（aa 2026-12-09：不分
+      // 模式都用同一个地球图标；代理未启用蓝色、启用绿色并转动）。
+      child: bottom
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // aa 2026-12-31: routing in bottom bar, medium
+              // weight matching the rest of the panel (was
+              // too bold in the left bar).
+              Text(
+                modeLabel.replaceAll(" · ", " ● "),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: ThemeDefine.isLightTheme(context) &&
+                          ThemeDefine.appearanceLayout == "glass"
+                      ? const Color(0xFF14201B)
+                      : ThemeDefine.bodyTextColor(context),
+                ),
+              ),
+              Icon(
+                Icons.arrow_drop_down,
+                size: 16,
+                color: ThemeDefine.isLightTheme(context) &&
+                        ThemeDefine.appearanceLayout == "glass"
+                    ? const Color(0xFF14201B)
+                    : ThemeDefine.bodyTextColor(context),
+              ),
+            ],
+          )
+        : vertical
+            ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
+                const SizedBox(height: 2),
+                // Rule type, green dot, selected scheme: no blank
+                // line between them (aa 2026-12-14).
+                Text(
+                  modeLabel.split(" · ").first,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(14),
+                    height: 1.0,
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                    color: ThemeDefine.bodyTextColor(context),
+                  ),
+                ),
+                Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  decoration: const BoxDecoration(
+                    color: Colors.green,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                Text(
+                  modeLabel
+                      .split(" · ")
+                      .skip(1)
+                      .join(" · ")
+                      .replaceAllMapped(
+                        RegExp(r"([A-Za-z0-9]+)|([^A-Za-z0-9\n])"),
+                        (m) => "${m.group(0)}\n",
+                      )
+                      .trim(),
+                  maxLines: 12,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(14),
+                    height: 1.0,
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                    color: ThemeDefine.bodyTextColor(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Icon(
+                  Icons.arrow_drop_down,
+                  size: 16,
+                  color: ThemeDefine.bodyTextColor(context),
+                ),
+              ],
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // kav2：置顶栏也一样改（aa 2026-12-09：置顶栏功
+                // 能图标向左侧栏一样设计；模式下拉前面也加网格地球
+                // 图标，同样蓝色/绿色+转动）。
+                _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
+                const SizedBox(width: 4),
+                Text(
+                  modeLabel,
+                  style: TextStyle(
+                    fontSize: ThemeDefine.scaledFontSize(14),
+                    fontWeight: ThemeDefine.kFontWeightBody,
+                    color: ThemeDefine.bodyTextColor(context),
+                  ),
+                ),
+                Icon(
+                  Icons.arrow_drop_down,
+                  size: 18,
+                  color: ThemeDefine.bodyTextColor(context),
+                ),
+              ],
+            ),
+    );
+  }
+
   /// kav2：顶栏中间控件（aa 2026-12-09：工具栏位置可切换）。
   /// 横向（top 置顶栏）时控件排成一行、间距用宽；竖向（left 左侧栏）
   /// 时控件上下叠、间距用高。其余逻辑（开关、视图、规则、下拉、深色、
@@ -3268,8 +3512,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // aa 2026-12-31: A glass left-bar icons all white.
     final glass = ThemeDefine.appearanceLayout == "glass";
-    Color iconColor(Color c) =>
-        glass && isDark ? Colors.white : (glass ? ThemeDefine.bodyTextColor(context) : c);
+    // aa 2026-12-31: light glass icons dark ink, not green.
+    Color iconColor(Color c) => glass && isDark
+        ? Colors.white
+        : (glass ? const Color(0xFF1A2420) : c);
     // kav2：左侧栏间距统一 8px（aa 2026-12-09 定 4px，
     // 2026-12-12 改：竖排图标加大、间距加宽到 8px）；
     // 置顶栏横排不动，还是原来传的 v。
@@ -3281,30 +3527,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       // 列表放前面、九宫格放后面（aa 2026-12-06 定）。
       // 当前激活的那个用主题色高亮；点哪个切哪个。
       final inactiveColor = ThemeDefine.bodyTextColor(context);
-      // kav2：模式地球图标状态（aa 2026-12-09：统一用网格地球
-      // 图标；代理未启用蓝色、启用绿色并转动）。只为测延迟启动的
-      // 服务不算已连接（aa 2026-12-09：只有双击节点才连接，测延迟
-      // 时地球不转、不变绿）。
-      final proxyRunning =
-          _state == FlutterVpnServiceState.connected &&
-          !Biz.isTestOnlyServiceStart &&
-          _currentServer.tag.isNotEmpty;
-      final globeColor = glass
-          ? (isDark ? Colors.white : ThemeDefine.bodyTextColor(context))
-          : proxyRunning
-              ? ThemeDefine.accentColor(context)
-              : Colors.blue;
-      // kav2: label shows selected rule type + scheme
-      // (aa 2026-12-13), e.g. v2 / V4-绕过大陆.
-      final ruleSetsLabel = SettingManager.getConfig().ruleSets;
-      final modeLabel = ruleSetsLabel.selectedRule == "tsubasa" 
-          ? "tsubasa · 隧道分流"
-          : ruleSetsLabel.lastNonTsubasaV2
-          ? "v2 · ${V2rayRoutingSchemes.loadSync().currentScheme.name}"
-          : (SettingManager.getConfig().proxyMode ==
-                    SettingConfig.proxyModeGlobal
-                ? "ka · 全局代理"
-                : "ka · 预设分组分流");
       return [
         // kav2：工具栏位置切换（aa 2026-12-09：默认左侧栏；点这
         // 个图标在置顶栏/左侧栏之间切换，放在重启图标前面。图标按当
@@ -3368,7 +3590,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 tooltip: _isGridView ? "图表视图（点切换列表）" : "列表视图（点切换图表）",
                 color: isDark
                     ? Colors.white
-                    : ThemeDefine.bodyTextColor(context),
+                    : const Color(0xFF1A2420),
                 onPressed: () => _setViewMode(!_isGridView),
               ),
             ],
@@ -3403,187 +3625,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         // 项（全局代理/绕过大陆）定宽，选“规则”这种短词时箭头离文字
         // 老远；改成 PopupMenuButton，按钮是“文字+箭头”的紧凑 Row，
         // 宽跟着当前选项走，箭头永远贴着文字。
-        PopupMenuButton<String>(
-          tooltip: "代理模式：$modeLabel",
-          // kav2: menu opens to the right-below so it does not
-          // cover the proxy icon (aa 2026-12-13).
-          offset: const Offset(48, 0),
-          onSelected: (value) {
-            // kav2：切换分流规则弹选择面板自己选，不自动帮选好
-            // （aa 2026-12-23）。点具体方案才切换，点标题不切换。
-            if (value == "tsubasa") {
-              _setTsubasaRule();
-            } else if (value == "ka") {
-              _setRuleType(false);
-            } else if (value == "ka-global") {
-              _setRuleType(false, mode: Mode.global);
-            } else if (value.startsWith("scheme:")) {
-              _setV2Scheme(value.substring(7));
-            }
-          },
-          itemBuilder: (context) {
-            final ruleSets = SettingManager.getConfig().ruleSets;
-            final schemes = V2rayRoutingSchemes.loadSync();
-            final isGlobal =
-                SettingManager.getConfig().proxyMode ==
-                SettingConfig.proxyModeGlobal;
-            // kav2: only the rule in use is green+checked,
-            // others black (aa 2026-12-26); switches all stay on.
-            final activeTsubasa = ruleSets.selectedRule == "tsubasa";
-            final activeV2 = ruleSets.selectedRule == "v2";
-            final activeKa = !activeTsubasa && !activeV2;
-            return [
-              // kav2：分流选中谁谁变绿色，未选正常色不灰
-              // （aa 2026-12-23）。标题行不再 enabled:false（那会
-              // 变灰），点标题不切换、只关面板。
-              PopupMenuItem(
-                child: Text(
-                  "v2规则${activeV2 ? " ✓" : ""}",
-                  style: activeV2
-                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
-                      : null,
-                ),
-              ),
-              for (final scheme in schemes.schemes)
-                PopupMenuItem(
-                    value: "scheme:${scheme.id}",
-                  child: Text(
-                    "${scheme.name}${activeV2 && scheme.id == schemes.currentScheme.id ? " ✓" : ""}",
-                    style:
-                        activeV2 &&
-                            scheme.id == schemes.currentScheme.id
-                        ? const TextStyle(
-                            color: ThemeDefine.kColorGreenBright,
-                          )
-                        : null,
-                  ),
-                ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                child: Text(
-                  "ka规则${activeKa ? " ✓" : ""}",
-                  style: activeKa
-                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
-                      : null,
-                ),
-              ),
-              PopupMenuItem(
-                value: "ka",
-                child: Text(
-                  "预设分组分流${activeKa && !isGlobal ? " ✓" : ""}",
-                  style: activeKa && !isGlobal
-                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
-                      : null,
-                ),
-              ),
-              PopupMenuItem(
-                value: "ka-global",
-                child: Text(
-                  "全局代理${activeKa && isGlobal ? " ✓" : ""}",
-                  style: activeKa && isGlobal
-                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
-                      : null,
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: "tsubasa",
-                child: Text(
-                  "tsubasa规则${activeTsubasa ? " ✓" : (TsubasaRouting.loadSync().isEmpty ? "（未填）" : "")}",
-                  style: activeTsubasa
-                      ? const TextStyle(color: ThemeDefine.kColorGreenBright)
-                      : null,
-                ),
-              ),
-            ];
-          },
-          // kav2：竖排时图标在上、全部字竖着排、箭头在下
-          // （aa 2026-12-09：选方案二、图标+全部字体显示；横排时
-          // 还是“文字+箭头”横着显示，不动）。
-          // kav2：图标统一用网格地球图标（aa 2026-12-09：不分
-          // 模式都用同一个地球图标；代理未启用蓝色、启用绿色并转动）。
-          child: vertical
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
-                    const SizedBox(height: 2),
-                    // Rule type, green dot, selected scheme: no blank
-                    // line between them (aa 2026-12-14).
-                    Text(
-                      modeLabel.split(" · ").first,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: ThemeDefine.scaledFontSize(14),
-                        height: 1.0,
-                        fontWeight: ThemeDefine.kFontWeightBody,
-                        color: ThemeDefine.bodyTextColor(context),
-                      ),
-                    ),
-                    Container(
-                      width: 8,
-                      height: 8,
-                      margin: const EdgeInsets.symmetric(vertical: 3),
-                      decoration: const BoxDecoration(
-                        color: Colors.green,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    Text(
-                      modeLabel
-                          .split(" · ")
-                          .skip(1)
-                          .join(" · ")
-                          .replaceAllMapped(
-                            RegExp(r"([A-Za-z0-9]+)|([^A-Za-z0-9\n])"),
-                            (m) => "${m.group(0)}\n",
-                          )
-                          .trim(),
-                      maxLines: 12,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: ThemeDefine.scaledFontSize(14),
-                        height: 1.0,
-                        fontWeight: ThemeDefine.kFontWeightBody,
-                        color: ThemeDefine.bodyTextColor(context),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Icon(
-                      Icons.arrow_drop_down,
-                      size: 16,
-                      color: ThemeDefine.bodyTextColor(context),
-                    ),
-                  ],
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // kav2：置顶栏也一样改（aa 2026-12-09：置顶栏功
-                    // 能图标向左侧栏一样设计；模式下拉前面也加网格地球
-                    // 图标，同样蓝色/绿色+转动）。
-                    _ModeGlobeIcon(spinning: proxyRunning, color: globeColor),
-                    const SizedBox(width: 4),
-                    Text(
-                      modeLabel,
-                      style: TextStyle(
-                        fontSize: ThemeDefine.scaledFontSize(14),
-                        fontWeight: ThemeDefine.kFontWeightBody,
-                        color: ThemeDefine.bodyTextColor(context),
-                      ),
-                    ),
-                    Icon(
-                      Icons.arrow_drop_down,
-                      size: 18,
-                      color: ThemeDefine.bodyTextColor(context),
-                    ),
-                  ],
-                ),
-        ),
+        // aa 2026-12-31: A glass routing moved to bottom bar.
+        if (!(glass && vertical)) _routingPopup(vertical: vertical),
         // kav2：规则模式与深色切换之间竖排时留 4px（aa 2026-12-09：
         // 左侧栏间距统一 4px；原来竖排是 0px 紧挨着。横排不动）。
-        if (vertical) gap(4),
+        if (vertical && !glass) gap(4),
         _topIconBox(
           children: [
             _topIconButton(
@@ -3795,7 +3841,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                         fontSize: ThemeDefine.scaledFontSize(12),
                         fontWeight: FontWeight.w900,
                         color: ThemeDefine.isLightTheme(context)
-                            ? ThemeDefine.bodyTextColor(context)
+                            ? const Color(0xFF1A2420)
                             : Colors.white)),
               ]),
               textAlign: TextAlign.center,
@@ -4347,9 +4393,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final double tableFullWidth = (leftToolbar ? 64 : 0) + 751;
     // kav2 (aa 2026-12-28): 折叠符号始终贴最右展示，
     // 窗口放大缩小都不藏。
+    // aa 2026-12-31: A glass fold button always visible at
+    // the far right from first open, and dragging the left
+    // edge moves it (progressive reveal clipped the button
+    // and made the edge look stuck). Glass wide windows
+    // always show the full panel; table yields width.
     final double revealWidth = _rightPanelFolded
         ? totalWidth
-        : (_rightPanelForceFull
+        : (_rightPanelForceFull || (glassFlush && windowWidth > 700)
               ? totalWidth
               : (windowWidth - tableFullWidth).clamp(0, totalWidth));
     if (revealWidth <= 0) {
@@ -4359,8 +4410,33 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         ? Container(
             width: 36,
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLow,
-              border: Border(left: BorderSide(color: theme.dividerColor)),
+              // aa 2026-12-31: folded strip keeps the node
+              // panel colour in A, not grey.
+              gradient: glassFlush
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: ThemeDefine.isLightTheme(context)
+                          ? [
+                              ThemeDefine.panelColor(const Color(0xFFE3F4EC)),
+                              ThemeDefine.panelColor(const Color(0xFFE7F0F4)),
+                              ThemeDefine.panelColor(const Color(0xFFECEAF6)),
+                            ]
+                          : [
+                              ThemeDefine.panelColor(const Color(0xFF06231F)),
+                              ThemeDefine.panelColor(const Color(0xFF071827)),
+                              ThemeDefine.panelColor(const Color(0xFF101736)),
+                            ],
+                    )
+                  : null,
+              color: glassFlush
+                  ? null
+                  : theme.colorScheme.surfaceContainerLow,
+              border: Border(
+                  left: BorderSide(
+                      color: glassFlush
+                          ? ThemeDefine.panelColor(const Color(0x298CFFD7))
+                          : theme.dividerColor)),
             ),
             child: Column(
               children: [
@@ -4400,6 +4476,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                         behavior: HitTestBehavior.opaque,
                         onHorizontalDragUpdate: (details) {
                           setState(() {
+                            _rightPanelForceFull = true;
                             _rightPanelWidth =
                                 (_rightPanelWidth! - details.delta.dx)
                                     .clamp(180, 560);
@@ -4426,6 +4503,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   behavior: HitTestBehavior.opaque,
                   onHorizontalDragUpdate: (details) {
                     setState(() {
+                      _rightPanelForceFull = true;
                       _rightPanelWidth = (_rightPanelWidth! - details.delta.dx)
                           .clamp(180, 560);
                     });
@@ -4578,7 +4656,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
               fontSize: 13,
               fontWeight: FontWeight.bold,
               color: ThemeDefine.appearanceLayout == "glass"
-                  ? ThemeDefine.panelColor(const Color(0xFF19E59A))
+                  ? (ThemeDefine.isLightTheme(context)
+                      ? const Color(0xFF24352E)
+                      : ThemeDefine.panelColor(const Color(0xFF19E59A)))
                   : ThemeDefine.kColorGreenBright,
             ),
           ),
@@ -5195,7 +5275,14 @@ class _TopBarSwitchState extends State<_TopBarSwitch> {
   Widget build(BuildContext context) {
     final labelWidget = InkWell(
       borderRadius: BorderRadius.circular(ThemeDefine.appearanceRadius),
-      child: Text(widget.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFFFB8C00))),
+      child: Text(widget.label,
+          style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: ThemeDefine.appearanceLayout == "glass" &&
+                      ThemeDefine.isLightTheme(context)
+                  ? const Color(0xFF1A2420)
+                  : const Color(0xFFFB8C00))),
     );
     // kav2：开关改成手绘迷你开关（原来 Switch.adaptive +
     // Transform.scale(0.7) 是错的：M3 原生开关布局约 60×48、轨道
@@ -5252,7 +5339,11 @@ class _MiniSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ThemeDefine.accentColor(context);
+    // aa 2026-12-31: light glass switch track dark, not green.
+    final accent = ThemeDefine.appearanceLayout == "glass" &&
+            ThemeDefine.isLightTheme(context)
+        ? const Color(0xFF37423C)
+        : ThemeDefine.accentColor(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final offColor = isDark ? Colors.white24 : Colors.black26;
     return Opacity(
