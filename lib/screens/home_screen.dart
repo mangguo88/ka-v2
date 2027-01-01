@@ -2607,6 +2607,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           );
       TextStyle val = TextStyle(
           fontSize: 13, fontWeight: FontWeight.w500, color: fg);
+      // aa 2027-01-01: realtime latency right after the
+      // current node name, same value as the node table;
+      // a dead node shows red -1.
+      final (latencyText, latencyColor) =
+          ServerTableCard.latencyStyleOf(_currentServer.latency, context);
       return Column(mainAxisSize: MainAxisSize.min, children: [
         Container(
           height: 2,
@@ -2672,6 +2677,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           overflow: TextOverflow.ellipsis,
                           style: val),
                     ),
+                    if (_currentServer.tag.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        latencyText == "—" || latencyText == "-1"
+                            ? latencyText
+                            : "$latencyText ms",
+                        maxLines: 1,
+                        style: val.copyWith(color: latencyColor),
+                      ),
+                    ],
                   ]),
                 ),
               ),
@@ -4600,9 +4615,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  // aa 2027-01-01: info panel rows were too
+                  // spread out; tighten glass spacing only.
+                  padding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical:
+                          ThemeDefine.appearanceLayout == "glass" ? 6 : 10),
                   child: Text(
                     "信息",
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
@@ -4653,11 +4673,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   }
 
   Widget _panelSection(String title, List<Widget> children) {
+    final glass = ThemeDefine.appearanceLayout == "glass";
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 6),
+          padding: EdgeInsets.only(
+              top: glass ? 6 : 12, bottom: glass ? 3 : 6),
           child: Text(
             title,
             style: TextStyle(
@@ -4672,12 +4694,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ),
         ),
         ...children,
-        const Divider(height: 16),
+        Divider(height: glass ? 8 : 16),
       ],
     );
   }
 
   List<Widget> _buildRightPanelBody() {
+    final glass = ThemeDefine.appearanceLayout == "glass";
+    final rowStyle = TextStyle(height: glass ? 1.3 : null);
     final ui = SettingManager.getConfig().ui;
     return [
       _panelSection("信息", [
@@ -4686,10 +4710,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         _labeledNotifier("连接数", _widgetOptions.connectionsInfo),
       ]),
       _panelSection("当前代理", [
-        if (ui.showCurrentServer) Text("当前节点：${_currentServer.tag}"),
+        if (ui.showCurrentServer)
+          Text("当前节点：${_currentServer.tag}", style: rowStyle),
         if (ui.showLatency)
           Text(
             "延迟：${_currentServer.latency.isEmpty ? "—" : "${_currentServer.latency} ms"}",
+            style: rowStyle,
           ),
         _labeledNotifier("出口 IP", _widgetOptions.outletIpByCurrentSelectedInfo),
       ]),
@@ -4698,14 +4724,14 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           valueListenable: _connectionsNotifier,
           builder: (context, connections, _) {
             if (connections.isEmpty) {
-              return const Text("暂无连接");
+              return Text("暂无连接", style: rowStyle);
             }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 for (final con in connections) ...[
                   _connectionItem(con),
-                  const Divider(height: 16),
+                  Divider(height: glass ? 8 : 16),
                 ],
               ],
             );
@@ -4732,7 +4758,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         con.rulePayload.isEmpty ? con.rule : "${con.rule}=${con.rulePayload}",
       if (con.chains.isNotEmpty) con.chains.join(" → "),
     ];
-    return Text(lines.join("\n"), style: const TextStyle(fontSize: 12));
+    return Text(lines.join("\n"),
+        style: TextStyle(
+            fontSize: 12,
+            height: ThemeDefine.appearanceLayout == "glass" ? 1.3 : null));
   }
 
   Widget _labeledNotifier(String label, HomeWidgetCard1Options? options) {
@@ -4745,9 +4774,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         if (value.isEmpty) {
           return const SizedBox.shrink();
         }
+        final glass = ThemeDefine.appearanceLayout == "glass";
         return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text("$label：$value"),
+          padding: EdgeInsets.only(bottom: glass ? 2 : 4),
+          child: Text("$label：$value",
+              style: TextStyle(height: glass ? 1.3 : null)),
         );
       },
     );

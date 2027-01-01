@@ -3483,8 +3483,15 @@ class ServerTableCardState extends State<ServerTableCard> {
   double _effWidth(String key) {
     if (_glass && _glassWidths.containsKey(key) || _glass && key == "address") {
       final base = _glassBaseWidth(key);
-      if (key == "alias") return base + _glassFillAlias;
-      if (key == "address") return base + _glassFillAddress;
+      // aa 2027-01-01: every column can shrink to two
+      // characters (40px); alias/address included, fill
+      // must not hold them wider than the dragged width.
+      if (key == "alias") {
+        return (base + _glassFillAlias).clamp(40.0, 2000.0);
+      }
+      if (key == "address") {
+        return (base + _glassFillAddress).clamp(40.0, 2000.0);
+      }
       return base;
     }
     return _widths[key] ?? 100;
@@ -3661,10 +3668,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                 (_glassWidths.containsKey(key.substring(6)) ||
                     key == "glass_address")) {
               if (key == "glass_address") {
-                _glassAddressWidth = value.toDouble().clamp(60.0, 900.0);
+                // Base sits under the window fill, so it can
+                // be below the 40px two-character minimum.
+                _glassAddressWidth = value.toDouble().clamp(-900.0, 900.0);
+              } else if (key == "glass_alias") {
+                _glassUserWidths[key.substring(6)] =
+                    value.toDouble().clamp(-900.0, 900.0);
               } else {
                 _glassUserWidths[key.substring(6)] =
-                    value.toDouble().clamp(24.0, 420.0);
+                    value.toDouble().clamp(40.0, 420.0);
               }
             }
           });
@@ -8021,14 +8033,23 @@ class ServerTableCardState extends State<ServerTableCard> {
                             // amount via the drag offset, every
                             // other column keeps its width
                             // (aa 2027-01-01).
-                            final before = _glassBaseWidth(key);
+                            // Drag the visible width: alias and
+                            // address carry window fill on top
+                            // of their base, and they too must
+                            // shrink to two characters (40px).
+                            final before = _effWidth(key);
                             final after = (before + details.delta.dx)
                                 .clamp(40.0, key == "alias" || key == "address" ? 900.0 : 420.0);
                             _glassDragOffset += after - before;
+                            final fill = key == "alias"
+                                ? _glassFillAlias
+                                : key == "address"
+                                    ? _glassFillAddress
+                                    : 0.0;
                             if (key == "address") {
-                              _glassAddressWidth = after;
+                              _glassAddressWidth = after - fill;
                             } else {
-                              _glassUserWidths[key] = after;
+                              _glassUserWidths[key] = after - fill;
                             }
                           });
                         };
@@ -9024,10 +9045,32 @@ class ServerTableCardState extends State<ServerTableCard> {
       return Column(
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              controller: _tableHorizontalController,
-              scrollDirection: Axis.horizontal,
-              child: SizedBox(width: tableWidth, child: table),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // aa 2027-01-01: the node panel left edge is
+                // fixed dead against the left bar (the 4px
+                // slit in home_screen). Dragging columns
+                // longer/shorter only moves the right side;
+                // a table narrower than the viewport must
+                // stay left, never drift right and widen
+                // the left gap.
+                final viewport = constraints.maxWidth;
+                final contentWidth =
+                    tableWidth > viewport ? tableWidth : viewport;
+                return SingleChildScrollView(
+                  controller: _tableHorizontalController,
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: contentWidth,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(width: tableWidth, child: table),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           _glassBottomScrollbar(),
