@@ -4241,26 +4241,6 @@ class ServerTableCardState extends State<ServerTableCard> {
     return rect.contains(globalPosition);
   }
 
-  /// kav2：按下的点是否落在“类型”栏里（aa 2026-12-08：自由框选
-  /// 要恢复，能从节点行上直接拖框）。类型栏是拖动排序的手柄（鼠标
-  /// 按住直接拖、触屏长按拖），框选不能抢它；其他栏（别名/地址/端口
-  /// 等）按下拖动就是框选。类型栏是第 2 列，左起是数列栏宽 + 类型栏宽。
-  bool _isOnTypeColumn(Offset globalPosition) {
-    final tag = _hitItemAt(globalPosition);
-    if (tag == null) {
-      return false;
-    }
-    final rect = _itemRect(tag);
-    if (rect == null) {
-      return false;
-    }
-    final indexWidth = _widths["index"] ?? 40.0;
-    final typeWidth = _widths["type"] ?? 56.0;
-    final typeLeft = rect.left + indexWidth;
-    final typeRight = typeLeft + typeWidth;
-    return globalPosition.dx >= typeLeft && globalPosition.dx < typeRight;
-  }
-
   // ------------------------------------------------------------------
   // kav2：框选——空白处按住左键拖动，画橡皮筋矩形，框住多少选
   // 多少，松开确认。手势区分：空白处按下 → 框选；节点上按下 →
@@ -4302,7 +4282,23 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   void _onMarqueeEnd() {
     _marqueeActive = false;
+    // aa 2027-01-01: only 2+ boxed nodes keep the
+    // selection (and batch bar); boxing 1 or none
+    // shows nothing.
+    if (_multiSelectedTags.length < 2) {
+      _multiSelectedTags.clear();
+    }
     setState(() {});
+  }
+
+  // aa 2027-01-01: Esc cancels multi-select.
+  void _clearMultiSelection() {
+    if (_multiSelectedTags.isEmpty) {
+      return;
+    }
+    setState(() {
+      _multiSelectedTags.clear();
+    });
   }
 
   /// 框选实时计算：框和行/卡片有一点重叠就算选中（标准框选行为）。
@@ -4341,7 +4337,12 @@ class ServerTableCardState extends State<ServerTableCard> {
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (event) {
-        if ((event.buttons & kPrimaryButton) == 0) {
+        // aa 2027-01-01: box-select only from holding
+        // the right button in the blank area on the
+        // right of the node panel. Left click, double
+        // click and left-drag on rows never start it,
+        // so the batch bar no longer pops up.
+        if ((event.buttons & kSecondaryButton) == 0) {
           return;
         }
         // kav2：触屏手指滑动是上下滚动浏览节点，不进框选、不锁
@@ -4369,19 +4370,24 @@ class ServerTableCardState extends State<ServerTableCard> {
           }
         }
         final position = event.position;
-        // kav2：自由框选恢复（aa 2026-12-08：之前框选只能从空白处
-        // 起拖，表格满了根本没空白、等于框选没了）。现在节点行上也能
-        // 起拖：只跳过表头（列宽柄/排序按钮）和“类型”栏（拖动排序手柄），
-        // 其他栏按下拖动就是框选。行单击/双击不受影响（点按不拖就不会
-        // 起框，松开即结束、框太小不选中）。
-        if (_isInHeader(position) || _isOnTypeColumn(position)) {
+        // aa 2027-01-01: start point must be blank
+        // (not on a node row/card, not the header)
+        // and in the right half of the panel.
+        if (_isInHeader(position) || _hitItemAt(position) != null) {
           return;
+        }
+        if (areaBox != null && areaBox.hasSize) {
+          final local = areaBox.globalToLocal(position);
+          if (local.dx < areaBox.size.width / 2) {
+            return;
+          }
         }
         _marqueeScrollLock = true;
         _onMarqueeStart(position);
       },
       onPointerMove: (event) {
-        if (!_marqueeActive) {
+        if (!_marqueeActive ||
+            (event.buttons & kSecondaryButton) == 0) {
           return;
         }
         _onMarqueeUpdate(event.position);
@@ -8796,6 +8802,8 @@ class ServerTableCardState extends State<ServerTableCard> {
             _copySelected,
         const SingleActivator(LogicalKeyboardKey.keyV, control: true):
             () => _pasteServers(),
+        const SingleActivator(LogicalKeyboardKey.escape):
+            _clearMultiSelection,
       },
       child: Focus(
         focusNode: _tableFocusNode,
@@ -8880,7 +8888,8 @@ class ServerTableCardState extends State<ServerTableCard> {
                   // kav2：表头/九宫格调整栏锁死——表头和调整栏放在滚动
                   // 区外面固定不动，只有节点行/卡片在下面的 Expanded 里滚；
                   // 卡片本身在首页 Expanded 里拿满高，不再靠外层滚动。
-                  if (_multiSelectedTags.isNotEmpty) _buildBatchBar(),
+                  if (!_marqueeActive && _multiSelectedTags.length >= 2)
+                    _buildBatchBar(),
                   if (widget.isGridView) ...[
                     _buildGridBar(),
                     // kav2：九宫格栏上下边距缩短（aa 2026-12-08）。
