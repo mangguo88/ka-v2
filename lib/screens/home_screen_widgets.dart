@@ -4338,11 +4338,12 @@ class ServerTableCardState extends State<ServerTableCard> {
       behavior: HitTestBehavior.opaque,
       onPointerDown: (event) {
         // aa 2027-01-01: box-select only from holding
-        // the right button in the blank area on the
-        // right of the node panel. Left click, double
-        // click and left-drag on rows never start it,
-        // so the batch bar no longer pops up.
-        if ((event.buttons & kSecondaryButton) == 0) {
+        // the left button in the blank area on the
+        // right of the node panel, not the right
+        // button. Left click, double click and
+        // left-drag on rows never start it, so the
+        // batch bar no longer pops up.
+        if ((event.buttons & kPrimaryButton) == 0) {
           return;
         }
         // kav2：触屏手指滑动是上下滚动浏览节点，不进框选、不锁
@@ -4387,7 +4388,7 @@ class ServerTableCardState extends State<ServerTableCard> {
       },
       onPointerMove: (event) {
         if (!_marqueeActive ||
-            (event.buttons & kSecondaryButton) == 0) {
+            (event.buttons & kPrimaryButton) == 0) {
           return;
         }
         _onMarqueeUpdate(event.position);
