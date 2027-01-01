@@ -3437,26 +3437,27 @@ class ServerTableCardState extends State<ServerTableCard> {
   };
   // aa 2026-12-31: glass column borders drag to resize;
   // user widths override the v23 defaults and persist.
-  // aa 2026-12-31: keep latency/bolt/sort columns clear of
-  // the right info panel; this gutter is the scrollbar lane,
-  // so the thumb never sits on the panel border.
-  static const double _glassRightGutter = 18;
+  // aa 2027-01-01: node panel keeps exactly one character
+  // (14px) gap on both sides when fully shown, at any window
+  // size and after reopening. Left gap is the 14px padding in
+  // home_screen; this right gutter is the matching 14px and
+  // doubles as the scrollbar lane inside the gap.
+  static const double _glassRightGutter = 14;
   final Map<String, double> _glassUserWidths = {};
-  // aa 2026-12-31: dragging one glass column must change only
-  // that column. Address used to flex to fill the row, so any
-  // drag shrank/grew address in reverse. Once the user drags
-  // any border, address freezes at its current width; total
-  // width then grows/shrinks (horizontal scroll if wider).
+  // aa 2026-12-31: address base width persists once dragged;
+  // alias/address fill (below) absorbs window size changes.
   double? _glassAddressWidth;
   // aa 2026-12-31: enlarging/fullscreen must not leave blank
   // space beside the table. Alias + address absorb the extra
   // width (proportional to their base widths); every other
-  // column keeps its width and index is fixed. Dragging one
-  // border still changes only that column: the drag offset
-  // below cancels the fill recompute, so the total grows or
-  // shrinks instead of alias/address compensating in reverse.
+  // column keeps its width and index is fixed.
+  // aa 2027-01-01: the saved drag offset that used to grow or
+  // shrink the total (leaving a remembered side gap after
+  // fullscreen/shrink/reopen) is gone: the fill always makes
+  // the table exactly fill the width between the one-char
+  // gaps, and any old saved offset is ignored and dropped on
+  // the next width save.
   double _glassFillExtra = 0;
-  double _glassDragOffset = 0;
   double _glassBaseWidth(String key) {
     if (key == "index") return _glassWidths[key]!;
     if (key == "address") {
@@ -3651,12 +3652,9 @@ class ServerTableCardState extends State<ServerTableCard> {
                 value is num &&
                 key.startsWith("glass_") &&
                 (_glassWidths.containsKey(key.substring(6)) ||
-                    key == "glass_address" ||
-                    key == "glass_fill_offset")) {
+                    key == "glass_address")) {
               if (key == "glass_address") {
                 _glassAddressWidth = value.toDouble().clamp(60.0, 900.0);
-              } else if (key == "glass_fill_offset") {
-                _glassDragOffset = value.toDouble();
               } else {
                 _glassUserWidths[key.substring(6)] =
                     value.toDouble().clamp(24.0, 420.0);
@@ -3821,8 +3819,6 @@ class ServerTableCardState extends State<ServerTableCard> {
             .map((key, value) => MapEntry("glass_$key", value.round())),
         if (_glassAddressWidth != null)
           "glass_address": _glassAddressWidth!.round(),
-        if (_glassDragOffset != 0)
-          "glass_fill_offset": _glassDragOffset.round(),
       });
       SettingManager.setDirty(true);
       // kav2：setDirty 只置标志位不落盘，必须调 save() 写文件，
@@ -8012,11 +8008,12 @@ class ServerTableCardState extends State<ServerTableCard> {
                             const DeviceGestureSettings(touchSlop: 2);
                         instance.onUpdate = (details) {
                           setState(() {
-                            // Only the dragged column changes:
-                            // move its base width and record the
-                            // same delta as fill offset so the
-                            // alias/address fill does not shrink
-                            // or grow in reverse.
+                            // The dragged column takes the new
+                            // base width; alias/address fill then
+                            // rebalances so both side gaps stay
+                            // exactly one character (aa
+                            // 2027-01-01), instead of the total
+                            // growing/shrinking into a side gap.
                             final before = _glassBaseWidth(key);
                             final after = (before + details.delta.dx)
                                 .clamp(40.0, key == "alias" || key == "address" ? 900.0 : 420.0);
@@ -8025,7 +8022,6 @@ class ServerTableCardState extends State<ServerTableCard> {
                             } else {
                               _glassUserWidths[key] = after;
                             }
-                            _glassDragOffset += after - before;
                           });
                         };
                         instance.onEnd = (_) => _saveWidths();
@@ -8073,12 +8069,15 @@ class ServerTableCardState extends State<ServerTableCard> {
             // brightest green > clicked/multi blue > hover
             // pale blue > normal); light glass cells stay
             // near-white low-saturation so dark text reads.
+            // aa 2027-01-01 scheme 3 for the enabled node:
+            // green -> blue gradient with glow (below), dark
+            // #00E676 -> #00B0FF, light #00C853 -> #0091EA.
+            // panelColor keeps it following a custom colour.
             colors: _glassLight
                 ? switch (_glassRowState) {
                     3 => [
-                        ThemeDefine.panelColor(const Color(0xE6BDEBD2)),
-                        ThemeDefine.panelColor(const Color(0xD9A8DFC6)),
-                        ThemeDefine.panelColor(const Color(0xC79FD3C4)),
+                        ThemeDefine.panelColor(const Color(0xFF00C853)),
+                        ThemeDefine.panelColor(const Color(0xFF0091EA)),
                       ],
                     2 => [
                         ThemeDefine.panelColor(const Color(0xE6C4E2FB)),
@@ -8098,9 +8097,8 @@ class ServerTableCardState extends State<ServerTableCard> {
                   }
                 : switch (_glassRowState) {
                     3 => [
-                        ThemeDefine.panelColor(const Color(0x9E00D7A0)),
-                        ThemeDefine.panelColor(const Color(0x61009682)),
-                        ThemeDefine.panelColor(const Color(0x4D005A69)),
+                        ThemeDefine.panelColor(const Color(0xFF00E676)),
+                        ThemeDefine.panelColor(const Color(0xFF00B0FF)),
                       ],
                     2 => [
                         ThemeDefine.panelColor(const Color(0x9E1E88E5)),
@@ -8118,8 +8116,18 @@ class ServerTableCardState extends State<ServerTableCard> {
                         ThemeDefine.panelColor(const Color(0x2E141E46)),
                       ],
                   },
-            stops: const [0, 0.55, 1],
+            stops: _glassRowState == 3 ? const [0, 1] : const [0, 0.55, 1],
           ),
+          boxShadow: _glassRowState == 3
+              ? [
+                  BoxShadow(
+                    color: ThemeDefine.panelColor(_glassLight
+                        ? const Color(0x9900B478)
+                        : const Color(0xBF00E6A0)),
+                    blurRadius: 10,
+                  ),
+                ]
+              : null,
           border: Border(
             left: BorderSide(
               color: first && _glassRowState == 2
@@ -8175,7 +8183,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: ThemeDefine.scaledFontSize(14),
-        fontWeight: _glass ? FontWeight.w400 : ThemeDefine.kFontWeightBody,
+        fontWeight: _glass
+            ? (_glassRowState == 3 ? FontWeight.w600 : FontWeight.w400)
+            : ThemeDefine.kFontWeightBody,
         color: color ?? ThemeDefine.bodyTextColor(context),
       ),
     );
@@ -8189,7 +8199,9 @@ class ServerTableCardState extends State<ServerTableCard> {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(
         fontSize: ThemeDefine.scaledFontSize(13),
-        fontWeight: _glass ? FontWeight.w400 : ThemeDefine.kFontWeightBody,
+        fontWeight: _glass
+            ? (_glassRowState == 3 ? FontWeight.w600 : FontWeight.w400)
+            : ThemeDefine.kFontWeightBody,
         color: color ?? ThemeDefine.bodyTextColor(context),
         fontFamily: "Cascadia Mono",
         fontFamilyFallback: const ["Consolas", "SF Mono", "monospace"],
@@ -8199,7 +8211,7 @@ class ServerTableCardState extends State<ServerTableCard> {
 
   /// kav2：协议类型标签（网页版 .proto-tag：11px/600、浅绿底小圆角，
   /// 选中行里也不变色）。
-  Widget _protoTag(String type) {
+  Widget _protoTag(String type, {Color? color}) {
     return Container(
       padding: _glass
           ? EdgeInsets.zero
@@ -8220,17 +8232,20 @@ class ServerTableCardState extends State<ServerTableCard> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: ThemeDefine.scaledFontSize(14),
-          fontWeight: _glass ? FontWeight.w400 : ThemeDefine.kFontWeightSecondary,
+          fontWeight: _glass
+              ? (_glassRowState == 3 ? FontWeight.w600 : FontWeight.w400)
+              : ThemeDefine.kFontWeightSecondary,
           // aa 2026-12-31: light glass type text deep green.
-          color: _glassLight
-              ? ThemeDefine.panelColor(const Color(0xFF0B5C43))
-              : ThemeDefine.webProtoText(context),
+          color: color ??
+              (_glassLight
+                  ? ThemeDefine.panelColor(const Color(0xFF0B5C43))
+                  : ThemeDefine.webProtoText(context)),
         ),
       ),
     );
   }
 
-  Widget _latencyCell(ProxyConfig server) {
+  Widget _latencyCell(ProxyConfig server, {Color? activeColor}) {
     final (text, color) = ServerTableCard.latencyStyleOf(
       server.latency,
       context,
@@ -8260,8 +8275,9 @@ class ServerTableCardState extends State<ServerTableCard> {
               textAlign: TextAlign.left,
               style: TextStyle(
                 fontSize: ThemeDefine.scaledFontSize(14),
-                fontWeight: FontWeight.w400,
-                color: color,
+                fontWeight:
+                    activeColor != null ? FontWeight.w600 : FontWeight.w400,
+                color: activeColor ?? color,
               ),
             );
     }
@@ -8389,9 +8405,11 @@ class ServerTableCardState extends State<ServerTableCard> {
     final selected = server.tag == widget.currentTag;
     // aa 2026-12-31: light glass node text dark ink, high
     // contrast on the pale cells (was washed-out mint).
-    final Color textColor = _glassLight
-        ? const Color(0xFF10231E)
-        : selected && !_themed
+    final Color textColor = _glass && selected
+        ? (_glassLight ? Colors.white : const Color(0xFF04240F))
+        : _glassLight
+            ? const Color(0xFF10231E)
+            : selected && !_themed
             ? ThemeDefine.selectedTextColor(context)
             : ThemeDefine.bodyTextColor(context);
     // kav2：行背景改由 _rowBg（Material 色）统一算，InkWell
@@ -8571,7 +8589,8 @@ class ServerTableCardState extends State<ServerTableCard> {
                       'type',
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: _protoTag(server.getShowType()),
+                        child: _protoTag(server.getShowType(),
+                          color: _glass && selected ? textColor : null),
                       ),
                     )
                   else
@@ -8583,7 +8602,8 @@ class ServerTableCardState extends State<ServerTableCard> {
                           'type',
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: _protoTag(server.getShowType()),
+                            child: _protoTag(server.getShowType(),
+                          color: _glass && selected ? textColor : null),
                           ),
                         ),
                       ),
@@ -8592,12 +8612,14 @@ class ServerTableCardState extends State<ServerTableCard> {
                   _cell(
                     'address',
                     _cellTextMono(server.server,
-                    color: _glassLight
-                            ? const Color(0xFF10231E)
-                            : _glass
-                                ? ThemeDefine.panelColor(
-                                    const Color(0xFFC7E8DD))
-                                : textColor),
+                    color: _glass && selected
+                            ? textColor
+                            : _glassLight
+                                ? const Color(0xFF10231E)
+                                : _glass
+                                    ? ThemeDefine.panelColor(
+                                        const Color(0xFFC7E8DD))
+                                    : textColor),
                   ),
                   _cell(
                     'port',
@@ -8618,7 +8640,9 @@ class ServerTableCardState extends State<ServerTableCard> {
                     'group',
                     _cellText(_groupRemark(server.groupid), color: textColor),
                   ),
-                  _cell('latency', _latencyCell(server),
+                  _cell('latency',
+                      _latencyCell(server,
+                          activeColor: _glass && selected ? textColor : null),
                       isLast: !_glass),
                   if (_glass)
                     _cell(
@@ -8769,16 +8793,16 @@ class ServerTableCardState extends State<ServerTableCard> {
               final extra = availableWidth -
                   _glassRightGutter -
                   gaps -
-                  baseTotal +
-                  _glassDragOffset;
+                  baseTotal;
               _glassFillExtra = extra > 0 ? extra : 0;
             }
             final tableWidth = (_glass ? 0.0 : 24.0) +
                 _visibleColumns.fold<double>(
                     0.0, (a, c) => a + _effWidth(c.$1)) +
-                (_glass
-                    ? 3.0 * (_visibleColumns.length - 1) + _glassRightGutter
-                    : 0);
+                // aa 2027-01-01: right one-char gap is the card
+                // padding, not scroll content, so a fully shown
+                // table has no horizontal scroll left in it.
+                (_glass ? 3.0 * (_visibleColumns.length - 1) : 0);
             // kav2：窄屏（安卓手机）表格 8 列总宽超屏时横向可滑，不溢出。
             final narrowTable = availableWidth < tableWidth;
             // kav2：节点信息栏背景透明度（aa 2026-12-09：背景图被
@@ -8841,7 +8865,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         interactive: true,
                         // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
-                        crossAxisMargin: _glass ? -13 : -5,
+                        crossAxisMargin: _glass ? -11 : -5,
                         thickness: 8,
                         // aa 2026-12-31: bottom/right scrollbars
                         // same size, long square bars (no round).
@@ -8865,7 +8889,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         interactive: true,
                         // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
-                        crossAxisMargin: _glass ? -13 : -5,
+                        crossAxisMargin: _glass ? -11 : -5,
                         thickness: 8,
                         // aa 2026-12-31: bottom/right scrollbars
                         // same size, long square bars (no round).
@@ -9299,6 +9323,9 @@ class ServerTableCardState extends State<ServerTableCard> {
   /// kav2：九宫格视图（网页版效果图）。调整栏锁死在上面不动，
   /// 只有卡片在滚动区里滚（以前 shrinkWrap + 不可滚，全靠外层带整卡滚）。
   Widget _buildGrid() {
+    // Active-row gradient state is list-only; do not let the
+    // last list row leak semibold type text into grid cards.
+    _glassRowState = 0;
     return GridView.builder(
       controller: widget.scrollController,
       // kav2：框选进行中锁住滚动，不然拖框选的同时九宫格跟着滚。

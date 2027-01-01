@@ -91,6 +91,17 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
     setState(() {});
   }
 
+  // aa 2027-01-01: restore the current theme's own colour
+  // (not a fixed green): clear the custom colour so the panel
+  // returns to whichever theme is selected now (B back to B,
+  // A back to A, default back to default), and sync the hex
+  // box and sliders to that theme's default parameters.
+  Future<void> _restoreCurrentThemeColor() async {
+    await _applyCustom(null);
+    if (!mounted) return;
+    _resetToThemeDefaults();
+  }
+
   // aa 2026-12-31：创建主题栏真保存。保存的都存在这里，
   // 每条记名称/当时版面/颜色，可查看数值、点使用立即切换。
   List<Map<String, String>> _createdThemes() {
@@ -955,8 +966,8 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                 child: const Text("使用默认数值"),
               ),
               OutlinedButton(
-                onPressed: () => _applyCustom(null),
-                child: const Text("恢复默认绿"),
+                onPressed: _restoreCurrentThemeColor,
+                child: const Text("恢复当前主题色"),
               ),
             ],
           ),
@@ -1031,15 +1042,29 @@ class _AppearanceThemeScreenState extends State<AppearanceThemeScreen> {
                       ],
                     ),
                   ),
-                  if (inUse)
+                  if (inUse) ...[
                     const Text(
                       "✓ 使用中",
                       style: TextStyle(
                         color: _selected,
                         fontWeight: FontWeight.w700,
                       ),
-                    )
-                  else
+                    ),
+                    const SizedBox(width: 8),
+                    // aa 2027-01-01: tap once to use, the button
+                    // becomes cancel; tap cancel to return to
+                    // the currently selected default theme. The
+                    // created theme itself is kept.
+                    OutlinedButton(
+                      onPressed: _restoreCurrentThemeColor,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFC62828),
+                        side: const BorderSide(color: Color(0xFFC62828)),
+                      ),
+                      child: const Text("取消"),
+                    ),
+                  ],
+                  if (!inUse)
                     OutlinedButton(
                       onPressed: () => _useCreatedTheme(entry),
                       child: const Text("使用"),

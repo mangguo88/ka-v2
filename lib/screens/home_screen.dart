@@ -3833,18 +3833,22 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           _BrandIcon(spinning: connected && _currentServer.tag.isNotEmpty),
           const SizedBox(height: 4),
           if (glass)
-            Text.rich(
-              TextSpan(children: [
-                TextSpan(
-                    text: "KAV2",
-                    style: titleStyle.copyWith(
-                        fontSize: ThemeDefine.scaledFontSize(12),
-                        fontWeight: FontWeight.w900,
-                        color: ThemeDefine.isLightTheme(context)
-                            ? const Color(0xFF1A2420)
-                            : Colors.white)),
-              ]),
-              textAlign: TextAlign.center,
+            // aa 2027-01-01: KAV2 normal weight, one horizontal
+            // line, always fully shown in the 44px rail.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                "KAV2",
+                maxLines: 1,
+                softWrap: false,
+                textAlign: TextAlign.center,
+                style: titleStyle.copyWith(
+                    fontSize: ThemeDefine.scaledFontSize(12),
+                    fontWeight: FontWeight.w400,
+                    color: ThemeDefine.isLightTheme(context)
+                        ? const Color(0xFF1A2420)
+                        : Colors.white),
+              ),
             )
           else
             Text("KAV2", style: titleStyle, textAlign: TextAlign.center),
@@ -5040,8 +5044,10 @@ class _ShieldIcon extends StatefulWidget {
 
 class _ShieldIconState extends State<_ShieldIcon>
     with SingleTickerProviderStateMixin {
+  // aa 2027-01-01: outer dashed ring one turn per 4 seconds
+  // (was 1.2s, too fast); it still starts the instant tapped.
   late final AnimationController _controller = AnimationController(
-    duration: const Duration(milliseconds: 1200),
+    duration: const Duration(seconds: 4),
     vsync: this,
   );
 
