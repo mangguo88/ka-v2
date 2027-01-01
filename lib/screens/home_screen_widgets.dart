@@ -3457,7 +3457,17 @@ class ServerTableCardState extends State<ServerTableCard> {
   // the table exactly fill the width between the one-char
   // gaps, and any old saved offset is ignored and dropped on
   // the next width save.
-  double _glassFillExtra = 0;
+  // aa 2027-01-01: dragging a column border changes only
+  // that column; the table total grows/shrinks by the same
+  // amount (right gap shrinks / empty space grows / bottom
+  // scrollbar takes over), other columns never rebalance.
+  // The drag total is kept apart from the window fill:
+  // alias/address fill only follows window size changes,
+  // frozen while dragging, and the drag offset persists.
+  double _glassDragOffset = 0;
+  double _glassFillAlias = 0;
+  double _glassFillAddress = 0;
+  double? _glassLastAvail;
   double _glassBaseWidth(String key) {
     if (key == "index") return _glassWidths[key]!;
     if (key == "address") {
@@ -3473,13 +3483,8 @@ class ServerTableCardState extends State<ServerTableCard> {
   double _effWidth(String key) {
     if (_glass && _glassWidths.containsKey(key) || _glass && key == "address") {
       final base = _glassBaseWidth(key);
-      if (key == "alias" || key == "address") {
-        final aliasBase = _glassBaseWidth("alias");
-        final addressBase = _glassBaseWidth("address");
-        final share = (key == "alias" ? aliasBase : addressBase) /
-            (aliasBase + addressBase);
-        return base + _glassFillExtra * share;
-      }
+      if (key == "alias") return base + _glassFillAlias;
+      if (key == "address") return base + _glassFillAddress;
       return base;
     }
     return _widths[key] ?? 100;
@@ -3648,6 +3653,8 @@ class ServerTableCardState extends State<ServerTableCard> {
           decoded.forEach((key, value) {
             if (key is String && value is num && _widths.containsKey(key)) {
               _widths[key] = value.toDouble().clamp(key == "type" ? 90.0 : 44.0, 420.0);
+            } else if (key == "glass_drag_offset" && value is num) {
+              _glassDragOffset = value.toDouble().clamp(-2000.0, 2000.0);
             } else if (key is String &&
                 value is num &&
                 key.startsWith("glass_") &&
@@ -3819,6 +3826,7 @@ class ServerTableCardState extends State<ServerTableCard> {
             .map((key, value) => MapEntry("glass_$key", value.round())),
         if (_glassAddressWidth != null)
           "glass_address": _glassAddressWidth!.round(),
+        "glass_drag_offset": _glassDragOffset.round(),
       });
       SettingManager.setDirty(true);
       // kav2：setDirty 只置标志位不落盘，必须调 save() 写文件，
@@ -8008,15 +8016,15 @@ class ServerTableCardState extends State<ServerTableCard> {
                             const DeviceGestureSettings(touchSlop: 2);
                         instance.onUpdate = (details) {
                           setState(() {
-                            // The dragged column takes the new
-                            // base width; alias/address fill then
-                            // rebalances so both side gaps stay
-                            // exactly one character (aa
-                            // 2027-01-01), instead of the total
-                            // growing/shrinking into a side gap.
+                            // Only this column changes; the
+                            // table total follows by the same
+                            // amount via the drag offset, every
+                            // other column keeps its width
+                            // (aa 2027-01-01).
                             final before = _glassBaseWidth(key);
                             final after = (before + details.delta.dx)
                                 .clamp(40.0, key == "alias" || key == "address" ? 900.0 : 420.0);
+                            _glassDragOffset += after - before;
                             if (key == "address") {
                               _glassAddressWidth = after;
                             } else {
@@ -8333,25 +8341,6 @@ class ServerTableCardState extends State<ServerTableCard> {
         ),
         const SizedBox(width: 4),
         Expanded(child: _cellTextMono(server.tag, color: textColor)),
-        if (_glass && _glassRowState == 3) ...[
-          const SizedBox(width: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(3),
-            ),
-            child: Text(
-              "✓ 已启用",
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: ThemeDefine.panelColor(const Color(0xFF007F46)),
-              ),
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -8799,14 +8788,28 @@ class ServerTableCardState extends State<ServerTableCard> {
               // table stays flush with both side panels at
               // any size. A saved frozen address width is
               // just its base now; no data clearing needed.
-              final gaps = 3.0 * (_visibleColumns.length - 1);
-              final baseTotal = _visibleColumns.fold<double>(
-                  0.0, (a, c) => a + _glassBaseWidth(c.$1));
-              final extra = availableWidth -
-                  _glassRightGutter -
-                  gaps -
-                  baseTotal;
-              _glassFillExtra = extra > 0 ? extra : 0;
+              // Fill follows window size only: recompute
+              // when the available width changes, stay
+              // frozen during a column drag so no other
+              // column moves. Drag offset is excluded from
+              // the base total, so a dragged table stays
+              // longer/shorter than the window fit.
+              if (_glassLastAvail != availableWidth) {
+                _glassLastAvail = availableWidth;
+                final gaps = 3.0 * (_visibleColumns.length - 1);
+                final baseTotal = _visibleColumns.fold<double>(
+                    0.0, (a, c) => a + _glassBaseWidth(c.$1));
+                final extra = availableWidth -
+                    _glassRightGutter -
+                    gaps -
+                    (baseTotal - _glassDragOffset);
+                final fill = extra > 0 ? extra : 0.0;
+                final aliasBase = _glassBaseWidth("alias");
+                final addressBase = _glassBaseWidth("address");
+                _glassFillAlias =
+                    fill * aliasBase / (aliasBase + addressBase);
+                _glassFillAddress = fill - _glassFillAlias;
+              }
             }
             final tableWidth = (_glass ? 0.0 : 24.0) +
                 _visibleColumns.fold<double>(

@@ -2943,7 +2943,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 6, 0, 8),
+                      padding: const EdgeInsets.fromLTRB(4, 6, 0, 8),
                       child: ServerTableCard(
                         key: _tableKey,
                         servers: tableServers,
