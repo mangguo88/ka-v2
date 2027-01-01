@@ -420,28 +420,6 @@ class _SettingScreenState extends LasyRenderingState<SettingsScreen> {
             ),
           ),
           GroupItemOptions(
-            stringPickerOptions: GroupItemStringPickerOptions(
-              name: tcontext.SettingsScreen.theme,
-              selected: SettingManager.getConfig().ui.theme,
-              tupleStrings: tupleThemeStrings,
-              onPicker: (String? selected) async {
-                if (selected == null ||
-                    selected == SettingManager.getConfig().ui.theme) {
-                  return;
-                }
-
-                SettingManager.getConfig().ui.theme = selected;
-
-                Provider.of<Themes>(
-                  context,
-                  listen: false,
-                ).setTheme(selected, true);
-
-                setState(() {});
-              },
-            ),
-          ),
-          GroupItemOptions(
             pushOptions: GroupItemPushOptions(
               name: "外观主题",
               icon: Icons.palette_outlined,

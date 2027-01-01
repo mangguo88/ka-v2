@@ -2802,7 +2802,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     return SettingManager.getConfig().proxyMode ==
             SettingConfig.proxyModeGlobal
         ? "ka · 全局代理"
-        : "ka · 预设分组分流";
+        : "ka · 预设分流";
   }
 
   bool get _connectedNow =>
@@ -3290,7 +3290,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             : (SettingManager.getConfig().proxyMode ==
                     SettingConfig.proxyModeGlobal
                 ? "ka · 全局代理"
-                : "ka · 预设分组分流");
+                : "ka · 预设分流");
     return PopupMenuButton<String>(
       tooltip: "代理模式：$modeLabel",
       // kav2: menu opens to the right-below so it does not
@@ -3358,7 +3358,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           PopupMenuItem(
             value: "ka",
             child: Text(
-              "预设分组分流${activeKa && !isGlobal ? " ✓" : ""}",
+              "预设分流${activeKa && !isGlobal ? " ✓" : ""}",
               style: activeKa && !isGlobal
                   ? const TextStyle(color: ThemeDefine.kColorGreenBright)
                   : null,
@@ -3402,8 +3402,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w400,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                   color: ThemeDefine.isLightTheme(context) &&
                           ThemeDefine.appearanceLayout == "glass"
                       ? const Color(0xFF14201B)

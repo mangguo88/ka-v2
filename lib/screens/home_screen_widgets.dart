@@ -8069,15 +8069,16 @@ class ServerTableCardState extends State<ServerTableCard> {
             // brightest green > clicked/multi blue > hover
             // pale blue > normal); light glass cells stay
             // near-white low-saturation so dark text reads.
-            // aa 2027-01-01 scheme 3 for the enabled node:
-            // green -> blue gradient with glow (below), dark
-            // #00E676 -> #00B0FF, light #00C853 -> #0091EA.
+            // aa 2027-01-01 scheme 1 for the enabled node
+            // (replaces scheme 3): bright green solid, dark
+            // #00C853 -> #00A86B, light #009E57 -> #007F46,
+            // white text plus a badge in the alias cell.
             // panelColor keeps it following a custom colour.
             colors: _glassLight
                 ? switch (_glassRowState) {
                     3 => [
-                        ThemeDefine.panelColor(const Color(0xFF00C853)),
-                        ThemeDefine.panelColor(const Color(0xFF0091EA)),
+                        ThemeDefine.panelColor(const Color(0xFF009E57)),
+                        ThemeDefine.panelColor(const Color(0xFF007F46)),
                       ],
                     2 => [
                         ThemeDefine.panelColor(const Color(0xE6C4E2FB)),
@@ -8097,8 +8098,8 @@ class ServerTableCardState extends State<ServerTableCard> {
                   }
                 : switch (_glassRowState) {
                     3 => [
-                        ThemeDefine.panelColor(const Color(0xFF00E676)),
-                        ThemeDefine.panelColor(const Color(0xFF00B0FF)),
+                        ThemeDefine.panelColor(const Color(0xFF00C853)),
+                        ThemeDefine.panelColor(const Color(0xFF00A86B)),
                       ],
                     2 => [
                         ThemeDefine.panelColor(const Color(0x9E1E88E5)),
@@ -8118,16 +8119,6 @@ class ServerTableCardState extends State<ServerTableCard> {
                   },
             stops: _glassRowState == 3 ? const [0, 1] : const [0, 0.55, 1],
           ),
-          boxShadow: _glassRowState == 3
-              ? [
-                  BoxShadow(
-                    color: ThemeDefine.panelColor(_glassLight
-                        ? const Color(0x9900B478)
-                        : const Color(0xBF00E6A0)),
-                    blurRadius: 10,
-                  ),
-                ]
-              : null,
           border: Border(
             left: BorderSide(
               color: first && _glassRowState == 2
@@ -8342,6 +8333,25 @@ class ServerTableCardState extends State<ServerTableCard> {
         ),
         const SizedBox(width: 4),
         Expanded(child: _cellTextMono(server.tag, color: textColor)),
+        if (_glass && _glassRowState == 3) ...[
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Text(
+              "✓ 已启用",
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: ThemeDefine.panelColor(const Color(0xFF007F46)),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -8406,7 +8416,7 @@ class ServerTableCardState extends State<ServerTableCard> {
     // aa 2026-12-31: light glass node text dark ink, high
     // contrast on the pale cells (was washed-out mint).
     final Color textColor = _glass && selected
-        ? (_glassLight ? Colors.white : const Color(0xFF04240F))
+        ? Colors.white
         : _glassLight
             ? const Color(0xFF10231E)
             : selected && !_themed
@@ -8654,9 +8664,11 @@ class ServerTableCardState extends State<ServerTableCard> {
                         tooltip: "测延迟",
                         iconSize: 16,
                         icon: Icon(Icons.bolt,
-                            color: _glassLight
-                                ? const Color(0xFFB77900)
-                                : Colors.amber),
+                            color: selected
+                                ? Colors.white
+                                : _glassLight
+                                    ? const Color(0xFFB77900)
+                                    : Colors.amber),
                         onPressed: (_testingTag ==
                                     "${server.groupid}|${server.tag}" ||
                                 _testingTags.contains(
