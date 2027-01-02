@@ -3528,6 +3528,70 @@ class ServerTableCardState extends State<ServerTableCard> {
   // Ctrl+C 用）分开记：当前节点是实心主题色底，多选节点是浅色主题色底，
   // 两者视觉不冲突；单击单行会清掉多选（标准行为）。
   final Set<String> _multiSelectedTags = {};
+  // aa 2027-01-02: Shift anchor stays on the first plain-clicked
+  // row; modifier state is captured on tap-down (below), because
+  // onTap waits ~300ms for double-tap and a quick Shift/Ctrl
+  // release was read as a plain click, clearing the selection.
+  String _shiftAnchorTag = "";
+  bool _tapDownCtrl = false;
+  bool _tapDownShift = false;
+  void _captureModifiers() {
+    _tapDownCtrl = HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+    _tapDownShift = HardwareKeyboard.instance.isShiftPressed;
+  }
+
+  void _handleNodeTap(ProxyConfig server) {
+    _tableFocusNode.requestFocus();
+    final ctrl = _tapDownCtrl;
+    final shift = _tapDownShift;
+    setState(() {
+      if (ctrl) {
+        // Include the previously plain-clicked row so the first
+        // Ctrl+click already makes two and shows the action bar.
+        if (_multiSelectedTags.isEmpty && _selectedTag.isNotEmpty) {
+          for (final e in _orderedServers) {
+            if (e.tag == _selectedTag) {
+              _multiSelectedTags.add(_selKey(e));
+              break;
+            }
+          }
+        }
+        if (_multiSelectedTags.contains(_selKey(server))) {
+          _multiSelectedTags.remove(_selKey(server));
+        } else {
+          _multiSelectedTags.add(_selKey(server));
+        }
+        _selectedTag = server.tag;
+      } else if (shift &&
+          (_shiftAnchorTag.isNotEmpty || _selectedTag.isNotEmpty)) {
+        final anchorTag =
+            _shiftAnchorTag.isNotEmpty ? _shiftAnchorTag : _selectedTag;
+        final anchorIndex =
+            _orderedServers.indexWhere((e) => e.tag == anchorTag);
+        final clickedIndex =
+            _orderedServers.indexWhere((e) => e.tag == server.tag);
+        if (anchorIndex >= 0 && clickedIndex >= 0) {
+          final start =
+              anchorIndex < clickedIndex ? anchorIndex : clickedIndex;
+          final end =
+              anchorIndex < clickedIndex ? clickedIndex : anchorIndex;
+          for (var i = start; i <= end; i++) {
+            _multiSelectedTags.add(_selKey(_orderedServers[i]));
+          }
+        } else {
+          _multiSelectedTags
+            ..clear()
+            ..add(_selKey(server));
+        }
+        _selectedTag = server.tag;
+      } else {
+        _selectedTag = server.tag;
+        _shiftAnchorTag = server.tag;
+        _multiSelectedTags.clear();
+      }
+    });
+  }
   // kav2 (aa 2026-12-28 全面排查)：多选键用 groupid|tag，
   // “所有”页两组同名节点不再串选/误删另一组。
   static String _selKey(ProxyConfig server) =>
@@ -8509,55 +8573,9 @@ class ServerTableCardState extends State<ServerTableCard> {
             splashColor: Colors.transparent,
             highlightColor: Colors.transparent,
             focusColor: Colors.transparent,
-            onTap: () {
-              // kav2：单击行只高亮（网页版效果图），双击才设为当前节点并开代理。
-              // kav2：自由多选（aa 2026-12-07：怎么自由选择多个节点）：
-              // Ctrl+单击把这一行加进/移出多选（不清空已有选择），
-              // Shift+单击从上次点过的行到这一行整段选中，
-              // 普通单击只选这一行，同时清掉多选。
-              _tableFocusNode.requestFocus();
-              final ctrl =
-                  HardwareKeyboard.instance.isControlPressed ||
-                  HardwareKeyboard.instance.isMetaPressed;
-              final shift = HardwareKeyboard.instance.isShiftPressed;
-              setState(() {
-                if (ctrl) {
-                  if (_multiSelectedTags.contains(_selKey(server))) {
-                    _multiSelectedTags.remove(_selKey(server));
-                  } else {
-                    _multiSelectedTags.add(_selKey(server));
-                  }
-                  _selectedTag = server.tag;
-                } else if (shift && _selectedTag.isNotEmpty) {
-                  final anchorIndex = _orderedServers.indexWhere(
-                    (e) => e.tag == _selectedTag,
-                  );
-                  final clickedIndex = _orderedServers.indexWhere(
-                    (e) => e.tag == server.tag,
-                  );
-                  if (anchorIndex >= 0 && clickedIndex >= 0) {
-                    final start = anchorIndex < clickedIndex
-                        ? anchorIndex
-                        : clickedIndex;
-                    final end = anchorIndex < clickedIndex
-                        ? clickedIndex
-                        : anchorIndex;
-                    for (var i = start; i <= end; i++) {
-                      _multiSelectedTags.add(_selKey(_orderedServers[i]));
-                    }
-                  } else {
-                    _multiSelectedTags
-                      ..clear()
-                      ..add(_selKey(server));
-                  }
-                  _selectedTag = server.tag;
-                } else {
-                  _selectedTag = server.tag;
-                  _multiSelectedTags.clear();
-                }
-              });
-            },
+            onTap: () => _handleNodeTap(server),
             onTapDown: (details) {
+              _captureModifiers();
               _secondaryTapPosition = details.globalPosition;
             },
             onDoubleTap: () => Platform.isAndroid
@@ -9478,16 +9496,9 @@ class ServerTableCardState extends State<ServerTableCard> {
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
         focusColor: Colors.transparent,
-        onTap: () {
-          // kav2：单击卡片只高亮，双击才设为当前节点并开代理（与列表一致）。
-          // 单击同时清掉 Ctrl+A 的多选（标准行为：单选回到只选这一张）。
-          _tableFocusNode.requestFocus();
-          setState(() {
-            _selectedTag = server.tag;
-            _multiSelectedTags.clear();
-          });
-        },
+        onTap: () => _handleNodeTap(server),
         onTapDown: (details) {
+          _captureModifiers();
           _secondaryTapPosition = details.globalPosition;
         },
         onDoubleTap: () => Platform.isAndroid

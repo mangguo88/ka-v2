@@ -244,6 +244,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   num _infoMemory = 0;
   final List<num> _infoDownHistory = [];
   final List<num> _infoUpHistory = [];
+  // aa 2027-01-02: mini-chart histories for the A panel six
+  // cells and B panel runtime row (same per-second real counts).
+  final List<num> _infoLatencyHistory = [];
+  final List<num> _infoConnHistory = [];
+  final List<num> _infoMemoryHistory = [];
+  void _pushInfoHistory(List<num> list, num v) {
+    list.add(v);
+    while (list.length > 60) {
+      list.removeAt(0);
+    }
+  }
   final Map<String, num> _infoBlockSeen = {};
   int _infoSaveCounter = 0;
 
@@ -912,14 +923,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     _infoDownSpeed = con.downloadSpeed;
     _infoConnCount = con.connectionsInCount;
     _infoMemory = con.memory;
-    _infoDownHistory.add(con.downloadSpeed);
-    _infoUpHistory.add(con.uploadSpeed);
-    while (_infoDownHistory.length > 60) {
-      _infoDownHistory.removeAt(0);
-    }
-    while (_infoUpHistory.length > 60) {
-      _infoUpHistory.removeAt(0);
-    }
+    _pushInfoHistory(_infoDownHistory, con.downloadSpeed);
+    _pushInfoHistory(_infoUpHistory, con.uploadSpeed);
+    _pushInfoHistory(
+        _infoLatencyHistory, num.tryParse(_currentServer.latency) ?? 0);
+    _pushInfoHistory(_infoConnHistory, con.connectionsInCount);
+    _pushInfoHistory(_infoMemoryHistory, con.memory);
     _infoTick.value++;
 
     if (SettingManager.getConfig().dev.devMode) {
@@ -974,14 +983,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     _infoUpSpeed = 0;
     _infoDownSpeed = 0;
     _infoConnCount = 0;
-    _infoDownHistory.add(0);
-    _infoUpHistory.add(0);
-    while (_infoDownHistory.length > 60) {
-      _infoDownHistory.removeAt(0);
-    }
-    while (_infoUpHistory.length > 60) {
-      _infoUpHistory.removeAt(0);
-    }
+    _pushInfoHistory(_infoDownHistory, 0);
+    _pushInfoHistory(_infoUpHistory, 0);
+    _pushInfoHistory(_infoConnHistory, 0);
     _infoBlockSeen.clear();
     _infoTick.value++;
     SettingManager.setDirty(true);
@@ -4993,6 +4997,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     return v.isEmpty ? "0:00:00" : v;
   }
 
+  // Runtime progress within the current hour (mini-chart cell).
+  double get _infoRuntimeFraction {
+    final parts = _infoRuntimeText.split(":").map(int.tryParse).toList();
+    if (parts.length != 3 || parts.any((e) => e == null)) {
+      return 0;
+    }
+    final secs = parts[0]! * 3600 + parts[1]! * 60 + parts[2]!;
+    return (secs % 3600) / 3600;
+  }
+
   String _connKind(ConnectionIn con) {
     for (final e in con.chains) {
       final s = e.toLowerCase();
@@ -5112,11 +5126,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 style: TextStyle(fontSize: 12.5, color: _infoMuted)),
           ]),
         );
-    Widget cell(String label, String value, {Color? valueColor}) =>
+    // aa 2027-01-02: six cells become mini charts (scheme 1)
+    // with icons; latency/memory curves, conn/down/up bars,
+    // runtime progress bar. Same real per-second data.
+    Widget cell(String label, String value, IconData icon, Color color,
+            {List<num>? history, bool bars = false, double? progress}) =>
         Expanded(
           child: Container(
             margin: const EdgeInsets.all(3),
-            padding: EdgeInsets.fromLTRB(_infoNarrow ? 8 : 10, 7, _infoNarrow ? 8 : 10, 7),
+            padding: EdgeInsets.fromLTRB(
+                _infoNarrow ? 8 : 10, 7, _infoNarrow ? 8 : 10, 7),
             decoration: BoxDecoration(
               color: ThemeDefine.isLightTheme(context)
                   ? Colors.white.withValues(alpha: 0.55)
@@ -5130,8 +5149,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: TextStyle(fontSize: 11, color: _infoMuted)),
+                Row(children: [
+                  Icon(icon, size: 13, color: color),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: _infoMuted)),
+                  ),
+                ]),
                 const SizedBox(height: 2),
                 Text(value,
                     maxLines: 1,
@@ -5139,7 +5166,32 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     style: TextStyle(
                         fontSize: _infoNarrow ? 13.5 : 15,
                         fontWeight: FontWeight.bold,
-                        color: valueColor ?? _infoFg)),
+                        color: _infoFg)),
+                const SizedBox(height: 4),
+                if (progress != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: progress.clamp(0.0, 1.0),
+                      minHeight: 5,
+                      backgroundColor: ThemeDefine.isLightTheme(context)
+                          ? Colors.black.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.10),
+                      color: color,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 18,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: _InfoMiniChartPainter(
+                        history: history ?? const [],
+                        color: color,
+                        bars: bars,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -5218,16 +5270,26 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       )),
       const SizedBox(height: 7),
       Row(children: [
-        cell("延迟", _infoLatencyText, valueColor: _infoGreen),
-        cell("连接数", "${_infoConnCount.toInt()}"),
+        cell("延迟", _infoLatencyText, Icons.timer_outlined, _infoGreen,
+            history: _infoLatencyHistory),
+        cell("连接数", "${_infoConnCount.toInt()}", Icons.link,
+            const Color(0xFF2DD4BF),
+            history: _infoConnHistory, bars: true),
       ]),
       Row(children: [
-        cell("↓ 下行", _fmtSpeed(_infoDownSpeed)),
-        cell("↑ 上行", _fmtSpeed(_infoUpSpeed)),
+        cell("↓ 下行", _fmtSpeed(_infoDownSpeed), Icons.arrow_downward,
+            _infoGreen,
+            history: _infoDownHistory, bars: true),
+        cell("↑ 上行", _fmtSpeed(_infoUpSpeed), Icons.arrow_upward,
+            _infoBlue,
+            history: _infoUpHistory, bars: true),
       ]),
       Row(children: [
-        cell("运行时间", _infoRuntimeText),
-        cell("内存", _fmtBytes(_infoMemory)),
+        cell("运行时间", _infoRuntimeText, Icons.schedule, _infoYellow,
+            progress: _infoRuntimeFraction),
+        cell("内存", _fmtBytes(_infoMemory), Icons.memory,
+            const Color(0xFFA78BFA),
+            history: _infoMemoryHistory),
       ]),
       _infoConnectionsCard(withProcess: true),
     ]);
@@ -5246,46 +5308,47 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             Expanded(child: content),
           ]),
         );
-    Widget speedRow(IconData icon, String label, num speed, num today) {
-      final frac = (speed / (1024 * 1024)).clamp(0.0, 1.0).toDouble();
-      return iconRow(
-        icon,
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (_infoNarrow) ...[
-            Text("$label ${_fmtSpeed(speed)}",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: _infoFg)),
-            Text("今日 ${_fmtBytes(today)}",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: _infoMuted)),
-          ] else
+    // aa 2027-01-02: down/up are separate cards (not merged),
+    // coloured green/blue like the wave, each with its own
+    // near-30-second bar chart (scheme 2) and today total.
+    Widget speedCard(IconData icon, String label, num speed, num today,
+        Color color, List<num> history) {
+      return _infoCard(Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text("$label ${_fmtSpeed(speed)}",
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: _infoFg)),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: color)),
               ),
               const SizedBox(width: 8),
               Text("今日 ${_fmtBytes(today)}",
-                  style: TextStyle(fontSize: 11, color: _infoMuted)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: color.withValues(alpha: 0.75))),
             ]),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: frac,
-              minHeight: 5,
-              backgroundColor: ThemeDefine.isLightTheme(context)
-                  ? Colors.black.withValues(alpha: 0.08)
-                  : Colors.white.withValues(alpha: 0.10),
-              color: _infoGreen,
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 26,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _InfoMiniChartPainter(
+                  history: history.length > 30
+                      ? history.sublist(history.length - 30)
+                      : history,
+                  color: color,
+                  bars: true,
+                ),
+              ),
             ),
-          ),
-        ]),
-      );
+          ]));
     }
 
     final divider = Divider(
@@ -5305,6 +5368,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             upHistory: List<num>.from(_infoUpHistory),
             downSpeed: _infoDownSpeed.toDouble(),
             upSpeed: _infoUpSpeed.toDouble(),
+            peakText: _infoDownHistory.isEmpty
+                ? ""
+                : "峰值 ${_fmtSpeed(_infoDownHistory.reduce((a, b) => a > b ? a : b))}",
           ),
           const SizedBox(height: 6),
           // aa 2027-01-02: the speed line under the wave
@@ -5363,12 +5429,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   fontWeight: FontWeight.bold,
                   color: _infoGreen)),
         ]),
-        divider,
-        speedRow(Icons.arrow_downward, "下行", _infoDownSpeed,
-            ui.infoTodayDown),
-        divider,
-        speedRow(Icons.arrow_upward, "上行", _infoUpSpeed, ui.infoTodayUp),
-        divider,
+      ])),
+      speedCard(Icons.arrow_downward, "下行", _infoDownSpeed,
+          ui.infoTodayDown, _infoGreen, _infoDownHistory),
+      speedCard(Icons.arrow_upward, "上行", _infoUpSpeed, ui.infoTodayUp,
+          _infoBlue, _infoUpHistory),
+      _infoCard(Column(children: [
         iconRow(
           Icons.schedule,
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -5380,6 +5446,32 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, color: _infoMuted)),
+            const SizedBox(height: 5),
+            SizedBox(
+              height: 20,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _InfoMiniChartPainter(
+                  history: _infoConnHistory,
+                  color: const Color(0xFF2DD4BF),
+                  bars: true,
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: (_infoMemory / (256 * 1024 * 1024))
+                    .clamp(0.0, 1.0)
+                    .toDouble(),
+                minHeight: 5,
+                backgroundColor: ThemeDefine.isLightTheme(context)
+                    ? Colors.black.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.10),
+                color: const Color(0xFFA78BFA),
+              ),
+            ),
           ]),
         ),
         divider,
@@ -5390,11 +5482,51 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: _infoFg)),
-            Text(
-                "socks:${proxyCfg.socksLocalPort} · http:${proxyCfg.httpLocalPort} · TUN ${tunOn ? "开" : "关"}",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: _infoMuted)),
+            const SizedBox(height: 5),
+            Builder(builder: (context) {
+              final total =
+                  ui.infoTodayProxy + ui.infoTodayDirect + ui.infoTodayBlock;
+              double frac(num v) =>
+                  total <= 0 ? 0 : (v / total).clamp(0.0, 1.0).toDouble();
+              Widget seg(double f, Color c) => Expanded(
+                    flex: (f * 1000).round().clamp(0, 1000),
+                    child: Container(height: 6, color: c),
+                  );
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: total <= 0
+                    ? Container(
+                        height: 6,
+                        color: ThemeDefine.isLightTheme(context)
+                            ? Colors.black.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.10))
+                    : Row(children: [
+                        seg(frac(ui.infoTodayProxy), _infoGreen),
+                        seg(frac(ui.infoTodayDirect), _infoBlue),
+                        seg(frac(ui.infoTodayBlock), _infoYellow),
+                      ]),
+              );
+            }),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final tag in [
+                "socks ${proxyCfg.socksLocalPort}",
+                "http ${proxyCfg.httpLocalPort}",
+                "TUN ${tunOn ? "开" : "关"}",
+              ])
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: ThemeDefine.isLightTheme(context)
+                        ? Colors.black.withValues(alpha: 0.06)
+                        : Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(tag,
+                      style: TextStyle(fontSize: 11, color: _infoMuted)),
+                ),
+            ]),
           ]),
         ),
       ])),
@@ -6129,10 +6261,18 @@ class _InfoRingState extends State<_InfoRing>
   late final AnimationController _controller;
   double _angle = 0;
   Duration _last = Duration.zero;
+  // 三色环显示值（aa 2027-01-02）：向真实累计值平滑靠拢，
+  // 三段随占比平滑伸缩；数字与图例仍显示真实值。
+  late double _shownProxy;
+  late double _shownDirect;
+  late double _shownBlock;
 
   @override
   void initState() {
     super.initState();
+    _shownProxy = widget.proxy;
+    _shownDirect = widget.direct;
+    _shownBlock = widget.block;
     _controller = AnimationController(
         vsync: this, duration: const Duration(seconds: 1))
       ..addListener(_tick)
@@ -6149,6 +6289,19 @@ class _InfoRingState extends State<_InfoRing>
     // 约 9 秒一圈打底；速度越快转得越快（最高约 3 倍）。
     final boost = (widget.speed / (512 * 1024)).clamp(0.0, 2.0);
     _angle += dt * (2 * pi / 9) * (0.35 + boost);
+    final f = 1 - exp(-dt * 4);
+    _shownProxy += (widget.proxy - _shownProxy) * f;
+    _shownDirect += (widget.direct - _shownDirect) * f;
+    _shownBlock += (widget.block - _shownBlock) * f;
+    if ((widget.proxy - _shownProxy).abs() < 0.5) {
+      _shownProxy = widget.proxy;
+    }
+    if ((widget.direct - _shownDirect).abs() < 0.5) {
+      _shownDirect = widget.direct;
+    }
+    if ((widget.block - _shownBlock).abs() < 0.5) {
+      _shownBlock = widget.block;
+    }
     if (mounted) {
       setState(() {});
     }
@@ -6168,9 +6321,9 @@ class _InfoRingState extends State<_InfoRing>
       height: widget.size,
       child: CustomPaint(
         painter: _InfoRingPainter(
-          proxy: widget.proxy,
-          direct: widget.direct,
-          block: widget.block,
+          proxy: _shownProxy,
+          direct: _shownDirect,
+          block: _shownBlock,
           angle: _angle,
           glow: glow,
           light: widget.light,
@@ -6232,27 +6385,56 @@ class _InfoRingPainter extends CustomPainter {
           ? Colors.black.withValues(alpha: 0.07)
           : Colors.white.withValues(alpha: 0.08);
     canvas.drawCircle(center, ringR, basePaint);
-    // 三段占比（位置固定不旋转）
-    final total = proxy + direct + block;
-    if (total > 0) {
-      var start = -pi / 2;
-      for (final (value, color) in [
-        (proxy, green),
-        (direct, blue),
-        (block, yellow),
-      ]) {
-        if (value <= 0) {
-          continue;
+    // 三色环（aa 2027-01-02）：绿=走节点、蓝=直连、黄=拦截，
+    // 与图例三行同色，每段长度按该行占比；位置固定不旋转。
+    // 占比极小但有流量的留一小段可见色（整圈 4%），如直连
+    // 6.6 KB 对走节点 27.9 MB 时蓝段仍看得见；0 的不画。
+    // 其余角度按真实占比分配，百分比与流量数字不改。
+    final entries = [
+      (proxy, green),
+      (direct, blue),
+      (block, yellow),
+    ].where((e) => e.$1 > 0).toList();
+    if (entries.isNotEmpty) {
+      final sweeps = List<double>.filled(entries.length, 0);
+      if (entries.length == 1) {
+        sweeps[0] = 2 * pi;
+      } else {
+        const minSweep = 2 * pi * 0.04;
+        var remainingAngle = 2 * pi;
+        var remainingValue =
+            entries.fold<double>(0, (sum, e) => sum + e.$1);
+        final pending = List<int>.generate(entries.length, (i) => i);
+        while (pending.isNotEmpty) {
+          final small = pending
+              .where((i) =>
+                  remainingAngle * entries[i].$1 / remainingValue <
+                  minSweep)
+              .toList();
+          if (small.isEmpty) {
+            for (final i in pending) {
+              sweeps[i] = remainingAngle * entries[i].$1 / remainingValue;
+            }
+            break;
+          }
+          for (final i in small) {
+            sweeps[i] = minSweep;
+            remainingAngle -= minSweep;
+            remainingValue -= entries[i].$1;
+            pending.remove(i);
+          }
         }
-        final sweep = 2 * pi * value / total;
+      }
+      var start = -pi / 2;
+      for (var i = 0; i < entries.length; i++) {
         final paint = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 17
           ..strokeCap = StrokeCap.butt
-          ..color = color;
+          ..color = entries[i].$2;
         canvas.drawArc(Rect.fromCircle(center: center, radius: ringR),
-            start, sweep, false, paint);
-        start += sweep;
+            start, sweeps[i], false, paint);
+        start += sweeps[i];
       }
     }
     // 环面流光（约 3 秒一圈，跟随同一 angle 的 3 倍速）
@@ -6301,11 +6483,13 @@ class _InfoWave extends StatefulWidget {
     required this.upHistory,
     required this.downSpeed,
     required this.upSpeed,
+    this.peakText = "",
   });
   final List<num> downHistory;
   final List<num> upHistory;
   final double downSpeed;
   final double upSpeed;
+  final String peakText;
 
   @override
   State<_InfoWave> createState() => _InfoWaveState();
@@ -6358,6 +6542,7 @@ class _InfoWaveState extends State<_InfoWave>
           downHistory: widget.downHistory,
           upHistory: widget.upHistory,
           phase: _phase,
+          peakText: widget.peakText,
         ),
       ),
     );
@@ -6369,39 +6554,224 @@ class _InfoWavePainter extends CustomPainter {
     required this.downHistory,
     required this.upHistory,
     required this.phase,
+    this.peakText = "",
   });
   final List<num> downHistory;
   final List<num> upHistory;
   final double phase;
+  final String peakText;
 
-  void _drawSeries(Canvas canvas, Size size, List<num> history,
-      Color color, double maxV) {
-    if (history.isEmpty) {
-      return;
-    }
-    // 不足 60 点时左边补 0，右边对齐最新数据。
-    final pts = <double>[
-      for (var i = history.length; i < 60; i++) 0,
-      for (final v in history) v.toDouble(),
-    ];
+  List<double> _pts(List<num> history) => <double>[
+        for (var i = history.length; i < 60; i++) 0,
+        for (final v in history) v.toDouble(),
+      ];
+
+  Path _smoothPath(Size size, List<double> pts, double maxV) {
     final stepX = size.width / 59;
-    Offset pointAt(int i, double frac) {
-      final x = (i - frac) * stepX;
-      final y = size.height - 4 - (pts[i] / maxV) * (size.height - 14);
-      return Offset(x, y.clamp(2, size.height - 2));
+    Offset pointAt(int i) {
+      final x = (i - phase) * stepX;
+      final y = size.height - 4 - (pts[i] / maxV) * (size.height - 18);
+      return Offset(x, y.clamp(10, size.height - 2));
     }
 
     final path = Path();
     for (var i = 0; i < pts.length; i++) {
-      final p = pointAt(i, phase);
+      final pt = pointAt(i);
       if (i == 0) {
-        path.moveTo(p.dx, p.dy);
+        path.moveTo(pt.dx, pt.dy);
       } else {
-        final prev = pointAt(i - 1, phase);
-        final mid = Offset((prev.dx + p.dx) / 2, (prev.dy + p.dy) / 2);
+        final prev = pointAt(i - 1);
+        final mid = Offset((prev.dx + pt.dx) / 2, (prev.dy + pt.dy) / 2);
         path.quadraticBezierTo(prev.dx, prev.dy, mid.dx, mid.dy);
         if (i == pts.length - 1) {
-          path.lineTo(p.dx, p.dy);
+          path.lineTo(pt.dx, pt.dy);
+        }
+      }
+    }
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    // aa 2027-01-02 scheme 6: faint grid + green-yellow-blue
+    // gradient glowing smooth wave, thin blue upload line,
+    // peak marker. Real near-60s data, flows left.
+    final grid = Paint()
+      ..color = const Color(0xFF12D98F).withValues(alpha: 0.10)
+      ..strokeWidth = 1;
+    for (var i = 1; i < 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    for (var i = 1; i < 6; i++) {
+      final x = size.width * i / 6;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    var maxV = 64 * 1024.0;
+    for (final v in [...downHistory, ...upHistory]) {
+      if (v > maxV) {
+        maxV = v.toDouble();
+      }
+    }
+    final downPts = _pts(downHistory);
+    final upPts = _pts(upHistory);
+    // Upload: thin blue line underneath.
+    final upPath = _smoothPath(size, upPts, maxV);
+    canvas.drawPath(
+      upPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFF38BDF8).withValues(alpha: 0.85),
+    );
+    // Download: gradient fill + glowing gradient line.
+    final downPath = _smoothPath(size, downPts, maxV);
+    final rect = Offset.zero & size;
+    const gradient = LinearGradient(colors: [
+      Color(0xFF12D98F),
+      Color(0xFFFACC15),
+      Color(0xFF38BDF8),
+    ]);
+    final fill = Path.from(downPath)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+        fill,
+        Paint()
+          ..shader = gradient.createShader(rect)
+          ..color = Colors.white.withValues(alpha: 0.16));
+    canvas.drawPath(
+      downPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4.5
+        ..strokeCap = StrokeCap.round
+        ..shader = gradient.createShader(rect)
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawPath(
+      downPath,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..shader = gradient.createShader(rect),
+    );
+    // Peak marker + label.
+    var peakI = 0;
+    for (var i = 0; i < downPts.length; i++) {
+      if (downPts[i] > downPts[peakI]) {
+        peakI = i;
+      }
+    }
+    if (downPts[peakI] > 0 && peakText.isNotEmpty) {
+      final stepX = size.width / 59;
+      final px = ((peakI - phase) * stepX).clamp(4.0, size.width - 4);
+      final py = (size.height - 4 - (downPts[peakI] / maxV) * (size.height - 18))
+          .clamp(10.0, size.height - 2);
+      canvas.drawCircle(Offset(px, py), 3.5,
+          Paint()..color = const Color(0xFFFACC15));
+      final tp = TextPainter(
+        text: TextSpan(
+          text: peakText,
+          style: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFFACC15)),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final tx = (px - tp.width / 2).clamp(0.0, size.width - tp.width);
+      final ty = (py - tp.height - 4).clamp(0.0, size.height - tp.height);
+      tp.paint(canvas, Offset(tx, ty));
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_InfoWavePainter old) =>
+      old.phase != phase ||
+      old.downHistory != downHistory ||
+      old.upHistory != upHistory ||
+      old.peakText != peakText;
+}
+
+// aa 2027-01-02: mini chart for A six cells / B bar cards.
+// bars=true draws near-history bars, otherwise a smooth curve
+// with fill. Empty/flat history draws a flat baseline.
+class _InfoMiniChartPainter extends CustomPainter {
+  _InfoMiniChartPainter({
+    required this.history,
+    required this.color,
+    this.bars = false,
+  });
+  final List<num> history;
+  final Color color;
+  final bool bars;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) {
+      return;
+    }
+    var maxV = 0.0;
+    for (final v in history) {
+      if (v > maxV) {
+        maxV = v.toDouble();
+      }
+    }
+    if (maxV <= 0) {
+      canvas.drawLine(
+        Offset(0, size.height - 1),
+        Offset(size.width, size.height - 1),
+        Paint()
+          ..color = color.withValues(alpha: 0.35)
+          ..strokeWidth = 1.5,
+      );
+      return;
+    }
+    if (bars) {
+      final n = history.length.clamp(1, 60);
+      final slot = size.width / n;
+      final barW = (slot * 0.62).clamp(1.0, 8.0);
+      for (var i = 0; i < n; i++) {
+        final v = history[history.length - n + i].toDouble();
+        final h = (v / maxV * (size.height - 2)).clamp(1.0, size.height);
+        final x = i * slot + (slot - barW) / 2;
+        final alpha = 0.35 + 0.65 * (i + 1) / n;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, size.height - h, barW, h),
+            const Radius.circular(1.5),
+          ),
+          Paint()..color = color.withValues(alpha: alpha),
+        );
+      }
+      return;
+    }
+    final pts = history.map((e) => e.toDouble()).toList();
+    final stepX = pts.length <= 1 ? size.width : size.width / (pts.length - 1);
+    Offset pointAt(int i) => Offset(
+          i * stepX,
+          (size.height - 2 - (pts[i] / maxV) * (size.height - 5))
+              .clamp(1.0, size.height - 1),
+        );
+    final path = Path();
+    for (var i = 0; i < pts.length; i++) {
+      final pt = pointAt(i);
+      if (i == 0) {
+        path.moveTo(pt.dx, pt.dy);
+      } else {
+        final prev = pointAt(i - 1);
+        final mid = Offset((prev.dx + pt.dx) / 2, (prev.dy + pt.dy) / 2);
+        path.quadraticBezierTo(prev.dx, prev.dy, mid.dx, mid.dy);
+        if (i == pts.length - 1) {
+          path.lineTo(pt.dx, pt.dy);
         }
       }
     }
@@ -6410,44 +6780,18 @@ class _InfoWavePainter extends CustomPainter {
       ..lineTo(0, size.height)
       ..close();
     canvas.drawPath(
-        fill, Paint()..color = color.withValues(alpha: 0.14));
+        fill, Paint()..color = color.withValues(alpha: 0.16));
     canvas.drawPath(
       path,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round
         ..color = color,
     );
-    // 线头圆点跟当前速度浮动
-    final head = pointAt(pts.length - 1, phase);
-    canvas.drawCircle(
-        head,
-        6,
-        Paint()
-          ..color = color.withValues(alpha: 0.35)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
-    canvas.drawCircle(head, 3, Paint()..color = color);
   }
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    var maxV = 64 * 1024.0;
-    for (final v in [...downHistory, ...upHistory]) {
-      if (v > maxV) {
-        maxV = v.toDouble();
-      }
-    }
-    _drawSeries(canvas, size, downHistory, const Color(0xFF12D98F), maxV);
-    _drawSeries(canvas, size, upHistory, const Color(0xFF38BDF8), maxV);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_InfoWavePainter old) =>
-      old.phase != phase ||
-      old.downHistory != downHistory ||
-      old.upHistory != upHistory;
+  bool shouldRepaint(_InfoMiniChartPainter old) =>
+      old.history != history || old.color != color || old.bars != bars;
 }

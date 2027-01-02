@@ -943,7 +943,7 @@ class FlutterVpnService {
         'uploadTotalDirect': uploadDirect,
         'downloadSpeed': downloadSpeed,
         'uploadSpeed': uploadSpeed,
-        'memory': 0,
+        'memory': (decoded['memory'] as num?) ?? 0,
         'memoryTotal': 0,
         'connectionsOutCount': outTags.length,
         'connectionsInCount': inCount,
