@@ -4505,6 +4505,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         _rightPanelWidth == 240) {
       _rightPanelWidth = 210;
     }
+    // aa 2027-01-02 (v95 scheme 2): glass info panel minimum
+    // 200px; an older stored narrower width is pulled back
+    // to 200 on open so text never overlaps or overflows.
+    if (ThemeDefine.appearanceLayout == "glass" &&
+        _rightPanelWidth! < 200) {
+      _rightPanelWidth = 200;
+    }
     // aa 2026-12-31: glass node rows sit flush against the
     // info panel, so the drag handle overlays the seam
     // instead of taking an 8px gap; other themes unchanged.
@@ -4614,7 +4621,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                             _rightPanelForceFull = true;
                             _rightPanelWidth =
                                 (_rightPanelWidth! - details.delta.dx)
-                                    .clamp(180, 560);
+                                    .clamp(200, 560);
                           });
                         },
                         onHorizontalDragEnd: (_) {
@@ -4686,18 +4693,25 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ? const EdgeInsets.fromLTRB(0, 6, 10, 8)
           : EdgeInsets.zero,
       decoration: BoxDecoration(
+        // aa 2027-01-02: dark glass info panel matches the
+        // approved preview panel layer (deep teal
+        // rgba(8,40,38,.72)); white 5% let the page
+        // gradient navy show through and read blue.
         color: glass
             ? (ThemeDefine.isLightTheme(context)
                 ? Colors.black.withValues(alpha: 0.04)
-                : Colors.white.withValues(alpha: 0.05))
+                : ThemeDefine.panelColor(const Color(0xB8082826)))
             : ThemeDefine.webPanel(context),
         border: ThemeDefine.isCardRowLayout && !glass
             ? Border.all(color: ThemeDefine.webBorderSoft(context))
             : glass
                 ? Border(
                     left: BorderSide(
-                        color:
-                            ThemeDefine.panelColor(const Color(0x298CFFD7))))
+                        color: ThemeDefine.isLightTheme(context)
+                            ? ThemeDefine.panelColor(
+                                const Color(0x298CFFD7))
+                            : ThemeDefine.panelColor(
+                                const Color(0x5912D98F))))
                 : null,
         borderRadius: BorderRadius.circular(
             ThemeDefine.isCardRowLayout && !glass
@@ -4737,6 +4751,9 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           ThemeDefine.appearanceLayout == "glass" ? 6 : 10),
                   child: Text(
                     "信息",
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -4834,7 +4851,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           setState(() {});
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: EdgeInsets.symmetric(horizontal: _infoNarrow ? 12 : 10, vertical: 5),
           color: on
               ? ThemeDefine.panelColor(const Color(0xFF12D98F))
               : Colors.transparent,
@@ -4866,8 +4883,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(7),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          seg("a", "A 面板"),
-          seg("b", "B 面板"),
+          seg("a", _infoNarrow ? "A" : "A 面板"),
+          seg("b", _infoNarrow ? "B" : "B 面板"),
         ]),
       ),
     );
@@ -4941,6 +4958,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   static const Color _infoGreen = Color(0xFF12D98F);
   static const Color _infoBlue = Color(0xFF38BDF8);
   static const Color _infoYellow = Color(0xFFFBBF24);
+  // aa 2027-01-02 (v95 scheme 2): below 240px the A/B info
+  // panels switch to a narrow layout (stacked rows, smaller
+  // ring/cells); widening restores the normal layout.
+  bool get _infoNarrow => (_rightPanelWidth ?? 210) < 240;
 
   Widget _infoCard(Widget child) {
     final light = ThemeDefine.isLightTheme(context);
@@ -5080,9 +5101,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 decoration:
                     BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 7),
-            Text("$name ${pct(v)}",
-                style: TextStyle(fontSize: 12.5, color: _infoFg)),
-            const Spacer(),
+            Expanded(
+              child: Text("$name ${pct(v)}",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: _infoFg)),
+            ),
+            const SizedBox(width: 8),
             Text(_fmtBytes(v),
                 style: TextStyle(fontSize: 12.5, color: _infoMuted)),
           ]),
@@ -5091,7 +5116,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         Expanded(
           child: Container(
             margin: const EdgeInsets.all(3),
-            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+            padding: EdgeInsets.fromLTRB(_infoNarrow ? 8 : 10, 7, _infoNarrow ? 8 : 10, 7),
             decoration: BoxDecoration(
               color: ThemeDefine.isLightTheme(context)
                   ? Colors.white.withValues(alpha: 0.55)
@@ -5112,7 +5137,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: _infoNarrow ? 13.5 : 15,
                         fontWeight: FontWeight.bold,
                         color: valueColor ?? _infoFg)),
               ],
@@ -5133,20 +5158,25 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           fg: _infoFg,
           muted: _infoMuted,
           light: ThemeDefine.isLightTheme(context),
+          // aa 2027-01-02: ring a bit smaller (about
+          // five sixths), layout unchanged.
+          size: _infoNarrow ? 108 : 132,
         ),
         const SizedBox(height: 6),
         legend(_infoGreen, "走节点", proxy),
         legend(_infoBlue, "直连", direct),
         legend(_infoYellow, "拦截", block),
       ])),
-      // 当前节点栏在延迟栏上方（aa 2027-01-02）。
+      // 当前节点栏在延迟栏上方（aa 2027-01-02）：两排，
+      // 第一排当前节点+名称，第二排本地端口+端口；
+      // 分流那行取消（底部栏已有预设分流）。
       _infoCard(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("当前节点",
-              style: TextStyle(fontSize: 11, color: _infoMuted)),
-          const SizedBox(height: 3),
           Row(children: [
+            Text("当前节点",
+                style: TextStyle(fontSize: 12, color: _infoMuted)),
+            const SizedBox(width: 8),
             if (_currentServer.tag.isNotEmpty) ...[
               ServerFlag(
                 tag: _currentServer.tag,
@@ -5172,19 +5202,17 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ]),
           const SizedBox(height: 6),
           Row(children: [
-            Text("分流",
+            Text("本地端口",
                 style: TextStyle(fontSize: 12, color: _infoMuted)),
-            const Spacer(),
-            Text(_ruleLabel,
-                style: TextStyle(fontSize: 12.5, color: _infoFg)),
-          ]),
-          const SizedBox(height: 3),
-          Row(children: [
-            Text("端口",
-                style: TextStyle(fontSize: 12, color: _infoMuted)),
-            const Spacer(),
-            Text("${proxyCfg.socksLocalPort} / ${proxyCfg.httpLocalPort}",
-                style: TextStyle(fontSize: 12.5, color: _infoFg)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                  "socks ${proxyCfg.socksLocalPort} · http ${proxyCfg.httpLocalPort}",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 12.5, color: _infoFg)),
+            ),
           ]),
         ],
       )),
@@ -5210,30 +5238,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     final ui = SettingManager.getConfig().ui;
     final proxyCfg = SettingManager.getConfig().proxy;
     final tunOn = SettingManager.getConfig().tun.enable;
-    final raw = _currentServer.raw;
-    String transport = "";
-    String tlsText = "";
-    if (raw is Map) {
-      final t = raw["transport"];
-      if (t is Map && (t["type"] ?? "").toString().isNotEmpty) {
-        transport = t["type"].toString();
-      }
-      final tls = raw["tls"];
-      if (tls is Map) {
-        if (tls["reality"] is Map &&
-            (tls["reality"] as Map)["enabled"] == true) {
-          tlsText = "reality";
-        } else if (tls["enabled"] == true) {
-          tlsText = "tls";
-        }
-      }
-    }
-    final protoParts = <String>[
-      if (_currentServer.type.isNotEmpty) _currentServer.getShowType(),
-      if (transport.isNotEmpty) transport,
-      if (tlsText.isNotEmpty) tlsText,
-      _connectedNow ? "已连接" : "未连接",
-    ];
     Widget iconRow(IconData icon, Widget content) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 7),
           child: Row(children: [
@@ -5247,13 +5251,27 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
       return iconRow(
         icon,
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
+          if (_infoNarrow) ...[
             Text("$label ${_fmtSpeed(speed)}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: _infoFg)),
-            const Spacer(),
             Text("今日 ${_fmtBytes(today)}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, color: _infoMuted)),
-          ]),
+          ] else
+            Row(children: [
+              Expanded(
+                child: Text("$label ${_fmtSpeed(speed)}",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: _infoFg)),
+              ),
+              const SizedBox(width: 8),
+              Text("今日 ${_fmtBytes(today)}",
+                  style: TextStyle(fontSize: 11, color: _infoMuted)),
+            ]),
           const SizedBox(height: 5),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
@@ -5289,25 +5307,34 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             upSpeed: _infoUpSpeed.toDouble(),
           ),
           const SizedBox(height: 6),
-          Row(children: [
-            Text("↓ 下行 ${_fmtSpeed(_infoDownSpeed)}",
-                style: TextStyle(fontSize: 12.5, color: _infoGreen)),
-            const Spacer(),
-            Text("↑ 上行 ${_fmtSpeed(_infoUpSpeed)}",
-                style: TextStyle(fontSize: 12.5, color: _infoBlue)),
-          ]),
-          const SizedBox(height: 3),
-          Row(children: [
-            Text("今日总量",
-                style: TextStyle(fontSize: 12, color: _infoMuted)),
-            const Spacer(),
+          // aa 2027-01-02: the speed line under the wave
+          // duplicated the icon rows below; cancelled,
+          // today total stays.
+          if (_infoNarrow)
             Text(
-                "↓${_fmtBytes(ui.infoTodayDown)}  ↑${_fmtBytes(ui.infoTodayUp)}",
-                style: TextStyle(fontSize: 12.5, color: _infoFg)),
-          ]),
+                "今日总量 ↓${_fmtBytes(ui.infoTodayDown)}  ↑${_fmtBytes(ui.infoTodayUp)}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: _infoFg))
+          else
+            Row(children: [
+              Text("今日总量",
+                  style: TextStyle(fontSize: 12, color: _infoMuted)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    "↓${_fmtBytes(ui.infoTodayDown)}  ↑${_fmtBytes(ui.infoTodayUp)}",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 12.5, color: _infoFg)),
+              ),
+            ]),
         ],
       )),
       _infoCard(Column(children: [
+        // aa 2027-01-02: B panel node row shows only the
+        // flag, node name and latency (no vless/ws/tls).
         Row(children: [
           if (_currentServer.tag.isNotEmpty) ...[
             ServerFlag(
@@ -5320,24 +5347,16 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             const SizedBox(width: 6),
           ],
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                    _currentServer.tag.isEmpty
-                        ? "未选择"
-                        : _currentServer.tag,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: _infoFg)),
-                Text(protoParts.join(" · "),
-                    style: TextStyle(fontSize: 11, color: _infoMuted)),
-              ],
-            ),
+            child: Text(
+                _currentServer.tag.isEmpty ? "未选择" : _currentServer.tag,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: _infoFg)),
           ),
+          const SizedBox(width: 8),
           Text(_infoLatencyText,
               style: const TextStyle(
                   fontSize: 15,
@@ -5354,8 +5373,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           Icons.schedule,
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text("运行时间 $_infoRuntimeText",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: _infoFg)),
             Text("连接数 ${_infoConnCount.toInt()} · 内存 ${_fmtBytes(_infoMemory)}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, color: _infoMuted)),
           ]),
         ),
@@ -5364,9 +5387,13 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           Icons.alt_route,
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_ruleLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: _infoFg)),
             Text(
                 "socks:${proxyCfg.socksLocalPort} · http:${proxyCfg.httpLocalPort} · TUN ${tunOn ? "开" : "关"}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 11, color: _infoMuted)),
           ]),
         ),
@@ -6081,6 +6108,7 @@ class _InfoRing extends StatefulWidget {
     required this.fg,
     required this.muted,
     required this.light,
+    this.size = 158,
   });
   final double proxy;
   final double direct;
@@ -6090,6 +6118,7 @@ class _InfoRing extends StatefulWidget {
   final Color fg;
   final Color muted;
   final bool light;
+  final double size;
 
   @override
   State<_InfoRing> createState() => _InfoRingState();
@@ -6135,8 +6164,8 @@ class _InfoRingState extends State<_InfoRing>
   Widget build(BuildContext context) {
     final glow = (widget.speed / (512 * 1024)).clamp(0.15, 1.0).toDouble();
     return SizedBox(
-      width: 158,
-      height: 158,
+      width: widget.size,
+      height: widget.size,
       child: CustomPaint(
         painter: _InfoRingPainter(
           proxy: widget.proxy,
@@ -6150,7 +6179,7 @@ class _InfoRingState extends State<_InfoRing>
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(widget.totalText,
                 style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 20 * widget.size / 158,
                     fontWeight: FontWeight.bold,
                     color: widget.fg)),
             Text("总流量",
