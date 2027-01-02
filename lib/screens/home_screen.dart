@@ -2680,23 +2680,32 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
 
   Widget _layoutStatusBar() {
     final layout = ThemeDefine.appearanceLayout;
-    if (layout == "default") {
-      return _buildStatusBar();
-    }
     final proxy = SettingManager.getConfig().proxy;
     // aa 2026-12-31: bottom bar sample 2 (minimal thin line):
     // gradient line on top, small label above bold value, no
     // background boxes; shield toggle kept.
-    if (layout == "glass") {
+    // aa 2027-01-02: default theme bottom uses the same
+    // two-row layout as theme A; colours stay with the
+    // default theme (square, not glass teal).
+    if (layout == "glass" || layout == "default") {
+      final glass = layout == "glass";
       // aa 2026-12-31: light glass bottom labels dark grey,
       // values dark ink (not green).
-      final glassLight = ThemeDefine.isLightTheme(context);
+      final glassLight = glass && ThemeDefine.isLightTheme(context);
       final fg = glassLight
           ? const Color(0xFF14201B)
           : ThemeDefine.bodyTextColor(context);
       final dim = glassLight
           ? const Color(0xFF5A6660)
           : ThemeDefine.webDim(context);
+      final shieldWorking = glass
+          ? _working
+          : _working ||
+              (!Biz.isTestOnlyServiceStart &&
+                  (_state == FlutterVpnServiceState.connecting ||
+                      _state == FlutterVpnServiceState.disconnecting ||
+                      _state == FlutterVpnServiceState.reasserting));
+      final gap = MediaQuery.of(context).size.width < 760 ? 12.0 : 28.0;
       Widget cell(String label, Widget value) => Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2733,10 +2742,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             child: Row(children: [
               IconButton(
                 tooltip: _connectedNow ? "已连接" : "未连接",
+                focusNode: _focusNodeSwitch,
                 padding: EdgeInsets.zero,
                 constraints:
                     const BoxConstraints(minWidth: 40, minHeight: 40),
-                onPressed: _working
+                onPressed: shieldWorking
                     ? null
                     : () async {
                         setState(() => _working = true);
@@ -2745,18 +2755,22 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                         if (mounted) setState(() => _working = false);
                       },
                 icon: _ShieldIcon(
-                    connected: _connectedNow, working: _working, size: 28),
+                    connected: _connectedNow,
+                    working: shieldWorking,
+                    size: 28),
               ),
               const SizedBox(width: 4),
               cell("状态",
                   Text(_connectedNow ? "已连接" : "未连接", style: val)),
-              const SizedBox(width: 28),
+              SizedBox(width: gap),
               cell(
                   "本地端口",
                   Text(
                       "socks:${proxy.socksLocalPort} | http:${proxy.httpLocalPort}",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: val)),
-              const SizedBox(width: 28),
+              SizedBox(width: gap),
               Flexible(
                 child: cell(
                   "当前节点",
@@ -2793,7 +2807,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   ]),
                 ),
               ),
-              const SizedBox(width: 28),
+              SizedBox(width: gap),
               cell("路由分流", _routingPopup(bottom: true)),
               const Spacer(),
               cell(
@@ -2804,6 +2818,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                     onTap: onConnectionsInfoPressed,
                     child: Text(
                         traffic.isEmpty ? "proxy ↑0 B/s ↓0 B/s" : traffic,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: val),
                   ),
                 ),
@@ -4152,198 +4168,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   /// 注意：网页版是静态预览、没有连接开关；Flutter 是真实客户端，盾牌按钮
   /// 是唯一启/停代理的入口（onTapToggle 只在这里调），删掉它用户就没法
   /// 启动代理——所以保留，只按网页版收紧成 28px 紧凑按钮（有意的偏差）。
-  Widget _buildStatusBar() {
-    final tcontext = Translations.of(context);
-    // kav2：只为测延迟启动的服务不算已连接（aa 2026-12-09：
-    // 只有双击节点才连接，测延迟时状态栏不显示已连接/连接中）。
-    final working =
-        _working ||
-        (!Biz.isTestOnlyServiceStart &&
-            (_state == FlutterVpnServiceState.connecting ||
-                _state == FlutterVpnServiceState.disconnecting ||
-                _state == FlutterVpnServiceState.reasserting));
-    String stateTooltip = "";
-    if (working) {
-      stateTooltip = tcontext.meta.connecting;
-    } else if (_state == FlutterVpnServiceState.connected &&
-        !Biz.isTestOnlyServiceStart) {
-      stateTooltip = tcontext.meta.connected;
-    } else {
-      stateTooltip = tcontext.meta.disconnected;
-    }
-    // kav2：盾牌图标/颜色也按同一口径（aa 2026-12-09：只为测
-    // 延迟启动的服务不算已连接，盾牌也要显示红色断开态、不要绿盾）。
-    final connected =
-        _state == FlutterVpnServiceState.connected &&
-        !Biz.isTestOnlyServiceStart;
-    final ui = SettingManager.getConfig().ui;
-    final proxy = SettingManager.getConfig().proxy;
-    final (latencyText, latencyColor) =
-        ServerTableCard.latencyStyleOf(_currentServer.latency, context);
-    // kav2：状态栏延迟带 ms（表格/卡片只显示数字不带 ms）；
-    // -1 / — 不加 ms。
-    final latencySuffix = latencyText == "—" || latencyText == "-1"
-        ? latencyText
-        : "$latencyText ms";
-    final isUrltestPlaceholder =
-        _currentServer.groupid == ServerManager.getUrltestGroupId() &&
-        _currentServer.tag == kOutboundTagUrltest;
-    final serverText = _currentServer.tag.isEmpty || isUrltestPlaceholder
-        ? "未选择节点"
-        : "[${_currentServer.getShowType()}] ${_currentServer.tag} "
-              "(${_currentServer.server}:${_currentServer.serverport})";
-    // Bottom bar: tight rows, no empty lines (aa 2026-12-14). Row 1
-    // local ports, row 2 node + latency on one line, row 3 big shield
-    // before the proxy traffic, side by side with it.
-    final shieldSize = Platform.isAndroid ? 36.0 : 26.0;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            "本地:[socks:${proxy.socksLocalPort}] | [http:${proxy.httpLocalPort}]",
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: ThemeDefine.scaledFontSize(13),
-              fontWeight: ThemeDefine.kFontWeightSecondary,
-              color: ThemeDefine.webDim(context),
-            ),
-          ),
-          if (ui.showCurrentServer || ui.showLatency)
-            Text.rich(
-                TextSpan(
-                  children: [
-                    if (ui.showCurrentServer)
-                      TextSpan(
-                        text: serverText,
-                        style: TextStyle(
-                          color: ThemeDefine.bodyTextColor(context),
-                        ),
-                      ),
-                    if (ui.showLatency &&
-                        _currentServer.tag.isNotEmpty &&
-                        !isUrltestPlaceholder)
-                      TextSpan(
-                        text: " 延迟：$latencySuffix",
-                        style: TextStyle(color: latencyColor),
-                      ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: ThemeDefine.scaledFontSize(13),
-                  fontWeight: ThemeDefine.kFontWeightBody,
-                ),
-              ),
-          Row(
-            children: [
-              Tooltip(
-                message: stateTooltip,
-                child: Semantics(
-                  label: stateTooltip,
-                  button: true,
-                  enabled: !working,
-                  toggled: connected,
-                  child: IconButton(
-                    tooltip: stateTooltip,
-                    focusNode: _focusNodeSwitch,
-                    iconSize: shieldSize,
-                    padding: EdgeInsets.zero,
-                    constraints: BoxConstraints(
-                      minWidth: shieldSize + 10,
-                      minHeight: shieldSize + 10,
-                    ),
-                    style: IconButton.styleFrom(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    onPressed: working
-                        ? null
-                        : () async {
-                            // kav2 (aa 2026-12-27): feedback
-                            // the instant the shield is tapped.
-                            // _working was set without setState, so
-                            // nothing repainted until the whole
-                            // start finished seconds later.
-                            setState(() {
-                              _working = true;
-                            });
-                            // kav2 (aa 2026-12-29): let the
-                            // spinning ring actually paint before
-                            // the synchronous config build in
-                            // start() blocks the UI isolate.
-                            await WidgetsBinding.instance.endOfFrame;
-                            await onTapToggle("switch");
-                            if (mounted) {
-                              setState(() {
-                                _working = false;
-                              });
-                            }
-                          },
-                    icon: _ShieldIcon(
-                      connected: connected,
-                      working: working,
-                      size: shieldSize,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ValueListenableBuilder<String>(
-                  valueListenable: _statusTrafficNotifier,
-                  builder: (context, traffic, _) {
-                    final latencyOk =
-                        latencyText != "—" &&
-                        latencyText != "-1" &&
-                        latencyText.isNotEmpty;
-                    if (!latencyOk || traffic.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    // kav2: tap proxy traffic opens current
-                    // connections (aa 2026-12-16 needs the entry).
-                    return InkWell(
-                      onTap: onConnectionsInfoPressed,
-                      child: Text(
-                        traffic,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: ThemeDefine.scaledFontSize(13),
-                          fontWeight: ThemeDefine.kFontWeightSecondary,
-                          color: ThemeDefine.webDim(context),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Tooltip(
-                message: "测当前节点延迟",
-                child: IconButton(
-                  icon: const Icon(Icons.bolt, size: 16),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 20,
-                  ),
-                  style: IconButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: () =>
-                      _tableKey.currentState?.testCurrentServer(),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   /// kav2：列表/九宫格切换（顶栏），选择记下来下次打开还是它。
   void _setViewMode(bool isGrid) {
     if (_isGridView == isGrid) {
@@ -5298,8 +5122,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   // 信息栏B面板：顶部实时流量波浪（近60秒、实时运动）+ 图标行 + 当前连接。
   Widget _infoPanelB() {
     final ui = SettingManager.getConfig().ui;
-    final proxyCfg = SettingManager.getConfig().proxy;
-    final tunOn = SettingManager.getConfig().tun.enable;
     Widget iconRow(IconData icon, Widget content) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 7),
           child: Row(children: [
@@ -5351,11 +5173,6 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ]));
     }
 
-    final divider = Divider(
-        height: 1,
-        color: ThemeDefine.isLightTheme(context)
-            ? Colors.black.withValues(alpha: 0.06)
-            : Colors.white.withValues(alpha: 0.07));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _infoCard(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5434,102 +5251,128 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           ui.infoTodayDown, _infoGreen, _infoDownHistory),
       speedCard(Icons.arrow_upward, "上行", _infoUpSpeed, ui.infoTodayUp,
           _infoBlue, _infoUpHistory),
-      _infoCard(Column(children: [
-        iconRow(
-          Icons.schedule,
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text("运行时间 $_infoRuntimeText",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: _infoFg)),
-            Text("连接数 ${_infoConnCount.toInt()} · 内存 ${_fmtBytes(_infoMemory)}",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: _infoMuted)),
-            const SizedBox(height: 5),
-            SizedBox(
-              height: 20,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: _InfoMiniChartPainter(
-                  history: _infoConnHistory,
-                  color: const Color(0xFF2DD4BF),
-                  bars: true,
-                ),
+      // aa 2027-01-02: runtime and current-connection
+      // destination are two separate cards, not merged.
+      _infoCard(iconRow(
+        Icons.schedule,
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text("运行时间 $_infoRuntimeText",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: _infoFg)),
+          Text("连接数 ${_infoConnCount.toInt()} · 内存 ${_fmtBytes(_infoMemory)}",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: _infoMuted)),
+          const SizedBox(height: 5),
+          SizedBox(
+            height: 20,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _InfoMiniChartPainter(
+                history: _infoConnHistory,
+                color: const Color(0xFF2DD4BF),
+                bars: true,
               ),
             ),
-            const SizedBox(height: 5),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: (_infoMemory / (256 * 1024 * 1024))
-                    .clamp(0.0, 1.0)
-                    .toDouble(),
-                minHeight: 5,
-                backgroundColor: ThemeDefine.isLightTheme(context)
-                    ? Colors.black.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.10),
-                color: const Color(0xFFA78BFA),
-              ),
+          ),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: (_infoMemory / (256 * 1024 * 1024))
+                  .clamp(0.0, 1.0)
+                  .toDouble(),
+              minHeight: 5,
+              backgroundColor: ThemeDefine.isLightTheme(context)
+                  ? Colors.black.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.10),
+              color: const Color(0xFFA78BFA),
             ),
-          ]),
-        ),
-        divider,
-        iconRow(
-          Icons.alt_route,
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_ruleLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: _infoFg)),
-            const SizedBox(height: 5),
-            Builder(builder: (context) {
-              final total =
-                  ui.infoTodayProxy + ui.infoTodayDirect + ui.infoTodayBlock;
-              double frac(num v) =>
-                  total <= 0 ? 0 : (v / total).clamp(0.0, 1.0).toDouble();
-              Widget seg(double f, Color c) => Expanded(
-                    flex: (f * 1000).round().clamp(0, 1000),
-                    child: Container(height: 6, color: c),
-                  );
-              return ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: total <= 0
-                    ? Container(
-                        height: 6,
-                        color: ThemeDefine.isLightTheme(context)
-                            ? Colors.black.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.10))
-                    : Row(children: [
-                        seg(frac(ui.infoTodayProxy), _infoGreen),
-                        seg(frac(ui.infoTodayDirect), _infoBlue),
-                        seg(frac(ui.infoTodayBlock), _infoYellow),
-                      ]),
-              );
-            }),
-            const SizedBox(height: 6),
-            Wrap(spacing: 6, runSpacing: 4, children: [
-              for (final tag in [
-                "socks ${proxyCfg.socksLocalPort}",
-                "http ${proxyCfg.httpLocalPort}",
-                "TUN ${tunOn ? "开" : "关"}",
-              ])
+          ),
+        ]),
+      )),
+      // aa 2027-01-02: split info replaced by current
+      // connection destination (live counts by kind),
+      // tricolour wave; counts line only the digits
+      // change, no flashing/jumping.
+      Builder(builder: (context) {
+        var node = 0;
+        var direct = 0;
+        var block = 0;
+        for (final con in _connectionsNotifier.value) {
+          final kind = _connKind(con);
+          if (kind == "直连") {
+            direct++;
+          } else if (kind == "拦截") {
+            block++;
+          } else {
+            node++;
+          }
+        }
+        Widget count(String label, int value, Color color) => Expanded(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: ThemeDefine.isLightTheme(context)
-                        ? Colors.black.withValues(alpha: 0.06)
-                        : Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(tag,
-                      style: TextStyle(fontSize: 11, color: _infoMuted)),
-                ),
+                    width: 8,
+                    height: 8,
+                    decoration:
+                        BoxDecoration(color: color, shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Text("$label$value",
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                        fontFeatures: const [
+                          FontFeature.tabularFigures()
+                        ])),
+              ]),
+            );
+        return _infoCard(Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const Icon(Icons.alt_route, size: 18, color: _infoGreen),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("当前连接去向",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: _infoFg)),
+                      Text("现在连着的连接，分别走哪边",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              TextStyle(fontSize: 11, color: _infoMuted)),
+                    ]),
+              ),
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                      color: _infoGreen, shape: BoxShape.circle)),
+              const SizedBox(width: 4),
+              const Text("实时",
+                  style: TextStyle(fontSize: 11, color: _infoGreen)),
             ]),
-          ]),
-        ),
-      ])),
+            const SizedBox(height: 6),
+            _InfoDestinationWave(node: node, direct: direct, block: block),
+            const SizedBox(height: 8),
+            Row(children: [
+              count("节点", node, _infoGreen),
+              count("直连", direct, _infoBlue),
+              count("拦截", block, _infoYellow),
+            ]),
+          ],
+        ));
+      }),
       _infoConnectionsCard(withProcess: false),
     ]);
   }
@@ -6332,11 +6175,11 @@ class _InfoRingState extends State<_InfoRing>
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(widget.totalText,
                 style: TextStyle(
-                    fontSize: 20 * widget.size / 158,
+                    fontSize: 15 * widget.size / 158,
                     fontWeight: FontWeight.bold,
                     color: widget.fg)),
             Text("总流量",
-                style: TextStyle(fontSize: 11, color: widget.muted)),
+                style: TextStyle(fontSize: 10, color: widget.muted)),
           ]),
         ),
       ),
@@ -6387,55 +6230,34 @@ class _InfoRingPainter extends CustomPainter {
     canvas.drawCircle(center, ringR, basePaint);
     // 三色环（aa 2027-01-02）：绿=走节点、蓝=直连、黄=拦截，
     // 与图例三行同色，每段长度按该行占比；位置固定不旋转。
-    // 占比极小但有流量的留一小段可见色（整圈 4%），如直连
-    // 6.6 KB 对走节点 27.9 MB 时蓝段仍看得见；0 的不画。
-    // 其余角度按真实占比分配，百分比与流量数字不改。
-    final entries = [
-      (proxy, green),
-      (direct, blue),
-      (block, yellow),
-    ].where((e) => e.$1 > 0).toList();
-    if (entries.isNotEmpty) {
-      final sweeps = List<double>.filled(entries.length, 0);
-      if (entries.length == 1) {
-        sweeps[0] = 2 * pi;
-      } else {
-        const minSweep = 2 * pi * 0.04;
-        var remainingAngle = 2 * pi;
-        var remainingValue =
-            entries.fold<double>(0, (sum, e) => sum + e.$1);
-        final pending = List<int>.generate(entries.length, (i) => i);
-        while (pending.isNotEmpty) {
-          final small = pending
-              .where((i) =>
-                  remainingAngle * entries[i].$1 / remainingValue <
-                  minSweep)
-              .toList();
-          if (small.isEmpty) {
-            for (final i in pending) {
-              sweeps[i] = remainingAngle * entries[i].$1 / remainingValue;
-            }
-            break;
-          }
-          for (final i in small) {
-            sweeps[i] = minSweep;
-            remainingAngle -= minSweep;
-            remainingValue -= entries[i].$1;
-            pending.remove(i);
-          }
-        }
-      }
-      var start = -pi / 2;
-      for (var i = 0; i < entries.length; i++) {
-        final paint = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 17
-          ..strokeCap = StrokeCap.butt
-          ..color = entries[i].$2;
-        canvas.drawArc(Rect.fromCircle(center: center, radius: ringR),
-            start, sweeps[i], false, paint);
-        start += sweeps[i];
-      }
+    // aa 真机看到整圈全绿：直连/拦截为 0 或占比极小时原来
+    // 不画/细到看不见。现三色始终都画，每色至少留整圈
+    // 4% 可见段，其余按真实占比分配；百分比与流量数字
+    // 仍显示真实值，不改数。总量为 0 时三色等分淡显。
+    final values = [proxy, direct, block];
+    final colors = [green, blue, yellow];
+    final totalValue = values.fold<double>(0, (sum, v) => sum + v);
+    const minSweep = 2 * pi * 0.04;
+    final sweeps = totalValue <= 0
+        ? List<double>.filled(3, 2 * pi / 3)
+        : [
+            for (final v in values)
+              minSweep + (2 * pi - minSweep * 3) * v / totalValue,
+          ];
+    var start = -pi / 2;
+    for (var i = 0; i < 3; i++) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 17
+        ..strokeCap = StrokeCap.butt
+        ..color = totalValue <= 0
+            ? colors[i].withValues(alpha: 0.35)
+            : colors[i];
+      // Small gap between segments so the three colours
+      // stay distinct even when one segment is tiny.
+      canvas.drawArc(Rect.fromCircle(center: center, radius: ringR),
+          start + 0.015, sweeps[i] - 0.03, false, paint);
+      start += sweeps[i];
     }
     // 环面流光（约 3 秒一圈，跟随同一 angle 的 3 倍速）
     final sweepPaint = Paint()
@@ -6699,6 +6521,174 @@ class _InfoWavePainter extends CustomPainter {
       old.downHistory != downHistory ||
       old.upHistory != upHistory ||
       old.peakText != peakText;
+}
+
+
+// aa 2027-01-02: current-connection destination wave.
+// Green/blue/yellow segment widths are the live count
+// shares (a tiny/zero kind keeps a small visible
+// segment), flowing smoothly; counts line below does
+// not flash, only its digits change.
+class _InfoDestinationWave extends StatefulWidget {
+  const _InfoDestinationWave({
+    required this.node,
+    required this.direct,
+    required this.block,
+  });
+  final int node;
+  final int direct;
+  final int block;
+
+  @override
+  State<_InfoDestinationWave> createState() => _InfoDestinationWaveState();
+}
+
+class _InfoDestinationWaveState extends State<_InfoDestinationWave>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  double _phase = 0;
+  Duration _last = Duration.zero;
+  late List<double> _shown;
+
+  List<double> get _target {
+    final values = [widget.node, widget.direct, widget.block];
+    final total = values.fold<int>(0, (a, b) => a + b);
+    if (total <= 0) {
+      return const [1 / 3, 1 / 3, 1 / 3];
+    }
+    const minFrac = 0.04;
+    final rest = 1 - minFrac * 3;
+    return [for (final v in values) minFrac + rest * v / total];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _shown = _target;
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(seconds: 1))
+      ..addListener(_tick)
+      ..repeat();
+  }
+
+  void _tick() {
+    final now = _controller.lastElapsedDuration ?? Duration.zero;
+    var dt = (now - _last).inMicroseconds / 1000000.0;
+    _last = now;
+    if (dt < 0 || dt > 0.5) {
+      dt = 0.016;
+    }
+    _phase += dt * 2.2;
+    final target = _target;
+    final f = 1 - exp(-dt * 4);
+    for (var i = 0; i < 3; i++) {
+      _shown[i] += (target[i] - _shown[i]) * f;
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _InfoDestinationWavePainter(
+          fractions: List<double>.from(_shown),
+          phase: _phase,
+          dimmed: widget.node + widget.direct + widget.block <= 0,
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoDestinationWavePainter extends CustomPainter {
+  _InfoDestinationWavePainter({
+    required this.fractions,
+    required this.phase,
+    required this.dimmed,
+  });
+  final List<double> fractions;
+  final double phase;
+  final bool dimmed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    const colors = [
+      Color(0xFF12D98F),
+      Color(0xFF38BDF8),
+      Color(0xFFFBBF24),
+    ];
+    var x0 = 0.0;
+    for (var seg = 0; seg < 3; seg++) {
+      final x1 = seg == 2 ? size.width : x0 + fractions[seg] * size.width;
+      if (x1 - x0 >= 2) {
+        Path wavePath() {
+          final path = Path();
+          for (var x = x0; x <= x1; x += 4) {
+            final y = size.height * 0.52 -
+                sin(x * 0.045 + phase + seg * 0.9) * size.height * 0.20 -
+                sin(x * 0.11 - phase * 1.4) * size.height * 0.09;
+            if (x == x0) {
+              path.moveTo(x, y);
+            } else {
+              path.lineTo(x, y);
+            }
+          }
+          path.lineTo(x1,
+              size.height * 0.52 -
+                  sin(x1 * 0.045 + phase + seg * 0.9) * size.height * 0.20 -
+                  sin(x1 * 0.11 - phase * 1.4) * size.height * 0.09);
+          return path;
+        }
+
+        final alpha = dimmed ? 0.35 : 1.0;
+        final fill = Path.from(wavePath())
+          ..lineTo(x1, size.height)
+          ..lineTo(x0, size.height)
+          ..close();
+        canvas.drawPath(
+            fill,
+            Paint()
+              ..color = colors[seg].withValues(alpha: 0.30 * alpha));
+        canvas.drawPath(
+          wavePath(),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round
+            ..color = colors[seg].withValues(alpha: alpha),
+        );
+      }
+      x0 = x1;
+    }
+    canvas.drawLine(
+      Offset(0, size.height - 1),
+      Offset(size.width, size.height - 1),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.14)
+        ..strokeWidth = 1,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_InfoDestinationWavePainter old) =>
+      old.phase != phase ||
+      old.fractions != fractions ||
+      old.dimmed != dimmed;
 }
 
 // aa 2027-01-02: mini chart for A six cells / B bar cards.

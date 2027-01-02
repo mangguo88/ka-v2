@@ -893,7 +893,8 @@ class FlutterVpnService {
           }
           final chains = item['chains'];
           final isDirect = chains is List &&
-              chains.any((c) => c.toString() == 'direct_out');
+              chains.any((c) =>
+                  c.toString() == 'direct_out' || c.toString() == 'direct');
           final down = (item['download'] as num?) ?? 0;
           final up = (item['upload'] as num?) ?? 0;
           if (isDirect) {
