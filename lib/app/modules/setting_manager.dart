@@ -229,6 +229,19 @@ class SettingConfigItemUI {
   // kav2：右侧信息栏宽度（aa 2026-12-19：默认缩小、拖边线调宽记住）。
   int rightPanelWidth = 240;
 
+  // kav2：信息栏面板样式（aa 2027-01-02）：a=信息栏A面板（圆环占比），
+  // b=信息栏B面板（波浪曲线），信息栏顶部一键切换、记住上次选择。
+  String infoPanelStyle = "a";
+  // kav2：今日流量累计（aa 2027-01-02 信息栏A/B面板）：底层只有本次
+  // 运行总量，这里按每秒增量累加并存盘，按天清零。proxy/direct/block
+  // 为上下行合计，up/down 为今日上行/下行总量。
+  String infoTrafficDate = "";
+  int infoTodayUp = 0;
+  int infoTodayDown = 0;
+  int infoTodayProxy = 0;
+  int infoTodayDirect = 0;
+  int infoTodayBlock = 0;
+
   Map<String, dynamic> toJson() => {
     'theme': theme,
     'theme_accent': themeAccent,
@@ -245,6 +258,13 @@ class SettingConfigItemUI {
     'font_scale': fontScale,
     'toolbar_position': toolbarPosition,
     'right_panel_width': rightPanelWidth,
+    'info_panel_style': infoPanelStyle,
+    'info_traffic_date': infoTrafficDate,
+    'info_today_up': infoTodayUp,
+    'info_today_down': infoTodayDown,
+    'info_today_proxy': infoTodayProxy,
+    'info_today_direct': infoTodayDirect,
+    'info_today_block': infoTodayBlock,
     'auto_orientation': autoOrientation,
     'hide_dock_icon': hideDockIcon,
     'exclude_from_recent': excludeFromRecent,
@@ -284,6 +304,16 @@ class SettingConfigItemUI {
     // kav2：工具栏位置只认 top/left，非法值回落到 left。
     toolbarPosition = map["toolbar_position"] ?? "left";
     rightPanelWidth = (map["right_panel_width"] as num?)?.toInt() ?? 240;
+    infoPanelStyle = map["info_panel_style"] ?? "a";
+    if (infoPanelStyle != "a" && infoPanelStyle != "b") {
+      infoPanelStyle = "a";
+    }
+    infoTrafficDate = map["info_traffic_date"] ?? "";
+    infoTodayUp = (map["info_today_up"] as num?)?.toInt() ?? 0;
+    infoTodayDown = (map["info_today_down"] as num?)?.toInt() ?? 0;
+    infoTodayProxy = (map["info_today_proxy"] as num?)?.toInt() ?? 0;
+    infoTodayDirect = (map["info_today_direct"] as num?)?.toInt() ?? 0;
+    infoTodayBlock = (map["info_today_block"] as num?)?.toInt() ?? 0;
     if (toolbarPosition != "top" && toolbarPosition != "left") {
       toolbarPosition = "left";
     }

@@ -233,6 +233,20 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
   final ValueNotifier<String> _statusTrafficNotifier =
       ValueNotifier<String>("");
 
+  // kav2：信息栏A/B面板实时数据（aa 2027-01-02）。_updateConnections
+  // 每秒更新一次真实计数并 _infoTick++，A/B 两套面板共用同一份数据，
+  // 切换只是换样子、数字不重置。速度/连接数/内存为底层真计数；
+  // 今日累计按每秒增量累加存设置、按天清零（见 setting_manager）。
+  final ValueNotifier<int> _infoTick = ValueNotifier<int>(0);
+  num _infoUpSpeed = 0;
+  num _infoDownSpeed = 0;
+  num _infoConnCount = 0;
+  num _infoMemory = 0;
+  final List<num> _infoDownHistory = [];
+  final List<num> _infoUpHistory = [];
+  final Map<String, num> _infoBlockSeen = {};
+  int _infoSaveCounter = 0;
+
   Timer? _timerStateChecker;
   Timer? _timerConnectToCore;
   Timer? _timerCurrentUrltest;
@@ -835,10 +849,78 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
           // kav2: only proxy traffic shown (aa 2026-12-13).
           "↓${ProxyConfUtils.convertTrafficToStringDouble(proxyDown)}/s";
     }
+    // kav2：信息栏A/B面板今日累计（aa 2027-01-02）。用与底部栏同一份
+    // 每秒增量累加：今日上/下行、走节点（总量-直连）、直连；拦截量
+    // 底层无总量，按连接 chains 含 block/reject 的连接字节增量累加。
+    // 按天清零；每 10 秒存一次盘，避免每秒写设置文件。
+    final uiCfg = SettingManager.getConfig().ui;
+    final today = DateTime.now().toString().substring(0, 10);
+    if (uiCfg.infoTrafficDate != today) {
+      uiCfg.infoTrafficDate = today;
+      uiCfg.infoTodayUp = 0;
+      uiCfg.infoTodayDown = 0;
+      uiCfg.infoTodayProxy = 0;
+      uiCfg.infoTodayDirect = 0;
+      uiCfg.infoTodayBlock = 0;
+      _infoBlockSeen.clear();
+    }
+    if (_prevUpTotal >= 0 &&
+        _prevDownTotal >= 0 &&
+        _prevUpDirect >= 0 &&
+        _prevDownDirect >= 0) {
+      final dUp = (con.uploadTotal - _prevUpTotal).clamp(0, 1 << 62);
+      final dDown = (con.downloadTotal - _prevDownTotal).clamp(0, 1 << 62);
+      final dDirect =
+          ((con.uploadTotalDirect - _prevUpDirect).clamp(0, 1 << 62)) +
+              ((con.downloadTotalDirect - _prevDownDirect).clamp(0, 1 << 62));
+      uiCfg.infoTodayUp += dUp.toInt();
+      uiCfg.infoTodayDown += dDown.toInt();
+      uiCfg.infoTodayDirect += dDirect.toInt();
+      uiCfg.infoTodayProxy +=
+          ((dUp + dDown - dDirect).clamp(0, 1 << 62)).toInt();
+      final aliveBlock = <String>{};
+      for (final c in con.connectionsIn) {
+        final blocked = c.chains.any((e) {
+          final s = e.toLowerCase();
+          return s.contains("block") || s.contains("reject");
+        });
+        if (!blocked || c.id.isEmpty) {
+          continue;
+        }
+        aliveBlock.add(c.id);
+        final bytes = c.upload + c.download;
+        final prev = _infoBlockSeen[c.id];
+        if (prev != null && bytes > prev) {
+          uiCfg.infoTodayBlock += (bytes - prev).toInt();
+        }
+        _infoBlockSeen[c.id] = bytes;
+      }
+      _infoBlockSeen.removeWhere((id, _) => !aliveBlock.contains(id));
+      if (++_infoSaveCounter >= 10) {
+        _infoSaveCounter = 0;
+        SettingManager.setDirty(true);
+        SettingManager.save();
+      }
+    }
     _prevUpTotal = con.uploadTotal;
     _prevDownTotal = con.downloadTotal;
     _prevUpDirect = con.uploadTotalDirect;
     _prevDownDirect = con.downloadTotalDirect;
+
+    // kav2：信息栏A/B面板每秒真计数与近 60 秒速度历史（aa 2027-01-02）。
+    _infoUpSpeed = con.uploadSpeed;
+    _infoDownSpeed = con.downloadSpeed;
+    _infoConnCount = con.connectionsInCount;
+    _infoMemory = con.memory;
+    _infoDownHistory.add(con.downloadSpeed);
+    _infoUpHistory.add(con.uploadSpeed);
+    while (_infoDownHistory.length > 60) {
+      _infoDownHistory.removeAt(0);
+    }
+    while (_infoUpHistory.length > 60) {
+      _infoUpHistory.removeAt(0);
+    }
+    _infoTick.value++;
 
     if (SettingManager.getConfig().dev.devMode) {
       _widgetOptions.memoryInfo!.notifier.value =
@@ -887,6 +969,23 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     _prevUpDirect = -1;
     _prevDownDirect = -1;
     _statusTrafficNotifier.value = "";
+    // kav2：信息栏A/B面板断开后速度落 0、波浪变平、连接数清零，
+    // 今日累计保留（aa 2027-01-02）；顺手把今日累计存盘。
+    _infoUpSpeed = 0;
+    _infoDownSpeed = 0;
+    _infoConnCount = 0;
+    _infoDownHistory.add(0);
+    _infoUpHistory.add(0);
+    while (_infoDownHistory.length > 60) {
+      _infoDownHistory.removeAt(0);
+    }
+    while (_infoUpHistory.length > 60) {
+      _infoUpHistory.removeAt(0);
+    }
+    _infoBlockSeen.clear();
+    _infoTick.value++;
+    SettingManager.setDirty(true);
+    SettingManager.save();
     resetWidgetNotifier();
   }
 
@@ -4413,7 +4512,10 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // aa 2027-01-02 (v87): glass folded strip narrower so
     // the fold icon sits close to the right scrollbar
     // (about a 6px gap); saved width goes to the table.
-    final double foldedWidth = glassFlush ? 20 : 36;
+    // aa 2027-01-02 (v88): 20 was too narrow and clipped
+    // half the fold button; 28 shows the whole chevron
+    // centred with a small right margin, gap unchanged.
+    final double foldedWidth = glassFlush ? 28 : 36;
     final double totalWidth = _rightPanelFolded
         ? foldedWidth
         : (glassFlush ? _rightPanelWidth! : 8 + _rightPanelWidth!);
@@ -4468,6 +4570,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
             child: Column(
               children: [
                 IconButton(
+                  // aa 2027-01-02 (v88): whole fold button
+                  // visible, centred in the strip, not clipped.
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 28, minHeight: 36),
                   icon: const Icon(
                     Icons.chevron_left,
                     size: 20,
@@ -4634,6 +4741,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   ),
                 ),
               ),
+              // kav2：信息栏A/B面板一键切换（aa 2027-01-02）：
+              // 点一下立刻换、不用进设置不用重启、记住上次选择；
+              // 最右边折叠按键依然保留、全部显示。只 A 深色玻璃。
+              if (ThemeDefine.appearanceLayout == "glass")
+                _infoPanelSwitch(),
               // aa 2026-12-31: fold icon always shown, no
               // background frame.
               Container(
@@ -4652,7 +4764,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 onPressed: () {
                   // 窗口相应收回展开时加的宽度，表格宽度不变。
                   final double deltaWidth =
-                      (ThemeDefine.appearanceLayout == "glass" ? 20 : 36) -
+                      (ThemeDefine.appearanceLayout == "glass" ? 28 : 36) -
                           (ThemeDefine.appearanceLayout == "glass"
                               ? _rightPanelWidth!
                               : 8 + _rightPanelWidth!);
@@ -4705,8 +4817,79 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     );
   }
 
+  // kav2：信息栏A面板｜B面板切换键（aa 2027-01-02），当前用的亮绿。
+  Widget _infoPanelSwitch() {
+    final style = SettingManager.getConfig().ui.infoPanelStyle;
+    final light = ThemeDefine.isLightTheme(context);
+    Widget seg(String value, String label) {
+      final on = style == value;
+      return InkWell(
+        onTap: () {
+          if (on) {
+            return;
+          }
+          SettingManager.getConfig().ui.infoPanelStyle = value;
+          SettingManager.setDirty(true);
+          SettingManager.save();
+          setState(() {});
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          color: on
+              ? ThemeDefine.panelColor(const Color(0xFF12D98F))
+              : Colors.transparent,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: on
+                  ? const Color(0xFF04231A)
+                  : (light
+                      ? const Color(0xFF3D5A4E)
+                      : ThemeDefine.panelColor(const Color(0xFF9FD8C3))),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: light
+            ? Colors.black.withValues(alpha: 0.05)
+            : Colors.white.withValues(alpha: 0.08),
+        border: Border.all(
+            color: ThemeDefine.panelColor(const Color(0x7312D98F))),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(7),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          seg("a", "A 面板"),
+          seg("b", "B 面板"),
+        ]),
+      ),
+    );
+  }
+
   List<Widget> _buildRightPanelBody() {
     final glass = ThemeDefine.appearanceLayout == "glass";
+    // kav2：A 深色玻璃信息栏图形化（aa 2027-01-02）：信息栏A面板
+    // （圆环占比）/ 信息栏B面板（波浪曲线）一键切换、数据每秒实时
+    // 跟随真实计数；其他主题保持原样不变。
+    if (glass) {
+      return [
+        ValueListenableBuilder<int>(
+          valueListenable: _infoTick,
+          builder: (context, _, _) =>
+              SettingManager.getConfig().ui.infoPanelStyle == "b"
+                  ? _infoPanelB()
+                  : _infoPanelA(),
+        ),
+        const SizedBox(height: 10),
+      ];
+    }
     final rowStyle = TextStyle(height: glass ? 1.3 : null);
     final ui = SettingManager.getConfig().ui;
     return [
@@ -4745,6 +4928,451 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
         ),
       ]),
     ];
+  }
+
+  // ---- kav2 信息栏A/B面板（aa 2027-01-02）----
+  // 两套共用同一份每秒真计数（_infoTick 驱动重建），切换只换样子。
+  Color get _infoFg => ThemeDefine.isLightTheme(context)
+      ? const Color(0xFF1E2E28)
+      : const Color(0xFFEAFFF5);
+  Color get _infoMuted => ThemeDefine.isLightTheme(context)
+      ? const Color(0xFF5A7268)
+      : ThemeDefine.panelColor(const Color(0xFF9FD8C3));
+  static const Color _infoGreen = Color(0xFF12D98F);
+  static const Color _infoBlue = Color(0xFF38BDF8);
+  static const Color _infoYellow = Color(0xFFFBBF24);
+
+  Widget _infoCard(Widget child) {
+    final light = ThemeDefine.isLightTheme(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: light
+            ? Colors.white.withValues(alpha: 0.55)
+            : Colors.white.withValues(alpha: 0.06),
+        border: Border.all(
+            color: light
+                ? Colors.black.withValues(alpha: 0.08)
+                : Colors.white.withValues(alpha: 0.09)),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: child,
+    );
+  }
+
+  String _fmtBytes(num v) =>
+      ProxyConfUtils.convertTrafficToStringDouble(v);
+  String _fmtSpeed(num v) => "${_fmtBytes(v)}/s";
+  String get _infoLatencyText => _currentServer.latency.isEmpty
+      ? "—"
+      : "${_currentServer.latency} ms";
+  String get _infoRuntimeText {
+    final v = _widgetOptions.runtimeInfo?.notifier.value ?? "";
+    return v.isEmpty ? "0:00:00" : v;
+  }
+
+  String _connKind(ConnectionIn con) {
+    for (final e in con.chains) {
+      final s = e.toLowerCase();
+      if (s.contains("block") || s.contains("reject")) {
+        return "拦截";
+      }
+      if (s == "direct" || s.contains("direct")) {
+        return "直连";
+      }
+    }
+    return "走节点";
+  }
+
+  List<ConnectionIn> get _sortedConnections {
+    final list = List<ConnectionIn>.from(_connectionsNotifier.value);
+    list.sort((a, b) =>
+        (b.upload + b.download).compareTo(a.upload + a.download));
+    return list;
+  }
+
+  Widget _infoConnectionsCard({required bool withProcess}) {
+    final conns = _sortedConnections;
+    return _infoCard(Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text("当前连接 · ${conns.length} 条",
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.bold, color: _infoFg)),
+        const SizedBox(height: 6),
+        if (conns.isEmpty)
+          Text("暂无连接", style: TextStyle(fontSize: 12, color: _infoMuted)),
+        for (final con in conns) ...[
+          Builder(builder: (context) {
+            final meta = con.metadata;
+            final host =
+                meta.host.isNotEmpty ? meta.host : meta.destinationIP;
+            final process = meta.processPath.isNotEmpty
+                ? meta.processPath.split(RegExp(r"[\\/]")).last
+                : meta.packageName;
+            final kind = _connKind(con);
+            final kindColor = kind == "直连"
+                ? _infoBlue
+                : kind == "拦截"
+                    ? _infoYellow
+                    : _infoGreen;
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        host.isEmpty
+                            ? "—"
+                            : (meta.destinationPort.isEmpty
+                                ? host
+                                : "$host:${meta.destinationPort}"),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: _infoFg),
+                      ),
+                      Text(
+                        withProcess && process.isNotEmpty
+                            ? "$process · $kind"
+                            : kind,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: kindColor),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(_fmtBytes(con.upload + con.download),
+                    style: TextStyle(fontSize: 12, color: _infoMuted)),
+              ]),
+            );
+          }),
+          Divider(
+              height: 1,
+              color: ThemeDefine.isLightTheme(context)
+                  ? Colors.black.withValues(alpha: 0.06)
+                  : Colors.white.withValues(alpha: 0.07)),
+        ],
+      ],
+    ));
+  }
+
+  // 信息栏A面板：今日流量去向圆环 + 当前节点（延迟上方）+ 六格 + 当前连接。
+  Widget _infoPanelA() {
+    final ui = SettingManager.getConfig().ui;
+    final proxy = ui.infoTodayProxy;
+    final direct = ui.infoTodayDirect;
+    final block = ui.infoTodayBlock;
+    final total = proxy + direct + block;
+    String pct(num v) =>
+        total <= 0 ? "0%" : "${(v * 100 / total).round()}%";
+    final proxyCfg = SettingManager.getConfig().proxy;
+    Widget legend(Color color, String name, num v) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(children: [
+            Container(
+                width: 9,
+                height: 9,
+                decoration:
+                    BoxDecoration(color: color, shape: BoxShape.circle)),
+            const SizedBox(width: 7),
+            Text("$name ${pct(v)}",
+                style: TextStyle(fontSize: 12.5, color: _infoFg)),
+            const Spacer(),
+            Text(_fmtBytes(v),
+                style: TextStyle(fontSize: 12.5, color: _infoMuted)),
+          ]),
+        );
+    Widget cell(String label, String value, {Color? valueColor}) =>
+        Expanded(
+          child: Container(
+            margin: const EdgeInsets.all(3),
+            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+            decoration: BoxDecoration(
+              color: ThemeDefine.isLightTheme(context)
+                  ? Colors.white.withValues(alpha: 0.55)
+                  : Colors.white.withValues(alpha: 0.06),
+              border: Border.all(
+                  color: ThemeDefine.isLightTheme(context)
+                      ? Colors.black.withValues(alpha: 0.08)
+                      : Colors.white.withValues(alpha: 0.09)),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: TextStyle(fontSize: 11, color: _infoMuted)),
+                const SizedBox(height: 2),
+                Text(value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: valueColor ?? _infoFg)),
+              ],
+            ),
+          ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _infoCard(Column(children: [
+        Text("今日流量去向",
+            style: TextStyle(fontSize: 12, color: _infoMuted)),
+        const SizedBox(height: 4),
+        _InfoRing(
+          proxy: proxy.toDouble(),
+          direct: direct.toDouble(),
+          block: block.toDouble(),
+          totalText: _fmtBytes(total),
+          speed: (_infoUpSpeed + _infoDownSpeed).toDouble(),
+          fg: _infoFg,
+          muted: _infoMuted,
+          light: ThemeDefine.isLightTheme(context),
+        ),
+        const SizedBox(height: 6),
+        legend(_infoGreen, "走节点", proxy),
+        legend(_infoBlue, "直连", direct),
+        legend(_infoYellow, "拦截", block),
+      ])),
+      // 当前节点栏在延迟栏上方（aa 2027-01-02）。
+      _infoCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("当前节点",
+              style: TextStyle(fontSize: 11, color: _infoMuted)),
+          const SizedBox(height: 3),
+          Row(children: [
+            if (_currentServer.tag.isNotEmpty) ...[
+              ServerFlag(
+                tag: _currentServer.tag,
+                server: _currentServer.server,
+                outletRegion: _currentServer.outletregion,
+                height: 14,
+                fallbackColor: _infoFg,
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              child: Text(
+                  _currentServer.tag.isEmpty
+                      ? "未选择"
+                      : _currentServer.tag,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _infoFg)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            Text("分流",
+                style: TextStyle(fontSize: 12, color: _infoMuted)),
+            const Spacer(),
+            Text(_ruleLabel,
+                style: TextStyle(fontSize: 12.5, color: _infoFg)),
+          ]),
+          const SizedBox(height: 3),
+          Row(children: [
+            Text("端口",
+                style: TextStyle(fontSize: 12, color: _infoMuted)),
+            const Spacer(),
+            Text("${proxyCfg.socksLocalPort} / ${proxyCfg.httpLocalPort}",
+                style: TextStyle(fontSize: 12.5, color: _infoFg)),
+          ]),
+        ],
+      )),
+      const SizedBox(height: 7),
+      Row(children: [
+        cell("延迟", _infoLatencyText, valueColor: _infoGreen),
+        cell("连接数", "${_infoConnCount.toInt()}"),
+      ]),
+      Row(children: [
+        cell("↓ 下行", _fmtSpeed(_infoDownSpeed)),
+        cell("↑ 上行", _fmtSpeed(_infoUpSpeed)),
+      ]),
+      Row(children: [
+        cell("运行时间", _infoRuntimeText),
+        cell("内存", _fmtBytes(_infoMemory)),
+      ]),
+      _infoConnectionsCard(withProcess: true),
+    ]);
+  }
+
+  // 信息栏B面板：顶部实时流量波浪（近60秒、实时运动）+ 图标行 + 当前连接。
+  Widget _infoPanelB() {
+    final ui = SettingManager.getConfig().ui;
+    final proxyCfg = SettingManager.getConfig().proxy;
+    final tunOn = SettingManager.getConfig().tun.enable;
+    final raw = _currentServer.raw;
+    String transport = "";
+    String tlsText = "";
+    if (raw is Map) {
+      final t = raw["transport"];
+      if (t is Map && (t["type"] ?? "").toString().isNotEmpty) {
+        transport = t["type"].toString();
+      }
+      final tls = raw["tls"];
+      if (tls is Map) {
+        if (tls["reality"] is Map &&
+            (tls["reality"] as Map)["enabled"] == true) {
+          tlsText = "reality";
+        } else if (tls["enabled"] == true) {
+          tlsText = "tls";
+        }
+      }
+    }
+    final protoParts = <String>[
+      if (_currentServer.type.isNotEmpty) _currentServer.getShowType(),
+      if (transport.isNotEmpty) transport,
+      if (tlsText.isNotEmpty) tlsText,
+      _connectedNow ? "已连接" : "未连接",
+    ];
+    Widget iconRow(IconData icon, Widget content) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(children: [
+            Icon(icon, size: 18, color: _infoMuted),
+            const SizedBox(width: 10),
+            Expanded(child: content),
+          ]),
+        );
+    Widget speedRow(IconData icon, String label, num speed, num today) {
+      final frac = (speed / (1024 * 1024)).clamp(0.0, 1.0).toDouble();
+      return iconRow(
+        icon,
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text("$label ${_fmtSpeed(speed)}",
+                style: TextStyle(fontSize: 13, color: _infoFg)),
+            const Spacer(),
+            Text("今日 ${_fmtBytes(today)}",
+                style: TextStyle(fontSize: 11, color: _infoMuted)),
+          ]),
+          const SizedBox(height: 5),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: frac,
+              minHeight: 5,
+              backgroundColor: ThemeDefine.isLightTheme(context)
+                  ? Colors.black.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.10),
+              color: _infoGreen,
+            ),
+          ),
+        ]),
+      );
+    }
+
+    final divider = Divider(
+        height: 1,
+        color: ThemeDefine.isLightTheme(context)
+            ? Colors.black.withValues(alpha: 0.06)
+            : Colors.white.withValues(alpha: 0.07));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _infoCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("实时流量（近 60 秒）",
+              style: TextStyle(fontSize: 12, color: _infoMuted)),
+          const SizedBox(height: 6),
+          _InfoWave(
+            downHistory: List<num>.from(_infoDownHistory),
+            upHistory: List<num>.from(_infoUpHistory),
+            downSpeed: _infoDownSpeed.toDouble(),
+            upSpeed: _infoUpSpeed.toDouble(),
+          ),
+          const SizedBox(height: 6),
+          Row(children: [
+            Text("↓ 下行 ${_fmtSpeed(_infoDownSpeed)}",
+                style: TextStyle(fontSize: 12.5, color: _infoGreen)),
+            const Spacer(),
+            Text("↑ 上行 ${_fmtSpeed(_infoUpSpeed)}",
+                style: TextStyle(fontSize: 12.5, color: _infoBlue)),
+          ]),
+          const SizedBox(height: 3),
+          Row(children: [
+            Text("今日总量",
+                style: TextStyle(fontSize: 12, color: _infoMuted)),
+            const Spacer(),
+            Text(
+                "↓${_fmtBytes(ui.infoTodayDown)}  ↑${_fmtBytes(ui.infoTodayUp)}",
+                style: TextStyle(fontSize: 12.5, color: _infoFg)),
+          ]),
+        ],
+      )),
+      _infoCard(Column(children: [
+        Row(children: [
+          if (_currentServer.tag.isNotEmpty) ...[
+            ServerFlag(
+              tag: _currentServer.tag,
+              server: _currentServer.server,
+              outletRegion: _currentServer.outletregion,
+              height: 14,
+              fallbackColor: _infoFg,
+            ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    _currentServer.tag.isEmpty
+                        ? "未选择"
+                        : _currentServer.tag,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _infoFg)),
+                Text(protoParts.join(" · "),
+                    style: TextStyle(fontSize: 11, color: _infoMuted)),
+              ],
+            ),
+          ),
+          Text(_infoLatencyText,
+              style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: _infoGreen)),
+        ]),
+        divider,
+        speedRow(Icons.arrow_downward, "下行", _infoDownSpeed,
+            ui.infoTodayDown),
+        divider,
+        speedRow(Icons.arrow_upward, "上行", _infoUpSpeed, ui.infoTodayUp),
+        divider,
+        iconRow(
+          Icons.schedule,
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text("运行时间 $_infoRuntimeText",
+                style: TextStyle(fontSize: 13, color: _infoFg)),
+            Text("连接数 ${_infoConnCount.toInt()} · 内存 ${_fmtBytes(_infoMemory)}",
+                style: TextStyle(fontSize: 11, color: _infoMuted)),
+          ]),
+        ),
+        divider,
+        iconRow(
+          Icons.alt_route,
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_ruleLabel,
+                style: TextStyle(fontSize: 13, color: _infoFg)),
+            Text(
+                "socks:${proxyCfg.socksLocalPort} · http:${proxyCfg.httpLocalPort} · TUN ${tunOn ? "开" : "关"}",
+                style: TextStyle(fontSize: 11, color: _infoMuted)),
+          ]),
+        ),
+      ])),
+      _infoConnectionsCard(withProcess: false),
+    ]);
   }
 
   Widget _connectionItem(ConnectionIn con) {
@@ -5438,4 +6066,359 @@ class _MiniSwitch extends StatelessWidget {
       ),
     );
   }
+}
+
+// kav2：信息栏A面板顶部圆环运动（aa 2027-01-02）：三色光点沿虚线
+// 轨道绕行、环面流光扫过、中心呼吸发光；流量大时转快光晕亮，
+// 没流量时变慢变暗。绿/蓝/黄三段比例固定不旋转、随占比平滑变化。
+class _InfoRing extends StatefulWidget {
+  const _InfoRing({
+    required this.proxy,
+    required this.direct,
+    required this.block,
+    required this.totalText,
+    required this.speed,
+    required this.fg,
+    required this.muted,
+    required this.light,
+  });
+  final double proxy;
+  final double direct;
+  final double block;
+  final String totalText;
+  final double speed;
+  final Color fg;
+  final Color muted;
+  final bool light;
+
+  @override
+  State<_InfoRing> createState() => _InfoRingState();
+}
+
+class _InfoRingState extends State<_InfoRing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  double _angle = 0;
+  Duration _last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(seconds: 1))
+      ..addListener(_tick)
+      ..repeat();
+  }
+
+  void _tick() {
+    final now = _controller.lastElapsedDuration ?? Duration.zero;
+    var dt = (now - _last).inMicroseconds / 1000000.0;
+    _last = now;
+    if (dt < 0 || dt > 0.5) {
+      dt = 0.016;
+    }
+    // 约 9 秒一圈打底；速度越快转得越快（最高约 3 倍）。
+    final boost = (widget.speed / (512 * 1024)).clamp(0.0, 2.0);
+    _angle += dt * (2 * pi / 9) * (0.35 + boost);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final glow = (widget.speed / (512 * 1024)).clamp(0.15, 1.0).toDouble();
+    return SizedBox(
+      width: 158,
+      height: 158,
+      child: CustomPaint(
+        painter: _InfoRingPainter(
+          proxy: widget.proxy,
+          direct: widget.direct,
+          block: widget.block,
+          angle: _angle,
+          glow: glow,
+          light: widget.light,
+        ),
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(widget.totalText,
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: widget.fg)),
+            Text("总流量",
+                style: TextStyle(fontSize: 11, color: widget.muted)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoRingPainter extends CustomPainter {
+  _InfoRingPainter({
+    required this.proxy,
+    required this.direct,
+    required this.block,
+    required this.angle,
+    required this.glow,
+    required this.light,
+  });
+  final double proxy;
+  final double direct;
+  final double block;
+  final double angle;
+  final double glow;
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final orbitR = size.width / 2 - 6;
+    final ringR = orbitR - 16;
+    const green = Color(0xFF12D98F);
+    const blue = Color(0xFF38BDF8);
+    const yellow = Color(0xFFFBBF24);
+    // 虚线轨道
+    final orbitPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = green.withValues(alpha: light ? 0.35 : 0.45);
+    for (var a = 0.0; a < 2 * pi; a += 0.16) {
+      canvas.drawArc(Rect.fromCircle(center: center, radius: orbitR), a,
+          0.08, false, orbitPaint);
+    }
+    // 圆环底
+    final basePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 17
+      ..color = light
+          ? Colors.black.withValues(alpha: 0.07)
+          : Colors.white.withValues(alpha: 0.08);
+    canvas.drawCircle(center, ringR, basePaint);
+    // 三段占比（位置固定不旋转）
+    final total = proxy + direct + block;
+    if (total > 0) {
+      var start = -pi / 2;
+      for (final (value, color) in [
+        (proxy, green),
+        (direct, blue),
+        (block, yellow),
+      ]) {
+        if (value <= 0) {
+          continue;
+        }
+        final sweep = 2 * pi * value / total;
+        final paint = Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 17
+          ..strokeCap = StrokeCap.butt
+          ..color = color;
+        canvas.drawArc(Rect.fromCircle(center: center, radius: ringR),
+            start, sweep, false, paint);
+        start += sweep;
+      }
+    }
+    // 环面流光（约 3 秒一圈，跟随同一 angle 的 3 倍速）
+    final sweepPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 17
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: 0.35 * glow + 0.08);
+    canvas.drawArc(Rect.fromCircle(center: center, radius: ringR),
+        angle * 3, 0.55, false, sweepPaint);
+    // 三色光点绕行
+    for (final (offset, color) in [
+      (0.0, green),
+      (2 * pi / 3, blue),
+      (4 * pi / 3, yellow),
+    ]) {
+      final a = angle + offset - pi / 2;
+      final pos =
+          center + Offset(cos(a) * orbitR, sin(a) * orbitR);
+      canvas.drawCircle(
+          pos,
+          8,
+          Paint()
+            ..color = color.withValues(alpha: 0.35 * glow)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawCircle(pos, 4.5, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_InfoRingPainter old) =>
+      old.angle != angle ||
+      old.proxy != proxy ||
+      old.direct != direct ||
+      old.block != block ||
+      old.glow != glow ||
+      old.light != light;
+}
+
+// kav2：信息栏B面板顶部波浪曲线（aa 2027-01-02）：近 60 秒真实
+// 上下行速度，波浪持续向左流动、右边冒出新数据；速度越快波峰
+// 越高，没流量变平贴底；线头圆点跟当前速度浮动。
+class _InfoWave extends StatefulWidget {
+  const _InfoWave({
+    required this.downHistory,
+    required this.upHistory,
+    required this.downSpeed,
+    required this.upSpeed,
+  });
+  final List<num> downHistory;
+  final List<num> upHistory;
+  final double downSpeed;
+  final double upSpeed;
+
+  @override
+  State<_InfoWave> createState() => _InfoWaveState();
+}
+
+class _InfoWaveState extends State<_InfoWave>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  double _phase = 0;
+  Duration _last = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+        vsync: this, duration: const Duration(seconds: 1))
+      ..addListener(_tick)
+      ..repeat();
+  }
+
+  void _tick() {
+    final now = _controller.lastElapsedDuration ?? Duration.zero;
+    var dt = (now - _last).inMicroseconds / 1000000.0;
+    _last = now;
+    if (dt < 0 || dt > 0.5) {
+      dt = 0.016;
+    }
+    // 每秒左移一个数据点；有流量时流动感更明显。
+    final boost =
+        ((widget.downSpeed + widget.upSpeed) / (512 * 1024)).clamp(0.0, 1.0);
+    _phase = (_phase + dt * (0.6 + boost)) % 1.0;
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 74,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _InfoWavePainter(
+          downHistory: widget.downHistory,
+          upHistory: widget.upHistory,
+          phase: _phase,
+        ),
+      ),
+    );
+  }
+}
+
+class _InfoWavePainter extends CustomPainter {
+  _InfoWavePainter({
+    required this.downHistory,
+    required this.upHistory,
+    required this.phase,
+  });
+  final List<num> downHistory;
+  final List<num> upHistory;
+  final double phase;
+
+  void _drawSeries(Canvas canvas, Size size, List<num> history,
+      Color color, double maxV) {
+    if (history.isEmpty) {
+      return;
+    }
+    // 不足 60 点时左边补 0，右边对齐最新数据。
+    final pts = <double>[
+      for (var i = history.length; i < 60; i++) 0,
+      for (final v in history) v.toDouble(),
+    ];
+    final stepX = size.width / 59;
+    Offset pointAt(int i, double frac) {
+      final x = (i - frac) * stepX;
+      final y = size.height - 4 - (pts[i] / maxV) * (size.height - 14);
+      return Offset(x, y.clamp(2, size.height - 2));
+    }
+
+    final path = Path();
+    for (var i = 0; i < pts.length; i++) {
+      final p = pointAt(i, phase);
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        final prev = pointAt(i - 1, phase);
+        final mid = Offset((prev.dx + p.dx) / 2, (prev.dy + p.dy) / 2);
+        path.quadraticBezierTo(prev.dx, prev.dy, mid.dx, mid.dy);
+        if (i == pts.length - 1) {
+          path.lineTo(p.dx, p.dy);
+        }
+      }
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+        fill, Paint()..color = color.withValues(alpha: 0.14));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..color = color,
+    );
+    // 线头圆点跟当前速度浮动
+    final head = pointAt(pts.length - 1, phase);
+    canvas.drawCircle(
+        head,
+        6,
+        Paint()
+          ..color = color.withValues(alpha: 0.35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawCircle(head, 3, Paint()..color = color);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    var maxV = 64 * 1024.0;
+    for (final v in [...downHistory, ...upHistory]) {
+      if (v > maxV) {
+        maxV = v.toDouble();
+      }
+    }
+    _drawSeries(canvas, size, downHistory, const Color(0xFF12D98F), maxV);
+    _drawSeries(canvas, size, upHistory, const Color(0xFF38BDF8), maxV);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_InfoWavePainter old) =>
+      old.phase != phase ||
+      old.downHistory != downHistory ||
+      old.upHistory != upHistory;
 }
