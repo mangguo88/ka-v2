@@ -4410,8 +4410,12 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     // info panel, so the drag handle overlays the seam
     // instead of taking an 8px gap; other themes unchanged.
     final bool glassFlush = ThemeDefine.appearanceLayout == "glass";
+    // aa 2027-01-02 (v87): glass folded strip narrower so
+    // the fold icon sits close to the right scrollbar
+    // (about a 6px gap); saved width goes to the table.
+    final double foldedWidth = glassFlush ? 20 : 36;
     final double totalWidth = _rightPanelFolded
-        ? 36
+        ? foldedWidth
         : (glassFlush ? _rightPanelWidth! : 8 + _rightPanelWidth!);
     final double tableFullWidth = (leftToolbar ? 64 : 0) + 751;
     // kav2 (aa 2026-12-28): 折叠符号始终贴最右展示，
@@ -4431,7 +4435,7 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
     }
     final Widget panel = _rightPanelFolded
         ? Container(
-            width: 36,
+            width: foldedWidth,
             decoration: BoxDecoration(
               // aa 2026-12-31: folded strip keeps the node
               // panel colour in A, not grey.
@@ -4473,7 +4477,8 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                   onPressed: () {
                     // 窗口向右变宽 (8+栏宽-36)，表格不被挤。
                     final double deltaWidth =
-                        (glassFlush ? _rightPanelWidth! : 8 + _rightPanelWidth!) - 36;
+                        (glassFlush ? _rightPanelWidth! : 8 + _rightPanelWidth!) -
+                            foldedWidth;
                     setState(() {
                       _rightPanelFolded = false;
                       _rightPanelForceFull = true;
@@ -4646,10 +4651,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                 tooltip: "折叠",
                 onPressed: () {
                   // 窗口相应收回展开时加的宽度，表格宽度不变。
-                  final double deltaWidth = 36 -
-                      (ThemeDefine.appearanceLayout == "glass"
-                          ? _rightPanelWidth!
-                          : 8 + _rightPanelWidth!);
+                  final double deltaWidth =
+                      (ThemeDefine.appearanceLayout == "glass" ? 20 : 36) -
+                          (ThemeDefine.appearanceLayout == "glass"
+                              ? _rightPanelWidth!
+                              : 8 + _rightPanelWidth!);
                   setState(() {
                     _rightPanelFolded = true;
                     _rightPanelForceFull = false;

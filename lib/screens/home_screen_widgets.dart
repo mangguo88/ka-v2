@@ -8911,7 +8911,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         interactive: true,
                         // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
-                        crossAxisMargin: _glass ? -11 : -5,
+                        crossAxisMargin: _glass ? -13 : -5,
                         thickness: 8,
                         // aa 2026-12-31: bottom/right scrollbars
                         // same size, long square bars (no round).
@@ -8935,7 +8935,7 @@ class ServerTableCardState extends State<ServerTableCard> {
                         interactive: true,
                         // kav2：右侧滑动条往右挪 5px 进面板边距里，
                         // 不盖节点信息（aa 2026-12-15）。
-                        crossAxisMargin: _glass ? -11 : -5,
+                        crossAxisMargin: _glass ? -13 : -5,
                         thickness: 8,
                         // aa 2026-12-31: bottom/right scrollbars
                         // same size, long square bars (no round).
